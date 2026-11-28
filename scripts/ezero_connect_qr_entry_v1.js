@@ -24,7 +24,15 @@ async function decodeImageFile(file) {
     const context = canvas.getContext("2d", { willReadFrequently: true });
     if (!context) throw new Error("QR_CANVAS_UNAVAILABLE");
     context.drawImage(bitmap, 0, 0, width, height);
-    return decodeQR(context.getImageData(0, 0, width, height), { effort: Infinity, timeLimit: Infinity });
+    try {
+      return decodeQR(context.getImageData(0, 0, width, height), { effort: Infinity, timeLimit: Infinity });
+    } catch (error) {
+      const originalMessage = String(error?.message || error);
+      if (originalMessage === "finder" || /QR.?not.?found|finder pattern/i.test(originalMessage)) {
+        throw new Error("QR_NOT_FOUND", { cause: error });
+      }
+      throw new Error("QR_DECODE_FAILED", { cause: error });
+    }
   } finally {
     bitmap.close?.();
   }
@@ -59,8 +67,16 @@ async function startCamera(video, onDecoded) {
 }
 
 function encodeDataUrl(text) {
-  if (typeof text !== "string" || text.length > 8192) throw new Error("QR_TEXT_INVALID");
-  return encodeQR(text, "data-url", { ecc: "quartile", border: 4, scale: 6 });
+  if (typeof text !== "string" || text.length === 0) throw new Error("QR_TEXT_INVALID");
+  if (text.length > 8192) throw new Error("QR_TEXT_TOO_LONG");
+  try {
+    return encodeQR(text, "data-url", { ecc: "quartile", border: 4, scale: 6 });
+  } catch (error) {
+    if (/capacity overflow/i.test(String(error?.message || error))) {
+      throw new Error("QR_TEXT_CAPACITY_EXCEEDED", { cause: error });
+    }
+    throw new Error("QR_ENCODE_FAILED", { cause: error });
+  }
 }
 
 globalThis.EZERO_QR = Object.freeze({ encodeDataUrl, decodeImageFile, startCamera });
