@@ -309,7 +309,19 @@ saveFriendButton.addEventListener("click",async()=>{
    friendForm.hidden=true;pendingFriend=null;
    status.textContent=result.trustRequested?t("trustRequested"):t("savedCallsOff");
  }catch(error){
-   status.textContent=String(error?.message)==="SELF_ID"?t("self"):t("saveError");
+   const code=String(error?.message||error?.name||"SAVE_FAILED");
+   const allowed=new Set([
+     "BAD_ID","BAD_KEY","FINGERPRINT_MISMATCH","BAD_PERMANENT_SIGNATURE",
+     "DEVICE_IDENTITY_NOT_SAVED","DEVICE_IDENTITY_MISMATCH","PROOF_NOT_PERSISTED",
+     "DEVICE_IDENTITY_STORE_NOT_LOADED","STORAGE_UNAVAILABLE","STORAGE_OPEN_FAILED",
+     "STORAGE_BLOCKED","STORAGE_TRANSACTION_FAILED","INVALID_DEVICE_IDENTITY",
+     "LOCAL_IDENTITY_NOT_SAVED","FRIEND_STORE_UNAVAILABLE","BAD_FRIEND_STORE",
+     "FRIEND_KEY_CHANGED","FRIEND_BLOCKED","FRIEND_NAME_REQUIRED","SELF_ID",
+     "QuotaExceededError","SecurityError","InvalidStateError","NotAllowedError"
+   ]);
+   const safe=allowed.has(code)?code:"SAVE_FAILED";
+   console.error("[E-ZERO friend save diagnostic]",safe);
+   status.textContent=safe==="SELF_ID"?t("self"):t("saveError")+" ["+safe+"]";
  }finally{saveFriendButton.disabled=false;}
 });
 window.EZERO_PERMANENT_IDENTITY_QR=Object.freeze({
