@@ -128,9 +128,14 @@ async function liveSignedOwnerHandshake(){
   assert.equal((await cooldown).code,"COOLDOWN");
   console.log("PASS: fresh call rejected by live 30-second cooldown");
 
+  // Use a second synthetic trusted caller so the prior caller's cooldown cannot mask offline routing.
+  const offlineCaller=await makeIdentity();
+  const offlineTrust=waitMessage(ownerSession.ws,m=>m.t==="trust-updated"||m.t==="error","offline-caller-trust");
+  send(ownerSession.ws,{t:"trust",fp:offlineCaller.fp});
+  assert.equal((await offlineTrust).trusted,true);
   // Verify the server gives an explicit offline reason when the owner tab is absent.
   ownerSession.ws.close(); await wait(250);
-  const offlineSession=await connect(caller,target,"caller");
+  const offlineSession=await connect(offlineCaller,target,"caller");
   const offlineError=waitMessage(offlineSession.ws,m=>m.t==="error","recipient-offline");
   send(offlineSession.ws,{t:"call",callId:"33333333333333333333333333333333",kind:"audio",invite:invite()});
   assert.equal((await offlineError).code,"RECIPIENT_OFFLINE");
