@@ -7,6 +7,11 @@ const client=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js")
 const qr=read("js/ezero_permanent_identity_qr_staging_20261118.js");
 const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
 const worker=read("signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js");
+const html=read("ezero_trusted_friends_staging_20261106.html");
+const engine=read("js/ezero_saved_friend_stage_engine_v0_1.js");
+const signaling=read("js/ezero_trusted_stage_signaling_v0_1.js");
+const oneRequest=read("js/ezero_trusted_stage_one_request_v0_1.js");
+const config=read("js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js");
 
 // Permission is not successful on WebSocket send alone: it waits for the
 // matching server acknowledgement and fails closed on timeout/error.
@@ -31,6 +36,24 @@ assert.doesNotMatch(save,/setFriendTrust|openOwnerInbox/);
 assert.match(qr,/allowCallsButton\.addEventListener\("click"/);
 assert.match(qr,/await lab\.setFriendTrust\(savedFriendFingerprint,true\)/);
 assert.match(controls,/await api\.setFriendTrust\(item\.fp,true\)/);
+
+// The PR156 page must use its isolated signaling endpoint, never the old pilot.
+assert.match(html,/ezero_auto_signaling_config_pr156_preview_v2_20261116\.js/);
+assert.doesNotMatch(html,/ezero_auto_signaling_lab_config_20261106\.js/);
+assert.match(config,/ezero-browser-signaling-pr156-preview-v2\.coma39658\.workers\.dev/);
+
+// Route offers and answers into the actual signed WebRTC engine controls.
+assert.match(signaling,/\$\("createOffer"\)\.click\(\)/);
+assert.match(signaling,/\$\("acceptOffer"\)\.click\(\)/);
+assert.match(signaling,/\$\("applyAnswer"\)\.click\(\)/);
+assert.doesNotMatch(signaling,/\$\("guidedOffer"\)\.click\(\)/);
+assert.doesNotMatch(signaling,/\$\("guidedContinue"\)\.click\(\)/);
+
+// A saved friend must be the expected signed SDP peer on both caller/receiver.
+assert.match(controls,/ezero:expected-peer-fingerprint/);
+assert.match(engine,/ezero:expected-peer-fingerprint/);
+assert.match(engine,/expectedPeerFingerprint=fp/);
+assert.match(oneRequest,/input\[name="mode"\]\[value="/);
 
 // Pair comparison is symmetric on both devices and exactly five symbols.
 const alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
