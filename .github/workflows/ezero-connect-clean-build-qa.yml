@@ -167,14 +167,14 @@ jobs:
         run: node tests/test_ezero_connect_pairing_ui_v1.mjs
       - name: Verify QR generation and gallery-image roundtrip
         run: node tests/test_ezero_connect_qr_runtime_v1.mjs
-      - name: Record pre-change QR baseline matrix (no runtime edits)
+      - name: Run current QR regression matrix (post-change runtime)
         run: node tests/test_ezero_connect_qr_baseline_matrix_v1.mjs
       - name: Upload exact QR baseline fixtures and report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ezero-qr-pre-change-baseline
-          path: artifacts/ezero-qr-baseline/
+          name: ezero-qr-current-regression-matrix
+          path: artifacts/ezero-qr-regression/
           if-no-files-found: warn
       - name: Verify mutual approval and encrypted trusted-contact vault
         run: node tests/test_ezero_connect_trust_v1.mjs
