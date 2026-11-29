@@ -212,14 +212,14 @@
           if(s.role==="guest"&&m.role==="host"&&secureSignal(m.payload,"offer")){
             // Only after a user explicitly chose Accept; the old signed
             // SDP verifier and media permission gate stay unchanged.
-            $("guidedIncoming").value=m.payload;
+            $("remoteSignal").value=m.payload;
             chooseStun();
-            $("guidedContinue").click();
+            $("acceptOffer").click();
             return;
           }
           if(s.role==="host"&&m.role==="guest"&&secureSignal(m.payload,"answer")){
-            $("guidedIncoming").value=m.payload;
-            $("guidedContinue").click();
+            $("remoteSignal").value=m.payload;
+            $("applyAnswer").click();
             return;
           }
           return signalError("bad");
@@ -296,7 +296,7 @@
       }}));
       // Reuse the existing signed WebRTC call engine. Nothing is silently
       // transmitted to a peer; the offer is relayed only after guest joins.
-      $("guidedOffer").click();
+      $("createOffer").click();
     }catch(_){signalError("server");}
   }
   function openedInvite(){
