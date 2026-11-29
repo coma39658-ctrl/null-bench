@@ -20,9 +20,13 @@ on:
     paths:
       - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
       - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
       - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
       - 'ezero_trusted_friends_staging_20261106.html'
       - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs'
+      - 'tests/ezero_pr261_signaling_worker_contract_20261129.cjs'
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
       - 'scripts/build_ezero_pr261_secure_app_render_staging_20261129.py'
       - 'tests/ezero_pr261_render_build_contract_20261129.cjs'
@@ -77,13 +81,6 @@ jobs:
           set -euo pipefail
           test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
           test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
-      - name: Deploy only the PR261 isolated Worker
-        uses: cloudflare/wrangler-action@v4
-        with:
-          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          workingDirectory: signaling/cloudflare
-          command: deploy --config wrangler.trusted-pr261-staging-20261129.jsonc
       - name: Deploy only the PR261 isolated WebRTC signaling Worker
         uses: cloudflare/wrangler-action@v4
         with:
