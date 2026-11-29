@@ -10,9 +10,9 @@ const store=window.EZERO_DEVICE_IDENTITY_STORE;
 const control=window.EZERO_DEVICE_IDENTITY_CONTROL;
 if(!root||!home)return;
 const words={
- ur:{title:"میرا مستقل QR",help:"یہ آپ کی مستقل ڈیجیٹل شناخت ہے۔ پہلی بار محفوظ کرنے پر نجی کلید اسی براؤزر کے محفوظ اسٹوریج میں رہے گی؛ QR میں صرف عوامی شناخت ہوگی۔",create:"میرا مستقل QR بنائیں",copy:"SHA-256 فنگرپرنٹ کاپی کریں",copyId:"مستقل شناختی کوڈ کاپی کریں",scan:"دوست کا مستقل QR اسکین کریں",gallery:"گیلری سے QR پڑھیں",cameraDenied:"کیمرے کی اجازت نہیں ملی؛ براؤزر کی Site settings میں Camera کی اجازت دیں۔",cameraError:"کیمرہ شروع نہیں ہو سکا؛ دوسری ایپ کا کیمرہ بند کرکے دوبارہ کوشش کریں۔",cameraMissing:"اس فون پر کیمرہ دستیاب نہیں۔",cameraActive:"کیمرہ کھل گیا ہے؛ دوست کا مستقل QR سامنے رکھیں۔",cameraStop:"اسکین بند کریں",galleryWorking:"تصویر میں QR تلاش ہو رہا ہے…",galleryError:"اس تصویر میں درست مستقل E-ZERO QR نہیں ملا۔",invalidQr:"یہ QR درست یا قابلِ تصدیق E-ZERO شناخت نہیں ہے۔",ready:"مستقل QR تیار ہے؛ اسی شناخت کو دوبارہ استعمال کریں۔",working:"محفوظ شناخت بن رہی ہے…",missing:"مستقل شناخت ابھی محفوظ نہیں۔ بٹن دبانے سے اسی موبائل کے براؤزر میں شناخت محفوظ ہوگی۔",error:"مستقل QR تیار نہیں ہوا۔ محفوظ اسٹوریج یا براؤزر سپورٹ چیک کریں۔",copied:"فنگرپرنٹ کاپی ہوگیا۔",copyFail:"فنگرپرنٹ کاپی نہیں ہوسکا۔",friendName:"دوست کا نام",saveFriend:"✓ دوست محفوظ کریں اور کال کی اجازت دیں",verified:"✓ مستقل QR درست ہے۔ اب دوست کا نام لکھ کر محفوظ کریں۔",saved:"دوست اس فون میں محفوظ ہوگیا۔",trustRequested:"دوست محفوظ؛ آنے والی کال کی اجازت کی درخواست بھیج دی گئی۔ دونوں صفحات کھلے رکھیں۔",savedCallsOff:"دوست محفوظ ہے، مگر آنے والی کال کی اجازت فعال نہیں ہوئی۔ دوستوں میں دوبارہ فعال کریں۔",self:"اپنے ہی QR کو دوست کے طور پر شامل نہیں کیا جاسکتا۔",saveError:"دوست محفوظ نہیں ہوا۔ براؤزر اسٹوریج چیک کریں۔"},
- en:{title:"My permanent QR",help:"This is your lasting digital identity. On first creation, the private key stays in this browser's protected storage; the QR contains public identity only.",create:"Create my permanent QR",copy:"Copy SHA-256 fingerprint",copyId:"Copy permanent identity code",scan:"Scan friend's permanent QR",gallery:"Scan QR from gallery",cameraDenied:"Camera permission was denied. Allow Camera in browser site settings.",cameraError:"The camera could not start. Close other camera apps and retry.",cameraMissing:"No camera is available on this phone.",cameraActive:"Camera is open. Point it at your friend’s permanent QR.",cameraStop:"Stop scanning",galleryWorking:"Reading the QR image…",galleryError:"No valid permanent E-ZERO QR was found in this image.",invalidQr:"This QR is not a valid or verifiable E-ZERO identity.",ready:"Permanent QR is ready. Reuse this same identity.",working:"Securing your device identity…",missing:"No permanent identity is saved yet. Tap the button to store this device identity in this browser.",error:"Permanent QR could not be created. Check secure browser storage and support.",copied:"Fingerprint copied.",copyFail:"Could not copy fingerprint.",friendName:"Friend name on this phone",saveFriend:"✓ Save friend & allow calls",verified:"✓ Permanent QR verified. Enter a local name and save this friend.",saved:"Friend saved on this phone.",trustRequested:"Friend saved; incoming-call permission request sent. Keep both app pages open.",savedCallsOff:"Friend saved, but incoming-call permission is not active. Enable it from Friends.",self:"You cannot add your own QR as a friend.",saveError:"Friend could not be saved. Check browser storage."},
- ar:{title:"رمز QR الدائم الخاص بي",help:"هذه هويتك الرقمية الثابتة. عند الإنشاء الأول يبقى المفتاح الخاص في التخزين المحمي للمتصفح؛ ويحتوي QR على الهوية العامة فقط.",create:"إنشاء رمز QR الدائم",copy:"نسخ بصمة SHA-256",copyId:"نسخ رمز الهوية الدائم",scan:"مسح QR الدائم للصديق",gallery:"قراءة QR من المعرض",cameraDenied:"تم رفض إذن الكاميرا. اسمح بالكاميرا من إعدادات الموقع في المتصفح.",cameraError:"تعذر تشغيل الكاميرا. أغلق تطبيقات الكاميرا الأخرى ثم أعد المحاولة.",cameraMissing:"لا توجد كاميرا متاحة على هذا الهاتف.",cameraActive:"الكاميرا مفتوحة؛ وجّهها نحو رمز QR الدائم للصديق.",cameraStop:"إيقاف المسح",galleryWorking:"جارٍ قراءة صورة QR…",galleryError:"لم يتم العثور على رمز E-ZERO دائم صالح في الصورة.",invalidQr:"رمز QR هذا ليس هوية E-ZERO صالحة أو قابلة للتحقق.",ready:"رمز QR الدائم جاهز؛ استخدم الهوية نفسها دائماً.",working:"جارٍ حفظ هوية الجهاز…",missing:"لم تُحفظ هوية دائمة بعد. اضغط الزر لحفظ هوية هذا الهاتف في المتصفح.",error:"تعذر إنشاء QR الدائم. تحقق من التخزين الآمن ودعم المتصفح.",copied:"تم نسخ البصمة.",copyFail:"تعذر نسخ البصمة.",friendName:"اسم الصديق على هذا الهاتف",saveFriend:"✓ حفظ الصديق والسماح بالمكالمات",verified:"✓ تم التحقق من QR الدائم. اكتب اسماً محلياً ثم احفظ الصديق.",saved:"تم حفظ الصديق على هذا الهاتف.",trustRequested:"تم حفظ الصديق وإرسال طلب السماح بالمكالمات الواردة. أبقِ الصفحتين مفتوحتين.",savedCallsOff:"تم حفظ الصديق لكن استقبال المكالمات غير مفعّل. فعّله من قائمة الأصدقاء.",self:"لا يمكنك إضافة رمزك أنت كصديق.",saveError:"تعذر حفظ الصديق. تحقق من تخزين المتصفح."}
+ ur:{title:"میرا مستقل QR",help:"یہ آپ کی مستقل ڈیجیٹل شناخت ہے۔ پہلی بار محفوظ کرنے پر نجی کلید اسی براؤزر کے محفوظ اسٹوریج میں رہے گی؛ QR میں صرف عوامی شناخت ہوگی۔",create:"میرا مستقل QR بنائیں",copy:"SHA-256 فنگرپرنٹ کاپی کریں",copyId:"مستقل شناختی کوڈ کاپی کریں",scan:"دوست کا مستقل QR اسکین کریں",gallery:"گیلری سے QR پڑھیں",cameraDenied:"کیمرے کی اجازت نہیں ملی؛ براؤزر کی Site settings میں Camera کی اجازت دیں۔",cameraError:"کیمرہ شروع نہیں ہو سکا؛ دوسری ایپ کا کیمرہ بند کرکے دوبارہ کوشش کریں۔",cameraMissing:"اس فون پر کیمرہ دستیاب نہیں۔",cameraActive:"کیمرہ کھل گیا ہے؛ دوست کا مستقل QR سامنے رکھیں۔",cameraStop:"اسکین بند کریں",galleryWorking:"تصویر میں QR تلاش ہو رہا ہے…",galleryError:"اس تصویر میں درست مستقل E-ZERO QR نہیں ملا۔",invalidQr:"یہ QR درست یا قابلِ تصدیق E-ZERO شناخت نہیں ہے۔",ready:"مستقل QR تیار ہے؛ اسی شناخت کو دوبارہ استعمال کریں۔",working:"محفوظ شناخت بن رہی ہے…",missing:"مستقل شناخت ابھی محفوظ نہیں۔ بٹن دبانے سے اسی موبائل کے براؤزر میں شناخت محفوظ ہوگی۔",error:"مستقل QR تیار نہیں ہوا۔ محفوظ اسٹوریج یا براؤزر سپورٹ چیک کریں۔",copied:"فنگرپرنٹ کاپی ہوگیا۔",copyFail:"فنگرپرنٹ کاپی نہیں ہوسکا۔",friendName:"دوست کا نام",saveFriend:"✓ دوست محفوظ کریں",allowCalls:"🔔 اس دوست سے کال وصول کرنے کی اجازت دیں",pairCode:"دونوں فونوں پر یہی پانچ علامتیں ہونی چاہئیں؛ انہیں ملا لیں۔ یہ اضافی موازنہ ہے، ڈیجیٹل دستخط کا متبادل نہیں۔",permissionSent:"دوست محفوظ ہے۔ کال کی اجازت کی درخواست بھیج دی گئی؛ سرور کی تصدیق ابھی باقی ہے۔",permissionUnavailable:"دوست محفوظ ہے، مگر کال کی اجازت کی درخواست نہیں بھیجی جاسکی۔",verified:"✓ مستقل QR درست ہے۔ اب دوست کا نام لکھ کر محفوظ کریں۔",saved:"دوست اس فون میں محفوظ ہوگیا۔",trustRequested:"دوست محفوظ؛ آنے والی کال کی اجازت کی درخواست بھیج دی گئی۔ دونوں صفحات کھلے رکھیں۔",savedCallsOff:"دوست محفوظ ہے، مگر آنے والی کال کی اجازت فعال نہیں ہوئی۔ دوستوں میں دوبارہ فعال کریں۔",self:"اپنے ہی QR کو دوست کے طور پر شامل نہیں کیا جاسکتا۔",saveError:"دوست محفوظ نہیں ہوا۔ براؤزر اسٹوریج چیک کریں۔"},
+ en:{title:"My permanent QR",help:"This is your lasting digital identity. On first creation, the private key stays in this browser's protected storage; the QR contains public identity only.",create:"Create my permanent QR",copy:"Copy SHA-256 fingerprint",copyId:"Copy permanent identity code",scan:"Scan friend's permanent QR",gallery:"Scan QR from gallery",cameraDenied:"Camera permission was denied. Allow Camera in browser site settings.",cameraError:"The camera could not start. Close other camera apps and retry.",cameraMissing:"No camera is available on this phone.",cameraActive:"Camera is open. Point it at your friend’s permanent QR.",cameraStop:"Stop scanning",galleryWorking:"Reading the QR image…",galleryError:"No valid permanent E-ZERO QR was found in this image.",invalidQr:"This QR is not a valid or verifiable E-ZERO identity.",ready:"Permanent QR is ready. Reuse this same identity.",working:"Securing your device identity…",missing:"No permanent identity is saved yet. Tap the button to store this device identity in this browser.",error:"Permanent QR could not be created. Check secure browser storage and support.",copied:"Fingerprint copied.",copyFail:"Could not copy fingerprint.",friendName:"Friend name on this phone",saveFriend:"✓ Save friend",allowCalls:"🔔 Allow calls from this friend",pairCode:"Both phones should show the same five symbols. Compare them. This is an extra comparison, not a replacement for signature verification.",permissionSent:"Friend saved. Call-permission request sent; server confirmation is still pending.",permissionUnavailable:"Friend saved, but the call-permission request could not be sent.",verified:"✓ Permanent QR verified. Enter a local name and save this friend.",saved:"Friend saved on this phone.",trustRequested:"Friend saved; incoming-call permission request sent. Keep both app pages open.",savedCallsOff:"Friend saved, but incoming-call permission is not active. Enable it from Friends.",self:"You cannot add your own QR as a friend.",saveError:"Friend could not be saved. Check browser storage."},
+ ar:{title:"رمز QR الدائم الخاص بي",help:"هذه هويتك الرقمية الثابتة. عند الإنشاء الأول يبقى المفتاح الخاص في التخزين المحمي للمتصفح؛ ويحتوي QR على الهوية العامة فقط.",create:"إنشاء رمز QR الدائم",copy:"نسخ بصمة SHA-256",copyId:"نسخ رمز الهوية الدائم",scan:"مسح QR الدائم للصديق",gallery:"قراءة QR من المعرض",cameraDenied:"تم رفض إذن الكاميرا. اسمح بالكاميرا من إعدادات الموقع في المتصفح.",cameraError:"تعذر تشغيل الكاميرا. أغلق تطبيقات الكاميرا الأخرى ثم أعد المحاولة.",cameraMissing:"لا توجد كاميرا متاحة على هذا الهاتف.",cameraActive:"الكاميرا مفتوحة؛ وجّهها نحو رمز QR الدائم للصديق.",cameraStop:"إيقاف المسح",galleryWorking:"جارٍ قراءة صورة QR…",galleryError:"لم يتم العثور على رمز E-ZERO دائم صالح في الصورة.",invalidQr:"رمز QR هذا ليس هوية E-ZERO صالحة أو قابلة للتحقق.",ready:"رمز QR الدائم جاهز؛ استخدم الهوية نفسها دائماً.",working:"جارٍ حفظ هوية الجهاز…",missing:"لم تُحفظ هوية دائمة بعد. اضغط الزر لحفظ هوية هذا الهاتف في المتصفح.",error:"تعذر إنشاء QR الدائم. تحقق من التخزين الآمن ودعم المتصفح.",copied:"تم نسخ البصمة.",copyFail:"تعذر نسخ البصمة.",friendName:"اسم الصديق على هذا الهاتف",saveFriend:"✓ حفظ الصديق",allowCalls:"🔔 السماح لهذا الصديق بالاتصال",pairCode:"يجب أن تظهر الرموز الخمسة نفسها على الهاتفين. قارنها؛ وهي مقارنة إضافية وليست بديلاً عن التوقيع الرقمي.",permissionSent:"تم حفظ الصديق وإرسال طلب السماح بالمكالمات؛ تأكيد الخادم ما زال منتظراً.",permissionUnavailable:"تم حفظ الصديق، لكن تعذر إرسال طلب السماح بالمكالمات.",verified:"✓ تم التحقق من QR الدائم. اكتب اسماً محلياً ثم احفظ الصديق.",saved:"تم حفظ الصديق على هذا الهاتف.",trustRequested:"تم حفظ الصديق وإرسال طلب السماح بالمكالمات الواردة. أبقِ الصفحتين مفتوحتين.",savedCallsOff:"تم حفظ الصديق لكن استقبال المكالمات غير مفعّل. فعّله من قائمة الأصدقاء.",self:"لا يمكنك إضافة رمزك أنت كصديق.",saveError:"تعذر حفظ الصديق. تحقق من تخزين المتصفح."}
 };
 const t=k=>(words[document.documentElement.lang]||words.ur)[k];
 const card=document.createElement("section");card.id="ezeroPermanentQrCard";card.className="ezero-permanent-qr-card";
@@ -33,9 +33,13 @@ const friendNameLabel=document.createElement("label");friendNameLabel.htmlFor="e
 const friendName=document.createElement("input");friendName.id="ezeroPermanentFriendName";friendName.type="text";friendName.maxLength=40;friendName.autocomplete="off";
 const saveFriendButton=document.createElement("button");saveFriendButton.type="button";saveFriendButton.id="ezeroSavePermanentFriend";
 friendForm.append(friendNameLabel,friendName,saveFriendButton);
+const pairCode=document.createElement("output");pairCode.id="ezeroPermanentPairCode";pairCode.hidden=true;pairCode.setAttribute("aria-live","polite");
+const allowCallsButton=document.createElement("button");allowCallsButton.type="button";allowCallsButton.id="ezeroAllowFriendCalls";allowCallsButton.hidden=true;
 const status=document.createElement("p");status.id="ezeroPermanentQrStatus";status.setAttribute("role","status");status.setAttribute("aria-live","polite");
+friendForm.append(pairCode,allowCallsButton);
 card.append(heading,help,create,qr,fingerprint,copy,copyId,scan,camera,stopScan,gallery,fileInput,friendForm,status);home.append(card);
 let pendingFriend=null;
+let savedFriendFingerprint="";
 let currentToken="";
 const encoder=new TextEncoder();
 const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,"0")).join("");
@@ -107,7 +111,7 @@ async function load(){
  }
 }
 heading.textContent=t("title");help.textContent=t("help");create.textContent=t("create");copy.textContent=t("copy");
-copyId.textContent=t("copyId");scan.textContent=t("scan");stopScan.textContent=t("cameraStop");gallery.textContent=t("gallery");friendNameLabel.textContent=t("friendName");saveFriendButton.textContent=t("saveFriend");
+copyId.textContent=t("copyId");scan.textContent=t("scan");stopScan.textContent=t("cameraStop");gallery.textContent=t("gallery");friendNameLabel.textContent=t("friendName");saveFriendButton.textContent=t("saveFriend");allowCallsButton.textContent=t("allowCalls");
 create.addEventListener("click",async()=>{
  create.disabled=true;status.textContent=t("working");
  try{
@@ -252,6 +256,14 @@ async function verifyToken(token){
  await verifyProof(row,parts[3]);
  return {version:2,fingerprint:parts[2],spki:parts[1],verified:true,permanent:true};
 }
+async function pairComparisonCode(peerFingerprint){
+ const local=await store.read();
+ if(!local||!/^[a-f0-9]{64}$/.test(peerFingerprint))throw Error("PAIR_CODE_UNAVAILABLE");
+ const pair=[local.fingerprint,peerFingerprint].sort().join("\n");
+ const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(pair)));
+ const alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+ return Array.from(digest.slice(0,5),b=>alphabet[b&31]).join("");
+}
 async function saveFriend(token,name){
  const verified=await verifyToken(token);
  const local=await store.read();
@@ -278,13 +290,7 @@ async function saveFriend(token,name){
  document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{
    detail:{fp:verified.fingerprint,permanentQr:true}
  }));
- let trustRequested=false;
- const lab=window.EZERO_TRUSTED_FRIEND_LAB;
- if(lab?.enabled?.()===true){
-   try{await lab.openOwnerInbox();await lab.setFriendTrust(verified.fingerprint,true);trustRequested=true;}
-   catch(_){trustRequested=false;}
- }
- return {saved:true,fingerprint:verified.fingerprint,trustRequested};
+ return {saved:true,fingerprint:verified.fingerprint};
 }
 document.addEventListener("ezero:friend-verification",async event=>{
  const detail=event.detail||{};
@@ -297,6 +303,8 @@ document.addEventListener("ezero:friend-verification",async event=>{
    if(verified.fingerprint!==detail.fingerprint)throw Error("FINGERPRINT_MISMATCH");
    pendingFriend={token:detail.token,fingerprint:verified.fingerprint};
    friendName.value="";
+   pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);
+   pairCode.hidden=false;allowCallsButton.hidden=true;
    friendForm.hidden=false;
    status.textContent=t("verified");
  }catch(_){pendingFriend=null;friendForm.hidden=true;status.textContent=t("error");}
@@ -306,8 +314,11 @@ saveFriendButton.addEventListener("click",async()=>{
  saveFriendButton.disabled=true;
  try{
    const result=await saveFriend(pendingFriend.token,friendName.value);
-   friendForm.hidden=true;pendingFriend=null;
-   status.textContent=result.trustRequested?t("trustRequested"):t("savedCallsOff");
+   savedFriendFingerprint=result.fingerprint;
+   pendingFriend=null;
+   friendName.disabled=true;saveFriendButton.hidden=true;
+   allowCallsButton.textContent=t("allowCalls");allowCallsButton.hidden=false;
+   status.textContent=t("saved");
  }catch(error){
    const code=String(error?.message||error?.name||"SAVE_FAILED");
    const allowed=new Set([
@@ -323,6 +334,20 @@ saveFriendButton.addEventListener("click",async()=>{
    console.error("[E-ZERO friend save diagnostic]",safe);
    status.textContent=safe==="SELF_ID"?t("self"):t("saveError")+" ["+safe+"]";
  }finally{saveFriendButton.disabled=false;}
+});
+allowCallsButton.addEventListener("click",async()=>{
+ if(!savedFriendFingerprint){status.textContent=t("permissionUnavailable");return;}
+ allowCallsButton.disabled=true;
+ try{
+   const lab=window.EZERO_TRUSTED_FRIEND_LAB;
+   if(lab?.enabled?.()!==true)throw Error("TRUSTED_INBOX_UNAVAILABLE");
+   await lab.openOwnerInbox();
+   await lab.setFriendTrust(savedFriendFingerprint,true);
+   status.textContent=t("permissionSent");
+ }catch(error){
+   console.error("[E-ZERO explicit call permission]",String(error?.message||error));
+   status.textContent=t("permissionUnavailable");
+ }finally{allowCallsButton.disabled=false;}
 });
 window.EZERO_PERMANENT_IDENTITY_QR=Object.freeze({
  async createAfterConsent(){
