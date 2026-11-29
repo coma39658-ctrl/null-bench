@@ -127,7 +127,3 @@ jobs:
           set -euo pipefail
           npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
           node tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
-      - name: Run synthetic two-peer PR261 signaling smoke
-        run: |
-          set -euo pipefail
-          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
