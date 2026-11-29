@@ -19,6 +19,8 @@ on:
       - 'ezero_trusted_friends_staging_20261106.html'
       - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
+      - 'scripts/build_ezero_pr261_secure_app_render_staging_20261129.py'
+      - 'tests/ezero_pr261_render_build_contract_20261129.cjs'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
 permissions:
   contents: read
@@ -43,6 +45,10 @@ jobs:
           node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
           node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
           node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_render_build_contract_20261129.cjs
+          node tests/ezero_pr261_render_build_contract_20261129.cjs
+          python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+          python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
   deploy-isolated-worker:
     if: github.event_name == 'push'
     needs: static-contract
