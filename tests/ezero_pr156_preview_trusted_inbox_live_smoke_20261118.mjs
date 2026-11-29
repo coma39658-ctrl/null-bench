@@ -77,7 +77,7 @@ function send(ws,value){ws.send(JSON.stringify(value));}
 function invite(){
   const room=Buffer.alloc(24,0x5a).toString("base64url");
   const secret=Buffer.alloc(32,0x6b).toString("base64url");
-  return "https://ezero-save-friend-pr156-preview-v2.onrender.com/ezero_trusted_friends_staging_20261106.html?mode=audio#room="+room+"."+secret;
+  return ORIGIN+"/ezero_trusted_friends_staging_20261106.html?mode=audio#room="+room+"."+secret;
 }
 function expectClose(ws,label){
   return new Promise((resolve,reject)=>{
