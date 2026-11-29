@@ -9,6 +9,7 @@ on:
       - "js/ezero_trusted_friends_controls_candidate_v0_1.js"
       - "signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js"
       - "tests/ezero_pr156_saved_friend_consent_contract_20261129.cjs"
+      - "tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs"
       - ".github/workflows/ezero_pr156_saved_friend_consent_gate_20261129.yml"
 permissions:
   contents: read
@@ -35,3 +36,9 @@ jobs:
           node --check signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js
       - name: Verify permission acknowledgement, pair code and saved-friend call contract
         run: node tests/ezero_pr156_saved_friend_consent_contract_20261129.cjs
+      - name: Live synthetic inbox handshake, trust ACK, delivery receipt and revocation
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts ws@8
+          node --check tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs
+          node tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs
