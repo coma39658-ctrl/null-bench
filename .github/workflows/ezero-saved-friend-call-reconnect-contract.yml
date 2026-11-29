@@ -7,6 +7,13 @@ on:
       - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
       - 'tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs'
       - '.github/workflows/ezero-saved-friend-call-reconnect-contract.yml'
+  pull_request:
+    branches: [ezero-mutual-friend-requests-staging-20261129]
+    paths:
+      - 'js/ezero_trusted_friend_foreground_client_candidate_v0_1.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs'
+      - '.github/workflows/ezero-saved-friend-call-reconnect-contract.yml'
 permissions:
   contents: read
 jobs:
