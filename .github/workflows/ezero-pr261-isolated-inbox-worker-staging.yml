@@ -1,0 +1,69 @@
+name: E-ZERO PR261 isolated Trusted Inbox Worker staging
+on:
+  push:
+    branches: [ezero-pr261-isolated-inbox-worker-staging-20261129]
+    paths:
+      - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
+      - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ezero-pr261-isolated-inbox-worker-staging
+  cancel-in-progress: true
+jobs:
+  deploy-isolated-worker:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static and syntax contracts
+        run: |
+          set -euo pipefail
+          node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+          node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
+          node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+      - name: Verify isolated Cloudflare credentials exist without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only the PR261 isolated Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.trusted-pr261-staging-20261129.jsonc
+      - name: Verify health and strict Origin gates
+        run: |
+          set -euo pipefail
+          BASE="https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
+          FP=$(printf 'a%.0s' {1..64})
+          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
+          test "$CODE" = "403"
+          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/trusted/$FP")
+          test "$CODE" = "426"
+          BODY=$(curl --silent --show-error "$BASE/health")
+          printf '%s' "$BODY" | grep -F '"purpose":"trusted-inbox-staging"'
+          echo "PR261_ISOLATED_WORKER_ORIGIN_GATES_PASS"
+      - name: Run live signed two-client inbox delivery smoke
+        env:
+          EZERO_TRUSTED_INBOX_ORIGIN: https://ezero-saved-friend-inbox-pr261-staging.onrender.com
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
