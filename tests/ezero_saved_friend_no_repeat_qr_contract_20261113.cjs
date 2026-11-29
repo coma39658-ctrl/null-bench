@@ -24,7 +24,12 @@ const cases=[
  ['saved friend uses existing call feature',()=>assert.match(dock,/feature\.click\(\)/)],
  ['signed engine requires visible call workspace',()=>assert.match(signed,/auto\?\.hidden===false/)],
  ['fresh signed invite routes through trusted inbox',()=>assert.match(controls,/api\.callSavedFriend\(fp,kind,link\)/)],
- ['inbox config remains explicitly staging',()=>assert.match(config,/pre-release-test/)],
+ ['inbox config remains explicitly staging and targets the isolated PR261 Worker',()=>{
+   assert.match(config,/enabled:true/);
+   assert.match(config,/websocketOrigin:\"wss:\\/\\/ezero-trusted-inbox-pr261-staging-20261129\\.coma39658\\.workers\\.dev\"/);
+   assert.match(config,/version:\"pr261-isolated-worker-20261129\"/);
+   assert.doesNotMatch(config,/pre-release-test/);
+ }],
  ['recipient must accept before saving friend',()=>assert.match(profile,/pairIntent\.role==="recipient"&&d\.signalType!=="offer"/)]
 ];
 cases.push(
