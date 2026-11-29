@@ -158,7 +158,7 @@ export class TrustedInbox extends DurableObject {
         const trust=await this.trusted();
         if(!trust.includes(person.fp))return ws.close(1008,"not-trusted");
       }
-      ws.serializeAttachment({...person,target:a.target});
+      ws.serializeAttachment({...person,target:a.target,origin:a.origin});
       send(ws,{t:"ready",role:person.role});
       return;
     }
