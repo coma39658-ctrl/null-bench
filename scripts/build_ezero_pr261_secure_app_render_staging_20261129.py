@@ -264,6 +264,6 @@ if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" in (OUT / 
     raise RuntimeError("Legacy PR156 inbox fallback must not be published in PR261 preview")
 if "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("PR261 signed inbox WSS missing from browser config")
-if "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev" not in (OUT / CALL).read_text():
-    raise RuntimeError("Render-origin WSS missing from preview Content Security Policy")
+if "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / CALL).read_text():
+    raise RuntimeError("Dedicated PR261 signaling WSS missing from preview Content Security Policy")
 print(f"STAGING_STATIC_BUNDLE_PASS files={len(result_files)} commit={short}")
