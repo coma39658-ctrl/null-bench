@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 subprocess.run(["node", "tests/ezero_trusted_inbox_staging_origin_contract_20261113.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_inbox_scale_isolation_contract_20261113.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr261_render_build_contract_20261129.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_pr261_signaling_worker_contract_20261129.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr156_preview_signaling_origin_contract_20261118.cjs"], cwd=ROOT, check=True)
 OUT = ROOT / "dist_ezero_secure_app_two_phone_staging"
 CALL = "ezero_trusted_friends_staging_20261106.html"
@@ -121,10 +122,13 @@ linked_documents(privacy_html, PRIVACY)
 # Keep strict Origin isolation. Replace ONLY this copy's CSP allowlist,
 # never relax the existing production GitHub Pages signaling policy.
 old_ws = "wss://ezero-browser-signaling-pilot.coma39658.workers.dev"
-new_ws = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
-if call_html.count(old_ws) != 1:
-    raise RuntimeError("Unexpected call-page CSP: fail closed")
+new_ws = "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+pr156_ws = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
+if call_html.count(old_ws) != 1 or call_html.count(pr156_ws) != 1:
+    raise RuntimeError("Unexpected PR261 signaling CSP: fail closed")
 call_html = call_html.replace(old_ws, new_ws, 1)
+# The PR261 bundle must not retain the PR156 signaling endpoint as a fallback.
+call_html = call_html.replace(pr156_ws, "", 1)
 # Permit only the isolated signed-inbox Worker on the Render preview CSP.
 old_inbox = "wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev"
 legacy_inbox = "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev"
@@ -245,8 +249,15 @@ if not (OUT / "secure-connect-staging.webmanifest").is_file():
     raise RuntimeError("Isolated manifest missing")
 if "enabled:true" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("Isolated PR261 staging inbox must remain enabled")
-if "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev" not in (OUT / "js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js").read_text():
-    raise RuntimeError("New Render-origin staging signaling Worker not bound")
+signaling_config = OUT / "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
+signaling_endpoint = "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+pr156_signaling_endpoint = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
+if not signaling_config.is_file() or signaling_endpoint not in signaling_config.read_text():
+    raise RuntimeError("Dedicated PR261 signaling Worker not bound in browser config")
+if pr156_signaling_endpoint in (OUT / CALL).read_text():
+    raise RuntimeError("PR156 signaling endpoint must not be published in PR261 preview")
+if signaling_endpoint not in (OUT / CALL).read_text():
+    raise RuntimeError("Dedicated PR261 signaling WSS missing from browser CSP")
 if "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / CALL).read_text():
     raise RuntimeError("PR261 signed inbox WSS missing from browser CSP")
 if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" in (OUT / CALL).read_text():
