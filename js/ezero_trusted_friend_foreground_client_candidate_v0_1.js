@@ -186,14 +186,44 @@
     state.pendingReceipts.delete(callId);
     return true;
   }
+  let trustMutationPending=false;
   async function setFriendTrust(fp,allowed){
     if(!FP.test(fp))throw Error("INVALID_FINGERPRINT");
     if(typeof allowed!=="boolean")throw Error("EXPLICIT_TRUST_CHOICE_REQUIRED");
     // Revocation must remain possible even after a local contact was deleted.
     if(allowed&&!friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
     if(state.owner?.readyState!==WebSocket.OPEN)throw Error("OWNER_INBOX_OFFLINE");
-    // Call only from an explicit user gesture after peer verification.
-    state.owner.send(JSON.stringify({t:allowed?"trust":"untrust",fp}));
+    if(trustMutationPending)throw Error("TRUST_CHANGE_ALREADY_PENDING");
+    // The Worker persists the allow/revoke operation before returning
+    // trust-updated. Do not report success merely because ws.send() returned.
+    trustMutationPending=true;
+    return await new Promise((resolve,reject)=>{
+      let settled=false;
+      const finish=(error,value)=>{
+        if(settled)return;
+        settled=true;clearTimeout(timer);
+        events.removeEventListener("trust-updated",onUpdated);
+        events.removeEventListener("error",onError);
+        trustMutationPending=false;
+        error?reject(error):resolve(value);
+      };
+      const onUpdated=e=>{
+        const packet=e.detail||{};
+        if(packet.fp!==fp)return;
+        if(packet.trusted===allowed)finish(null,true);
+        else finish(Error("TRUST_ACK_MISMATCH"));
+      };
+      const onError=e=>{
+        const code=String(e.detail?.code||"TRUST_UPDATE_FAILED");
+        finish(Error(code));
+      };
+      const timer=setTimeout(()=>finish(Error("TRUST_ACK_TIMEOUT")),10000);
+      events.addEventListener("trust-updated",onUpdated);
+      events.addEventListener("error",onError);
+      try{
+        state.owner.send(JSON.stringify({t:allowed?"trust":"untrust",fp}));
+      }catch(_){finish(Error("TRUST_SEND_FAILED"));}
+    });
   }
   async function callSavedFriend(fp,mode,invite){
     if(!FP.test(fp)||!friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
