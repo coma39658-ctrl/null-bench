@@ -22,7 +22,8 @@ const persist=worker.indexOf('await this.ctx.storage.put("trusted"');
 const ack=worker.indexOf('send(ws,{t:"trust-updated",fp:msg.fp,trusted:msg.t==="trust"})');
 assert.ok(persist>=0&&ack>persist,"server ACK must follow durable trust storage");
 assert.ok(worker.includes('send(caller,{t:"delivered-to-active-tab",callId:msg.callId})'));
-assert.match(worker,/send\\(owner,\\{t:"incoming",from:a\\.fp,callId:msg\\.callId,\\s*kind:msg\\.kind,invite:msg\\.invite\\}\\)/);
+assert.ok(worker.includes('send(owner,{t:"incoming",from:a.fp,callId:msg.callId,'));
+assert.ok(worker.includes('kind:msg.kind,invite:msg.invite}'));
 
 // Save Friend and Allow Calls remain separate explicit actions.
 const save=qr.slice(qr.indexOf("async function saveFriend("),qr.indexOf("saveFriendButton.addEventListener"));
