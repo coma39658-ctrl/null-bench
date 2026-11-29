@@ -205,7 +205,7 @@ landing = """<!doctype html><html lang="ur" dir="rtl"><head>
 # Browser-accessible, non-secret deployment diagnostic. Never reports a call as working.
 diagnostic = """<!doctype html><html lang="ur" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev; base-uri 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; connect-src 'self' https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev; base-uri 'none'">
 <meta name="robots" content="noindex,nofollow"><title>E-ZERO Inbox Diagnostic</title></head>
 <body style="background:#102b22;color:#fff;font:17px system-ui;padding:24px">
 <h1>E-ZERO Inbox — سرور جانچ</h1><p id="result">جانچ شروع نہیں ہوئی</p>
@@ -216,7 +216,7 @@ diagnostic = """<!doctype html><html lang="ur" dir="rtl"><head><meta charset="ut
 (OUT / "inbox-health-staging.html").write_text(diagnostic, encoding="utf-8")
 health_js = """document.getElementById('check').addEventListener('click',async()=>{
 const el=document.getElementById('result');el.textContent='سرور چیک ہو رہا ہے…';
-try{const response=await fetch('https://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+try{const response=await fetch('https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
 const data=await response.json();
 el.textContent=response.ok&&data.purpose==='trusted-inbox-staging'?'سرور نے درست جواب دیا؛ WebSocket اور کال ابھی غیر تصدیق شدہ ہیں':'سرور کا جواب غیر متوقع ہے: '+response.status;
 }catch(e){el.textContent='براؤزر سے سرور کی تصدیق نہیں ہوئی (نیٹ ورک یا CORS)';}
