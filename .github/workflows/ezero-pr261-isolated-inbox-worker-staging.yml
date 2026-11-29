@@ -1,4 +1,4 @@
-name: E-ZERO PR261 isolated Trusted Inbox Worker staging
+name: E-ZERO PR261 isolated Inbox and WebRTC Signaling Workers staging
 on:
   workflow_dispatch:
   push:
@@ -6,9 +6,13 @@ on:
     paths:
       - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
       - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
       - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
       - 'ezero_trusted_friends_staging_20261106.html'
       - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_signaling_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs'
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
   pull_request:
@@ -46,6 +50,9 @@ jobs:
           node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
           node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
           node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
           node --check tests/ezero_pr261_render_build_contract_20261129.cjs
           node tests/ezero_pr261_render_build_contract_20261129.cjs
           python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
@@ -77,6 +84,30 @@ jobs:
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           workingDirectory: signaling/cloudflare
           command: deploy --config wrangler.trusted-pr261-staging-20261129.jsonc
+      - name: Deploy only the PR261 isolated WebRTC signaling Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.signaling-pr261-staging-20261129.jsonc
+      - name: Verify PR261 signaling health and strict Origin gates
+        run: |
+          set -euo pipefail
+          BASE="https://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+          ROOM=$(printf 'A%.0s' {1..32})
+          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
+          test "$CODE" = "403"
+          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/rooms/$ROOM")
+          test "$CODE" = "426"
+          BODY=$(curl --silent --show-error "$BASE/v1/health")
+          printf '%s' "$BODY" | grep -F '"purpose":"signaling-only"'
+          echo "PR261_ISOLATED_SIGNALING_ORIGIN_GATES_PASS"
+      - name: Run synthetic two-peer PR261 signaling smoke
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
       - name: Verify health and strict Origin gates
         run: |
           set -euo pipefail
@@ -96,3 +127,7 @@ jobs:
           set -euo pipefail
           npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
           node tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
+      - name: Run synthetic two-peer PR261 signaling smoke
+        run: |
+          set -euo pipefail
+          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
