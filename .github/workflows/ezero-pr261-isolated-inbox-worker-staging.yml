@@ -1,5 +1,6 @@
 name: E-ZERO PR261 isolated Trusted Inbox Worker staging
 on:
+  workflow_dispatch:
   push:
     branches: [ezero-pr261-isolated-inbox-worker-staging-20261129]
     paths:
@@ -50,7 +51,7 @@ jobs:
           python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
           python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
   deploy-isolated-worker:
-    if: github.event_name == 'push'
+    if: github.event_name == 'workflow_dispatch'
     needs: static-contract
     runs-on: ubuntu-22.04
     timeout-minutes: 15
