@@ -1,0 +1,32 @@
+#!/usr/bin/env node
+/* PR261 dedicated WebRTC signaling Worker static contract; not a live call test. */
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const config=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc","utf8"));
+const worker=fs.readFileSync("signaling/cloudflare/src/worker.js","utf8");
+const frontend=fs.readFileSync("js/ezero_auto_signaling_config_pr261_staging_20261129.js","utf8");
+const page=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
+const builder=fs.readFileSync("scripts/build_ezero_pr261_secure_app_render_staging_20261129.py","utf8");
+const origin="https://ezero-saved-friend-inbox-pr261-staging.onrender.com";
+const endpoint="wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev";
+const legacy="wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev";
+assert.equal(config.name,"ezero-browser-signaling-pr261-staging-20261129");
+assert.equal(config.main,"src/worker.js");
+assert.equal(config.vars.PUBLIC_ORIGIN,origin);
+assert.equal(config.durable_objects.bindings[0].name,"ROOMS");
+assert.equal(config.durable_objects.bindings[0].class_name,"SignalRoom");
+assert.ok(worker.includes("env.PUBLIC_ORIGIN"));
+assert.ok(worker.includes("SignalRoom"));
+assert.ok(frontend.includes('enabled:true'));
+assert.ok(frontend.includes('websocketOrigin:"'+endpoint+'"'));
+assert.ok(frontend.includes('version:"pr261-isolated-signaling-20261129"'));
+assert.ok(page.includes("./js/ezero_auto_signaling_config_pr261_staging_20261129.js"));
+assert.ok(!page.includes("./js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js"));
+assert.ok(page.includes(legacy),"Source CSP keeps PR156 endpoint only for controlled source rollback");
+assert.ok(builder.includes('new_ws = "'+endpoint+'"'));
+assert.ok(builder.includes('pr156_ws = "'+legacy+'"'));
+assert.ok(builder.includes("call_html = call_html.replace(pr156_ws, \"\", 1)"));
+assert.ok(builder.includes("PR156 signaling endpoint must not be published in PR261 preview"));
+console.log("PASS PR261 WebRTC signaling Worker has its own exact Render Origin and DO namespace");
+console.log("PASS PR261 page selects the dedicated signaling config; PR156 source config remains untouched");
+console.log("PR261_SIGNALING_WORKER_STATIC_CONTRACT_PASS (not a live WebRTC call test)");
