@@ -125,8 +125,7 @@ function boot(origin="https://ezero-test.example"){
  assert.equal(friends[0].identityVersion,2);
  assert.equal(friends[0].name,"Friend One");
  assert.equal(friends[0].nickname,true);
- assert.equal(app.trustCalls[0],"open");
- assert.deepEqual(app.trustCalls[1],{fp:friendFp,allowed:true});
+ assert.equal(app.trustCalls.length,0,"Local QR save must not grant call trust automatically");
  assert.equal(app.savedEvents[0].fp,friendFp);
  console.log("EZERO_PERMANENT_QR_CONSENT_STABLE_RELOAD_SIGNATURE_GALLERY_SAVE_TRUST: PASS");
 })().catch(error=>{console.error(error);process.exitCode=1;});
