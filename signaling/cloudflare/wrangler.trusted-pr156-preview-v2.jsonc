@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-06",
   "workers_dev": true,
   "vars": {
-    "PUBLIC_ORIGIN": "https://ezero-save-friend-pr156-preview-v2.onrender.com"
+    "PUBLIC_ORIGINS": "https://ezero-save-friend-pr156-preview-v2.onrender.com,https://ezero-mutual-friend-save-staging-20261129.onrender.com"
   },
   "durable_objects": {
     "bindings": [

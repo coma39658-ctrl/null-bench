@@ -9,11 +9,14 @@ const config=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.trusted-p
 const client=fs.readFileSync("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js","utf8");
 const frontendConfig=fs.readFileSync("js/ezero_trusted_inbox_stage_config_20261106.js","utf8");
 const page=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
-const origin="https://ezero-save-friend-pr156-preview-v2.onrender.com";
+const origins=["https://ezero-save-friend-pr156-preview-v2.onrender.com","https://ezero-mutual-friend-save-staging-20261129.onrender.com"];
 const workerUrl="wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev";
 assert.equal(config.name,"ezero-trusted-inbox-pr156-preview-v2");
-assert.equal(config.vars.PUBLIC_ORIGIN,origin);
-assert.ok(worker.includes('const ORIGIN="'+origin+'"'));
+assert.deepEqual(config.vars.PUBLIC_ORIGINS.split(","),origins);
+assert.ok(worker.includes('"https://ezero-save-friend-pr156-preview-v2.onrender.com"'));
+assert.ok(worker.includes('"https://ezero-mutual-friend-save-staging-20261129.onrender.com"'));
+assert.ok(worker.includes("const ALLOWED_ORIGINS = new Set("));
+assert.ok(worker.includes("originAllowed(origin)"));
 assert.ok(worker.includes('const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html"'));
 assert.ok(worker.includes("verifyHello"));
 assert.ok(worker.includes("crypto.subtle.verify"));

@@ -7,7 +7,8 @@ import assert from "node:assert/strict";
 import {createHash,webcrypto} from "node:crypto";
 import WebSocket from "ws";
 
-const ORIGIN="https://ezero-save-friend-pr156-preview-v2.onrender.com";
+const ORIGIN=process.env.EZERO_TRUSTED_INBOX_ORIGIN||"https://ezero-save-friend-pr156-preview-v2.onrender.com";
+const ALLOWED_ORIGINS=["https://ezero-save-friend-pr156-preview-v2.onrender.com","https://ezero-mutual-friend-save-staging-20261129.onrender.com"];
 const ROOT="https://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev";
 const FINGERPRINT=/^[a-f0-9]{64}$/;
 const TIMEOUT=12000;

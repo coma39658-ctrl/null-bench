@@ -18,7 +18,11 @@ const CALL_ID=/^[a-f0-9]{32}$/;
 const MAX_FRIENDS=50, MAX_CLIENTS=8;
 const HELLO_MS=20000, COOLDOWN_MS=30000, REPLAY_MS=600000;
 const ROUTE=/^\/v1\/trusted\/([a-f0-9]{64})$/;
-const ORIGIN="https://ezero-save-friend-pr156-preview-v2.onrender.com";
+const ALLOWED_ORIGINS = new Set([
+  "https://ezero-save-friend-pr156-preview-v2.onrender.com",
+  "https://ezero-mutual-friend-save-staging-20261129.onrender.com"
+]);
+const originAllowed = origin => typeof origin === "string" && ALLOWED_ORIGINS.has(origin);
 const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html";
 const encoder=new TextEncoder();
 
@@ -46,11 +50,11 @@ function send(ws,thing){
 function attach(ws){
   try{return ws.deserializeAttachment()||null;}catch(_){return null;}
 }
-function validInvite(value,kind){
+function validInvite(value,kind,origin){
   if(typeof value!=="string"||value.length>240)return false;
   let u;
   try{u=new URL(value);}catch(_){return false;}
-  return u.origin===ORIGIN&&u.pathname===INVITE_PATH&&
+  return originAllowed(origin)&&u.origin===origin&&u.pathname===INVITE_PATH&&
     u.searchParams.size===1&&u.searchParams.get("mode")===kind&&
     /^#room=[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(u.hash);
 }
@@ -68,7 +72,7 @@ async function verifyHello(s,hello,target){
        (hello.role==="caller"&&fp===target))return null;
     const key=await crypto.subtle.importKey("spki",pub,
       {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
-    const msg=["EZERO-TRUSTED-INBOX-1",ORIGIN,target,hello.role,
+    const msg=["EZERO-TRUSTED-INBOX-1",s.origin,target,hello.role,
       hello.fp,s.nonce,String(s.opened)].join("\n");
     const ok=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
       key,sig,encoder.encode(msg));
@@ -81,13 +85,14 @@ export default {
     const u=new URL(request.url);
     const m=ROUTE.exec(u.pathname);
     const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
+    const origin=request.headers.get("Origin")||"";
     if(u.pathname==="/health"&&!u.search&&request.method==="GET")
       return new Response(JSON.stringify({status:"ok",purpose:"trusted-inbox-staging"}),
         {status:200,headers:{...headers,"Content-Type":"application/json; charset=utf-8",
-          ...(request.headers.get("Origin")===(env.PUBLIC_ORIGIN||ORIGIN)?{"Access-Control-Allow-Origin":ORIGIN}: {})}});
+          ...(originAllowed(origin)?{"Access-Control-Allow-Origin":origin}: {})}});
     if(!m||u.search||request.method!=="GET")
       return new Response("Not Found",{status:404,headers});
-    if(request.headers.get("Origin")!==(env.PUBLIC_ORIGIN||ORIGIN))
+    if(!originAllowed(origin))
       return new Response("Forbidden",{status:403,headers});
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
       return new Response("WebSocket required",{status:426,headers});
@@ -111,7 +116,8 @@ export class TrustedInbox extends DurableObject {
   async fetch(request){
     const u=new URL(request.url),m=ROUTE.exec(u.pathname);
     if(!m||u.search)return new Response("Not Found",{status:404});
-    if(request.headers.get("Origin")!==(this.env.PUBLIC_ORIGIN||ORIGIN))
+    const origin=request.headers.get("Origin")||"";
+    if(!originAllowed(origin))
       return new Response("Forbidden",{status:403});
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
       return new Response("WebSocket required",{status:426});
@@ -130,7 +136,7 @@ export class TrustedInbox extends DurableObject {
     const nonce=base64url(crypto.getRandomValues(new Uint8Array(24)));
     const opened=Date.now();
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({role:"pending",opened,nonce,target:m[1]});
+    server.serializeAttachment({role:"pending",opened,nonce,target:m[1],origin});
     send(server,{t:"challenge",nonce,target:m[1],opened,expires:opened+HELLO_MS});
     return new Response(null,{status:101,webSocket:client});
   }
@@ -197,7 +203,7 @@ export class TrustedInbox extends DurableObject {
     if(a.role!=="caller")return ws.close(1008,"unauthorized");
     if(msg?.t!=="call")return send(ws,{t:"error",code:"UNSUPPORTED"});
     if(!CALL_ID.test(msg.callId||"")||!["audio","video"].includes(msg.kind)||
-       !validInvite(msg.invite,msg.kind))
+       !validInvite(msg.invite,msg.kind,a.origin))
       return send(ws,{t:"error",code:"BAD_INVITE"});
     if(a.called)return send(ws,{t:"error",code:"ONE_CALL_PER_SOCKET"});
     const owner=this.owner();
