@@ -10,15 +10,25 @@ on:
       - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
+  pull_request:
+    branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
+    paths:
+      - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
+      - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
 permissions:
   contents: read
 concurrency:
   group: ezero-pr261-isolated-inbox-worker-staging
   cancel-in-progress: true
 jobs:
-  deploy-isolated-worker:
+  static-contract:
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +43,18 @@ jobs:
           node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
           node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
           node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+  deploy-isolated-worker:
+    if: github.event_name == 'push'
+    needs: static-contract
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - name: Verify isolated Cloudflare credentials exist without printing them
         env:
           CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
