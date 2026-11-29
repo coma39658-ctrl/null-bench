@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import assert from "node:assert/strict";
 
-const OUT = path.resolve("artifacts/ezero-qr-baseline");
+const OUT = path.resolve("artifacts/ezero-qr-regression");
 fs.mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage();
@@ -71,7 +71,7 @@ const fixtures = await page.evaluate(async (payload) => {
 }, payload);
 
 for (const fixture of fixtures) fs.writeFileSync(path.join(OUT, fixture.name), Buffer.from(fixture.data));
-const report = { baseline: "PRE_CHANGE_QR_RUNTIME", payloadLength: payload.length, cases: [] };
+const report = { matrix: "CURRENT_QR_RUNTIME_REGRESSION", payloadLength: payload.length, cases: [] };
 for (const fixture of fixtures) {
   const filePath = path.join(OUT, fixture.name);
   const bytes = fs.readFileSync(filePath);
@@ -87,6 +87,19 @@ for (const fixture of fixtures) {
   }, { name: fixture.name, bytes: Array.from(bytes) });
   report.cases.push({ name: fixture.name, fileSizeBytes: bytes.length, ...result });
 }
+const casesByName = Object.fromEntries(report.cases.map(item => [item.name, item]));
+for (const name of ["clean.png", "blurry-light.png", "blurry-medium.png", "blurry-heavy.png", "large.png"]) {
+  const item = casesByName[name];
+  assert.equal(item?.result, "PASS_EXPECTED_PAYLOAD", `${name} must decode the expected QR payload`);
+  assert.equal(item?.error, null, `${name} must not report a decode error`);
+  assert.ok(item.decodeMs < 5000, `${name} decode must finish within the 5-second test bound`);
+}
+assert.ok(casesByName["large.png"].fileSizeBytes > 6 * 1024 * 1024, "large QR fixture must exercise a near-limit image");
+assert.ok(casesByName["large.png"].fileSizeBytes <= 8 * 1024 * 1024, "large QR fixture must remain within the 8 MiB upload limit");
+assert.equal(casesByName["no_qr.png"].result, "ERROR");
+assert.equal(casesByName["no_qr.png"].error, "QR_NOT_FOUND");
+assert.ok(casesByName["no_qr.png"].decodeMs < 5000, "no-QR detection must finish within the 5-second test bound");
+
 report.encodeCases = [];
 for (const length of [8192, 8193]) {
   const result = await page.evaluate(length => {
@@ -99,9 +112,13 @@ for (const length of [8192, 8193]) {
   }, length);
   report.encodeCases.push({ inputLength: length, ...result });
 }
+assert.deepEqual(report.encodeCases, [
+  { inputLength: 8192, result: "ERROR", error: "QR_TEXT_CAPACITY_EXCEEDED" },
+  { inputLength: 8193, result: "ERROR", error: "QR_TEXT_TOO_LONG" }
+]);
 report.pageErrors = pageErrors;
 fs.writeFileSync(path.join(OUT, "baseline-report.json"), JSON.stringify(report, null, 2) + "\n");
-console.log("EZERO_QR_PRE_CHANGE_BASELINE");
+console.log("EZERO_QR_CURRENT_REGRESSION_MATRIX");
 console.log(JSON.stringify(report, null, 2));
 await browser.close();
 assert.equal(pageErrors.length, 0, "Browser page errors occurred during baseline fixture generation");
