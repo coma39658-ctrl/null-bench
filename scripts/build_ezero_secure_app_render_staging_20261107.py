@@ -243,7 +243,7 @@ if not (OUT / "secure-connect-staging.webmanifest").is_file():
     raise RuntimeError("Isolated manifest missing")
 if "enabled:true" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("Isolated PR156 preview inbox must remain enabled")
-if "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev" not in (OUT / "js/ezero_auto_signaling_lab_config_20261106.js").read_text():
+if "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev" not in (OUT / "js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js").read_text():
     raise RuntimeError("New Render-origin staging signaling Worker not bound")
 if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" not in (OUT / CALL).read_text():
     raise RuntimeError("Isolated signed inbox WSS missing from browser CSP")
