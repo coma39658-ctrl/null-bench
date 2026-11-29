@@ -174,8 +174,9 @@ scan.addEventListener("click",async()=>{
      if(!value.startsWith("EZERO2.")){status.textContent=t("galleryError");return;}
      try{
       const verified=await verifyToken(value);
-      pendingFriend={token:value,fingerprint:verified.fingerprint};friendName.value="";friendForm.hidden=false;
-      status.textContent=t("verified");friendName.focus();
+      pendingFriend={token:value,fingerprint:verified.fingerprint};friendName.value="";
+      pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);pairCode.hidden=false;allowCallsButton.hidden=true;
+      friendForm.hidden=false;status.textContent=t("verified");friendName.focus();
      }catch(_){status.textContent=t("invalidQr");}
      return;
     }
@@ -231,6 +232,7 @@ fileInput.addEventListener("change",async()=>{
    const verified=await verifyToken(value);
    pendingFriend={token:value,fingerprint:verified.fingerprint};
    friendName.value="";
+   pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);pairCode.hidden=false;allowCallsButton.hidden=true;
    friendForm.hidden=false;
    status.textContent=t("verified");
    friendName.focus();
@@ -241,7 +243,7 @@ document.getElementById("language")?.addEventListener("change",()=>{
  heading.textContent=t("title");help.textContent=t("help");
  create.textContent=t("create");copy.textContent=t("copy");
  copyId.textContent=t("copyId");scan.textContent=t("scan");stopScan.textContent=t("cameraStop");gallery.textContent=t("gallery");
- friendNameLabel.textContent=t("friendName");saveFriendButton.textContent=t("saveFriend");
+ friendNameLabel.textContent=t("friendName");saveFriendButton.textContent=t("saveFriend");allowCallsButton.textContent=t("allowCalls");
  if(!qr.hidden)status.textContent=t("ready");
  else if(!create.hidden)status.textContent=t("missing");
 });
