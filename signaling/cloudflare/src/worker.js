@@ -16,6 +16,9 @@ const TTL_MS = 10 * 60 * 1000;
 const MAX_SIGNAL = 145000;
 const MAX_MESSAGE = MAX_SIGNAL + 300;
 const json = (data) => JSON.stringify(data);
+const originAllowed = (env, origin) =>
+  String(env.PUBLIC_ORIGINS || env.PUBLIC_ORIGIN || "")
+    .split(",").map(value => value.trim()).filter(Boolean).includes(origin);
 const send = (ws, data) => {
   try {
     if (ws.readyState === 1) ws.send(json(data));
@@ -44,7 +47,7 @@ export default {
     if(!m || !ROOM.test(m[1]) || u.search) return new Response("Not Found",{status:404,headers});
     // Browsers send Origin for WebSockets. Do not allow arbitrary sites to
     // connect to this signaling service or place tokens in URL parameters.
-    if(request.headers.get("Origin") !== env.PUBLIC_ORIGIN)
+    if(!originAllowed(env, request.headers.get("Origin") || ""))
       return new Response("Forbidden",{status:403,headers});
     if(request.method!=="GET" ||
        request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
@@ -68,7 +71,7 @@ export class SignalRoom extends DurableObject {
     }
   }
   async fetch(request) {
-    if(request.headers.get("Origin") !== this.env.PUBLIC_ORIGIN)
+    if(!originAllowed(this.env, request.headers.get("Origin") || ""))
       return new Response("Forbidden",{status:403});
     if(this.members().length >= 4)
       return new Response("Too many clients",{status:429});

@@ -28,7 +28,7 @@ jobs:
           const assert=require('node:assert/strict');
           const c=JSON.parse(require('node:fs').readFileSync('signaling/cloudflare/wrangler.pr156-preview-v2-20261116.jsonc','utf8'));
           assert.equal(c.name,'ezero-browser-signaling-pr156-preview-v2');
-          assert.equal(c.vars.PUBLIC_ORIGIN,'https://ezero-save-friend-pr156-preview-v2.onrender.com');
+          assert.equal(c.vars.PUBLIC_ORIGINS,'https://ezero-save-friend-pr156-preview-v2.onrender.com,https://ezero-mutual-friend-save-staging-20261129.onrender.com');
           assert.equal(c.workers_dev,true);
           assert.equal(c.durable_objects.bindings[0].class_name,'SignalRoom');
           console.log('PR156_PREVIEW_SIGNALING_ISOLATION: PASS');
@@ -94,4 +94,5 @@ jobs:
         run: |
           set -euo pipefail
           npm install --prefix /tmp/ezero-pr156-smoke --no-save --no-package-lock ws@8
-          node tests/test_ezero_pr156_preview_worker_smoke_20261118.mjs
+          EZERO_WS_ORIGIN="https://ezero-save-friend-pr156-preview-v2.onrender.com" node tests/test_ezero_pr156_preview_worker_smoke_20261118.mjs
+          EZERO_WS_ORIGIN="https://ezero-mutual-friend-save-staging-20261129.onrender.com" node tests/test_ezero_pr156_preview_worker_smoke_20261118.mjs

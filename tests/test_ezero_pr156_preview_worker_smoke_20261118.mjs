@@ -8,7 +8,7 @@ import { createRequire } from "node:module";
 const require=createRequire(import.meta.url);
 const WebSocket=require(process.env.EZERO_WS_MODULE || "ws");
 
-const ORIGIN="https://ezero-save-friend-pr156-preview-v2.onrender.com";
+const ORIGIN=process.env.EZERO_WS_ORIGIN || "https://ezero-save-friend-pr156-preview-v2.onrender.com";
 const BASE="wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev";
 const room=randomBytes(24).toString("base64url");
 const hostToken=randomBytes(32).toString("base64url");
