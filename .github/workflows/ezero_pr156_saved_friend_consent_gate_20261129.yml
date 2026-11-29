@@ -1,0 +1,62 @@
+name: E-ZERO PR156 Saved Friend Consent Gate
+on:
+  push:
+    branches: [ezero-pr156-permanent-qr-consent-5symbol-staging-20261129]
+    paths:
+      - "js/ezero_permanent_identity_qr_staging_20261118.js"
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_saved_friend_stage_engine_v0_1.js"
+      - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "js/ezero_trusted_stage_one_request_v0_1.js"
+      - "js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js"
+      - "js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"
+      - "js/ezero_trusted_friends_controls_candidate_v0_1.js"
+      - "signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js"
+      - "tests/ezero_pr156_saved_friend_consent_contract_20261129.cjs"
+      - "tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs"
+      - ".github/workflows/ezero_pr156_saved_friend_consent_gate_20261129.yml"
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [ezero-pr156-render-preview-20261116]
+    paths:
+      - "js/ezero_permanent_identity_qr_staging_20261118.js"
+      - "js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"
+      - "js/ezero_trusted_friends_controls_candidate_v0_1.js"
+      - "signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js"
+      - "tests/ezero_pr156_saved_friend_consent_contract_20261129.cjs"
+      - "tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs"
+      - ".github/workflows/ezero_pr156_saved_friend_consent_gate_20261129.yml"
+permissions:
+  contents: read
+concurrency:
+  group: ezero-pr156-saved-friend-consent-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  static-and-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax-check isolated browser and Worker modules
+        run: |
+          set -euo pipefail
+          node --check js/ezero_permanent_identity_qr_staging_20261118.js
+          node --check js/ezero_saved_friend_stage_engine_v0_1.js
+          node --check js/ezero_trusted_stage_signaling_v0_1.js
+          node --check js/ezero_trusted_stage_one_request_v0_1.js
+          node --check js/ezero_trusted_friend_foreground_client_candidate_v0_1.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node --check signaling/cloudflare/src/trusted_inbox_pr156_preview_v2.js
+      - name: Verify permission acknowledgement, pair code and saved-friend call contract
+        run: node tests/ezero_pr156_saved_friend_consent_contract_20261129.cjs
+      - name: Live synthetic inbox handshake, trust ACK, delivery receipt and revocation
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts ws@8
+          node --check tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs
+          node tests/ezero_pr156_preview_trusted_inbox_live_smoke_20261118.mjs

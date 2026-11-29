@@ -230,6 +230,11 @@
   };
   const $all = selector => Array.from(document.querySelectorAll(selector));
   let currentLang = "ur", identityPromise = null, identity = null, expectedPeerFingerprint = null;
+  document.addEventListener("ezero:expected-peer-fingerprint",event=>{
+    const fp=event.detail?.fingerprint;
+    if(!/^[a-f0-9]{64}$/.test(fp||"")||peer)return;
+    expectedPeerFingerprint=fp;
+  });
   let peer = null, channel = null, localStream = null, remoteStream = null, role = null;
   const voiceTransfers=new Map();
   let remoteVideoTrackReady=false,remoteVideoGuardTimer=null,peerDisconnectGuardTimer=null;
