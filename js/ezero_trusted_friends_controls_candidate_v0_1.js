@@ -205,7 +205,18 @@
   // after the user explicitly taps "Save friend & allow calls". Keep this
   // page's foreground gate in sync with that authenticated, consented event;
   // otherwise packets arrive at the socket but the UI silently drops them.
+  const RECEIVE_CONSENT_KEY="ezero_trusted_inbox_receive_consent_v1";
+  function hasReceiveConsent(){
+    try{return localStorage.getItem(RECEIVE_CONSENT_KEY)==="1";}catch(_){return false;}
+  }
+  async function restoreConsentedInbox(){
+    if(!hasReceiveConsent()||!contacts().length||document.hidden||active)return;
+    try{await api.openOwnerInbox();}
+    catch(_){active=false;status("offline",true);}
+  }
   api.on("inbox-online",()=>{
+    // Persist only the explicit prior "Save friend & allow calls" / enable action.
+    try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}catch(_){}
     active=true;
     status("ownerOn");
   });
@@ -259,6 +270,12 @@
     if(!pending)return;
     if(["micDenied","iceNoRoute","signalInvalid","fingerprintMismatch","idle"]
       .includes(e.detail?.stage)){clearPending();status("failed",true);}
+  });
+  // A previously consented, visible foreground tab restores its inbox after
+  // reload. This is not background delivery: the browser page must remain open.
+  void restoreConsentedInbox();
+  document.addEventListener("visibilitychange",()=>{
+    if(!document.hidden)void restoreConsentedInbox();
   });
   window.addEventListener("pagehide",()=>{
     clearPending();outgoingInFlight=false;outgoingResult=null;

@@ -229,9 +229,6 @@
     if(!FP.test(fp)||!friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
     if(!["audio","video"].includes(mode)||!validUrl(invite,mode))
       throw Error("FRESH_SIGNED_QR_INVITE_REQUIRED");
-    // This method only relays an existing, user-generated fresh invitation.
-    // Caller does not get a false Connected status; the real WebRTC engine
-    // must still validate SDP, fingerprints and the answer.
     if(state.waiting.has(fp))throw Error("CALL_ALREADY_PENDING");
     state.waiting.add(fp);
     let ws;
@@ -240,39 +237,38 @@
       if(fp===id.fingerprint)throw Error("SELF_CALL");
       ws=await connect("caller",fp,p=>emit("outgoing-"+p.type,p));
       const callId=hex(crypto.getRandomValues(new Uint8Array(16)));
-      ws.send(JSON.stringify({t:"call",kind:mode,callId,invite}));
-      emit("outgoing-sent",{to:fp,callId});
-      return callId;
+      // Register the receipt listener BEFORE sending. The old implementation
+      // attached it in finally after ws.send(), so a fast server ACK could be lost.
+      return await new Promise((resolve,reject)=>{
+        let settled=false;
+        const finish=(error)=>{
+          if(settled)return;
+          settled=true;
+          clearTimeout(timer);
+          ws.removeEventListener("message",onReceipt);
+          ws.removeEventListener("close",onClose);
+          error?reject(error):resolve(callId);
+        };
+        const onReceipt=event=>{
+          if(typeof event.data!=="string"||event.data.length>1200)return;
+          let packet;try{packet=JSON.parse(event.data);}catch(_){return;}
+          if(packet?.t==="delivered-to-active-tab"&&packet.callId===callId)
+            finish(null);
+          else if(packet?.t==="error")
+            finish(Error(String(packet.code||"INBOX_DELIVERY_FAILED")));
+        };
+        const onClose=()=>finish(Error("INBOX_CLOSED_BEFORE_RECEIPT"));
+        const timer=setTimeout(()=>finish(Error("DELIVERY_RECEIPT_TIMEOUT")),MAX_WAIT);
+        ws.addEventListener("message",onReceipt);
+        ws.addEventListener("close",onClose);
+        try{
+          ws.send(JSON.stringify({t:"call",kind:mode,callId,invite}));
+          emit("outgoing-sent",{to:fp,callId});
+        }catch(_){finish(Error("CALL_SEND_FAILED"));}
+      });
     }finally{
       state.waiting.delete(fp);
-      // Caller's inbox socket is kept alive until server acknowledgement;
-      // the WebRTC call uses a separate 10-minute signaling room.
-      if(ws){
-        const ref=ws;
-        let completed=false;
-        const close=()=>{try{ref.close();}catch(_){}};
-        ws.addEventListener("message",e=>{
-          try{
-            const data=JSON.parse(e.data);
-            if(data?.t==="delivered-to-active-tab"||data?.t==="error"){
-              completed=true;
-              close();
-            }
-          }catch(_){}
-        });
-        ws.addEventListener("close",()=>{
-          if(completed)return;
-          completed=true;
-          emit("outgoing-error",{code:"INBOX_CLOSED_BEFORE_RECEIPT"});
-        });
-        setTimeout(()=>{
-          if(completed)return;
-          completed=true;
-          // A disconnected socket is also a failure, not indefinite "sent".
-          emit("outgoing-error",{code:"DELIVERY_RECEIPT_TIMEOUT"});
-          close();
-        },MAX_WAIT);
-      }
+      try{ws?.close();}catch(_){}
     }
   }
   function closeOwnerInbox(){

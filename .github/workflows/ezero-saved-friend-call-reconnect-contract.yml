@@ -1,0 +1,36 @@
+name: E-ZERO saved-friend reconnect and receipt contract
+on:
+  push:
+    branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
+    paths:
+      - 'js/ezero_trusted_friend_foreground_client_candidate_v0_1.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs'
+      - '.github/workflows/ezero-saved-friend-call-reconnect-contract.yml'
+  pull_request:
+    branches: [ezero-mutual-friend-requests-staging-20261129]
+    paths:
+      - 'js/ezero_trusted_friend_foreground_client_candidate_v0_1.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs'
+      - '.github/workflows/ezero-saved-friend-call-reconnect-contract.yml'
+permissions:
+  contents: read
+jobs:
+  static-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: |
+          node --check js/ezero_trusted_friend_foreground_client_candidate_v0_1.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node --check tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs
+      - name: Run saved-friend reconnect and receipt contract
+        run: node tests/ezero_saved_friend_call_reconnect_receipt_contract_20261129.cjs
