@@ -1,0 +1,83 @@
+name: E-ZERO Connect QR Build and Browser Validation
+
+on:
+  push:
+    branches:
+      - ezero-connect-qr-clock-skew-repair-staging-20261125
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "ezero-connect-app.html"
+      - "ezero-connect.webmanifest"
+      - "ezero-connect.html"
+      - "js/**"
+      - "scripts/ezero_connect_qr_entry_v1.js"
+      - "tests/test_ezero_connect_qr_*.mjs"
+      - "scripts/build_ezero_connect_qr_clock_skew_staging.sh"
+      - "package.json"
+      - ".github/workflows/ezero-connect-qr-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-connect-qr-validation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  qr-build-and-browser-tests:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out isolated QR branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Install project dependencies and pinned Playwright
+        run: npm install --no-save --no-audit --no-fund playwright@1.56.1
+
+      - name: Build the missing QR runtime bundle
+        run: |
+          npm run build:ezero-qr
+          test -s js/ezero_qr_runtime_v1.js
+          grep -q 'EZERO_QR' js/ezero_qr_runtime_v1.js
+
+      - name: Install Chromium for browser tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Start local static test server
+        run: |
+          python3 -m http.server 8769 --bind 127.0.0.1 >/tmp/ezero-qr-http.log 2>&1 &
+          echo $! > /tmp/ezero-qr-http.pid
+          for attempt in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8769/ezero-connect-app.html >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/ezero-qr-http.log
+          exit 1
+
+      - name: Verify QR generation and gallery round-trip
+        run: node tests/test_ezero_connect_qr_runtime_v1.mjs
+
+      - name: Verify blur, large-image and no-QR regression matrix
+        run: node tests/test_ezero_connect_qr_baseline_matrix_v1.mjs
+
+      - name: Upload QR regression evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-connect-qr-regression-evidence
+          path: |
+            artifacts/ezero-qr-regression/
+            /tmp/ezero-qr-http.log
+          if-no-files-found: warn
+          retention-days: 14
