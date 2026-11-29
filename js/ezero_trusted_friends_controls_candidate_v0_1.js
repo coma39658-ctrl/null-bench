@@ -105,6 +105,7 @@
       // This is an EXPLICIT user click and only opens the existing
       // validated invitation. The next page still requires Accept.
       if(api.safeInvite(selected.invite,selected.kind)){
+        document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:selected.from}}));
         if(window.EZERO_AUTO_CALL?.openInvite(selected.invite)!==true)
           status("failed",true);
       }
@@ -120,6 +121,7 @@
     const item=contacts().find(x=>x.fp===fp);
     if(!item)return false;
     pending={fp:item.fp,kind};
+    document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:item.fp}}));
     pendingTimer=setTimeout(()=>{
       if(pending){clearPending();status("failed",true);}
     },30000);
