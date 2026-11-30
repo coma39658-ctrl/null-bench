@@ -13,6 +13,8 @@ import { DurableObject } from "cloudflare:workers";
 const ROOM = /^[A-Za-z0-9_-]{32}$/;
 const PROOF = /^[a-f0-9]{64}$/;
 const TTL_MS = 10 * 60 * 1000;
+const PENDING_TTL_MS = 20_000;
+const MAX_PENDING = 2;
 const MAX_SIGNAL = 145000;
 const MAX_MESSAGE = MAX_SIGNAL + 300;
 const json = (data) => JSON.stringify(data);
@@ -96,6 +98,17 @@ export class SignalRoom extends DurableObject {
   active(role) {
     return this.members().find(ws => attachment(ws)?.role === role) || null;
   }
+  pending() {
+    return this.members().filter(ws => attachment(ws)?.role === "pending");
+  }
+  async scheduleAlarm() {
+    const deadlines = this.pending()
+      .map(ws => (attachment(ws)?.opened || Date.now()) + PENDING_TTL_MS);
+    const roomAuth = await this.ctx.storage.get("roomAuth");
+    if (Number.isSafeInteger(roomAuth?.expires)) deadlines.push(roomAuth.expires);
+    if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
+    else await this.ctx.storage.deleteAlarm();
+  }
   closeAll(reason) {
     for(const ws of this.members()) {
       send(ws,{t:"closed",reason});
@@ -107,6 +120,8 @@ export class SignalRoom extends DurableObject {
       return new Response("Forbidden",{status:403});
     if(this.members().length >= 4)
       return new Response("Too many clients",{status:429});
+    if(this.pending().length >= MAX_PENDING)
+      return new Response("Too many pending clients",{status:429});
     if(request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("Upgrade required",{status:426});
     const pair = new WebSocketPair();
@@ -114,6 +129,7 @@ export class SignalRoom extends DurableObject {
     this.ctx.acceptWebSocket(server);
     // No session is granted until a valid hello message is authenticated.
     server.serializeAttachment({role:"pending",opened:Date.now()});
+    await this.scheduleAlarm();
     return new Response(null,{status:101,webSocket:client});
   }
   async webSocketMessage(ws,message) {
@@ -128,7 +144,7 @@ export class SignalRoom extends DurableObject {
     if(!old)return ws.close(1008,"unauthorized");
     const now=Date.now();
     if(old.role==="pending"){
-      if(now-old.opened>20000 || m.t!=="hello")
+      if(now-old.opened>=PENDING_TTL_MS || m.t!=="hello")
         return ws.close(1008,"unauthorized");
       if(m.role==="host"){
         if(this.active("host") || !PROOF.test(m.hostProof||"") ||
@@ -150,7 +166,7 @@ export class SignalRoom extends DurableObject {
         });
         ws.serializeAttachment({role:"host",hostProof:m.hostProof,
           guestProof:m.guestProof,expires,signals:0});
-        await this.ctx.storage.setAlarm(expires);
+        await this.scheduleAlarm();
         send(ws,{t:"ready",role:"host",expires});
         return;
       }
@@ -161,6 +177,7 @@ export class SignalRoom extends DurableObject {
            !sameProof(m.guestProof,ha.guestProof))
           return ws.close(1008,"unauthorized");
         ws.serializeAttachment({role:"guest",expires:ha.expires,signals:0});
+        await this.scheduleAlarm();
         send(ws,{t:"ready",role:"guest",expires:ha.expires});
         send(host,{t:"peer",state:"joined"});
         return;
@@ -223,12 +240,25 @@ export class SignalRoom extends DurableObject {
     const a=attachment(ws);
     if(a?.role==="host")this.closeAll("host-left");
     else if(a?.role==="guest")send(this.active("host"),{t:"peer",state:"left"});
+    await this.scheduleAlarm();
   }
   async webSocketError(ws) {
     await this.webSocketClose(ws);
   }
   async alarm() {
-    this.closeAll("expired");
-    await this.ctx.storage.delete("roomAuth");
+    const now=Date.now();
+    for(const ws of this.pending()) {
+      const opened=attachment(ws)?.opened;
+      if(!Number.isSafeInteger(opened) || now-opened>=PENDING_TTL_MS) {
+        send(ws,{t:"error",code:"HELLO_TIMEOUT"});
+        try{ws.close(1008,"hello-timeout");}catch(_){}
+      }
+    }
+    const roomAuth=await this.ctx.storage.get("roomAuth");
+    if(Number.isSafeInteger(roomAuth?.expires) && roomAuth.expires<=now) {
+      this.closeAll("expired");
+      await this.ctx.storage.delete("roomAuth");
+    }
+    await this.scheduleAlarm();
   }
 }
