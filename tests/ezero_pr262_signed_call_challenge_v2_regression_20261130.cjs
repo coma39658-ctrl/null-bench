@@ -1,0 +1,264 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const { webcrypto } = require("node:crypto");
+
+const ENGINE_PATH = path.join(__dirname, "../js/ezero_saved_friend_stage_engine_v0_1.js");
+const HELPER_PATH = path.join(__dirname, "../js/ezero_signed_call_challenge_v2_staging_20261130.js");
+const helperReady = fs.existsSync(HELPER_PATH);
+const engine = fs.readFileSync(ENGINE_PATH, "utf8");
+
+// The v2 helper API is deliberately specified by these tests before it is
+// implemented. Skips are explicit (not PASS) until the helper exists.
+const api = helperReady ? require(HELPER_PATH) : null;
+const pending = name => ({ skip: helperReady ? false : "PENDING_V2_HELPER_IMPLEMENTATION: " + name });
+
+const NOW = 1_796_040_000_000;
+const TTL = 90_000;
+const SKEW = 30_000;
+const SDP = [
+  "v=0",
+  "o=- 46117317 2 IN IP4 127.0.0.1",
+  "s=-",
+  "t=0 0",
+  "a=fingerprint:sha-256 AA:BB:CC:DD",
+  "m=audio 9 UDP/TLS/RTP/SAVPF 111",
+  "a=mid:0"
+].join("\r\n") + "\r\n";
+
+async function identity() {
+  const keys = await webcrypto.subtle.generateKey(
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]
+  );
+  const spki = new Uint8Array(await webcrypto.subtle.exportKey("spki", keys.publicKey));
+  const digest = new Uint8Array(await webcrypto.subtle.digest("SHA-256", spki));
+  const fp = [...digest].map(x => x.toString(16).padStart(2, "0")).join("");
+  const b64url = Buffer.from(spki).toString("base64url");
+  return { keys, spki: b64url, fp };
+}
+
+async function makeEnvelope(type = "offer", overrides = {}) {
+  const from = await identity();
+  const to = await identity();
+  const fields = {
+    type,
+    callId: "0123456789abcdef0123456789abcdef",
+    issued: NOW,
+    expires: NOW + TTL,
+    nonce: "a".repeat(32),
+    fromFp: from.fp,
+    toFp: to.fp,
+    publicKeySpki: from.spki,
+    sdp: SDP,
+    ...(type === "answer" ? { offerNonce: "b".repeat(32) } : {}),
+    ...overrides
+  };
+  const envelope = await api.createSignedCallChallengeV2({
+    ...fields,
+    privateKey: from.keys.privateKey
+  });
+  return { envelope, from, to, fields };
+}
+
+function replayCache(options = {}) {
+  return api.createSignedCallChallengeV2ReplayCache({
+    now: NOW, maxEntries: 256, ttlMs: TTL, ...options
+  });
+}
+
+test("01 valid v2 offer: signed SDP hash and envelope verify", pending("valid offer"), async () => {
+  const { envelope, to } = await makeEnvelope();
+  const result = await api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  });
+  assert.equal(result.verified, true);
+  assert.equal(result.version, 2);
+  assert.equal(typeof envelope.sdp_hash, "string");
+});
+
+test("02 SDP tampering after signing is rejected", pending("SDP tamper"), async () => {
+  const { envelope, to } = await makeEnvelope();
+  const tampered = { ...envelope, sdp: envelope.sdp.replace("s=-", "s=evil") };
+  await assert.rejects(api.verifySignedCallChallengeV2(tampered, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("03 wrong to_fp is rejected", pending("target binding"), async () => {
+  const { envelope } = await makeEnvelope();
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: "f".repeat(64), now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("04 from_fp must equal SHA-256(SPKI)", pending("SPKI fingerprint binding"), async () => {
+  const { envelope } = await makeEnvelope();
+  const forged = { ...envelope, from_fp: "e".repeat(64) };
+  await assert.rejects(api.verifySignedCallChallengeV2(forged, {
+    expectedType: "offer", now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("05 Answer call_id must match the pending Offer", pending("call id binding"), async () => {
+  const cache = replayCache();
+  const offer = await makeEnvelope("offer");
+  await api.verifySignedCallChallengeV2(offer.envelope, {
+    expectedType: "offer", expectedToFp: offer.to.fp, now: NOW, replayCache: cache
+  });
+  const answer = await makeEnvelope("answer", {
+    callId: "ffffffffffffffffffffffffffffffff",
+    offerNonce: offer.envelope.nonce,
+    toFp: offer.from.fp
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(answer.envelope, {
+    expectedType: "answer", expectedCallId: offer.envelope.call_id,
+    expectedOfferNonce: offer.envelope.nonce, expectedToFp: offer.from.fp,
+    now: NOW, replayCache: cache
+  }));
+});
+
+test("06 Answer offer_nonce must equal the original Offer nonce", pending("offer nonce binding"), async () => {
+  const cache = replayCache();
+  const offer = await makeEnvelope("offer");
+  await api.verifySignedCallChallengeV2(offer.envelope, {
+    expectedType: "offer", expectedToFp: offer.to.fp, now: NOW, replayCache: cache
+  });
+  const answer = await makeEnvelope("answer", {
+    callId: offer.envelope.call_id,
+    offerNonce: "c".repeat(32),
+    toFp: offer.from.fp
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(answer.envelope, {
+    expectedType: "answer", expectedCallId: offer.envelope.call_id,
+    expectedOfferNonce: offer.envelope.nonce, expectedToFp: offer.from.fp,
+    now: NOW, replayCache: cache
+  }));
+});
+
+test("07 expired expires is rejected", pending("expiry"), async () => {
+  const { envelope, to } = await makeEnvelope("offer", { expires: NOW - 1 });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("08 issued older than TTL plus allowed skew is rejected", pending("stale issued"), async () => {
+  const issued = NOW - TTL - SKEW - 1;
+  const { envelope, to } = await makeEnvelope("offer", {
+    issued, expires: issued + TTL
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("09 issued up to 30 seconds in the future is accepted", pending("clock skew tolerance"), async () => {
+  const issued = NOW + SKEW;
+  const { envelope, to } = await makeEnvelope("offer", {
+    issued, expires: issued + TTL
+  });
+  const result = await api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  });
+  assert.equal(result.verified, true);
+});
+
+test("10 issued greater than expires is rejected", pending("illogical timestamps"), async () => {
+  const { envelope, to } = await makeEnvelope("offer", {
+    issued: NOW + 1_000, expires: NOW
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("11 previously accepted nonce cannot be replayed", pending("nonce replay"), async () => {
+  const cache = replayCache();
+  const { envelope, to } = await makeEnvelope();
+  const options = { expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: cache };
+  assert.equal((await api.verifySignedCallChallengeV2(envelope, options)).verified, true);
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, options));
+});
+
+test("12 only the first valid Answer consumes a pending Offer", pending("single-answer finalization"), async () => {
+  const cache = replayCache();
+  const offer = await makeEnvelope("offer");
+  await api.verifySignedCallChallengeV2(offer.envelope, {
+    expectedType: "offer", expectedToFp: offer.to.fp, now: NOW, replayCache: cache
+  });
+  const answer = await makeEnvelope("answer", {
+    callId: offer.envelope.call_id,
+    offerNonce: offer.envelope.nonce,
+    toFp: offer.from.fp
+  });
+  const options = {
+    expectedType: "answer", expectedCallId: offer.envelope.call_id,
+    expectedOfferNonce: offer.envelope.nonce, expectedToFp: offer.from.fp,
+    now: NOW, replayCache: cache
+  };
+  assert.equal((await api.verifySignedCallChallengeV2(answer.envelope, options)).verified, true);
+  await assert.rejects(api.verifySignedCallChallengeV2(answer.envelope, options));
+});
+
+test("13 replay cache is bounded and sweeps expired entries", pending("bounded cache cleanup"), () => {
+  const cache = replayCache({ maxEntries: 2, ttlMs: 1_000 });
+  cache.rememberNonce("1".repeat(32), NOW + 500);
+  cache.rememberNonce("2".repeat(32), NOW + 500);
+  cache.rememberNonce("3".repeat(32), NOW + 500);
+  assert.ok(cache.size <= 2);
+  cache.sweep(NOW + 2_000);
+  assert.equal(cache.size, 0);
+});
+
+test("14 legacy v1 signing and parsing remain present and separate", () => {
+  assert.match(engine, /E-ZERO-RTC-SIGNED-1/);
+  assert.match(engine, /s\?\.v!==1/);
+  assert.match(engine, /async function makeSignal\(type\)/);
+  assert.match(engine, /async function parseSignal\(type\)/);
+});
+
+test("15 verifier result does not claim delivery, WebRTC connection, or media confirmation", pending("evidence separation"), async () => {
+  const { envelope, to } = await makeEnvelope();
+  const result = await api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  });
+  assert.equal(result.verified, true);
+  assert.equal(result.delivered, undefined);
+  assert.equal(result.connected, undefined);
+  assert.equal(result.mediaConfirmed, undefined);
+});
+
+test("16 issued more than 30 seconds in the future is rejected", pending("future timestamp boundary"), async () => {
+  const issued = NOW + SKEW + 1;
+  const { envelope, to } = await makeEnvelope("offer", {
+    issued, expires: issued + TTL
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("17 SDP hash is recomputed from the received SDP, not trusted from the envelope", pending("SDP hash recomputation"), async () => {
+  const { envelope, to } = await makeEnvelope();
+  const forged = { ...envelope, sdp_hash: "0".repeat(64) };
+  await assert.rejects(api.verifySignedCallChallengeV2(forged, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }));
+});
+
+test("18 Answer nonce is independent from the Offer nonce", pending("independent answer nonce"), async () => {
+  const offer = await makeEnvelope("offer");
+  const answer = await makeEnvelope("answer", {
+    callId: offer.envelope.call_id,
+    offerNonce: offer.envelope.nonce,
+    toFp: offer.from.fp
+  });
+  assert.notEqual(answer.envelope.nonce, offer.envelope.nonce);
+  assert.equal(answer.envelope.offer_nonce, offer.envelope.nonce);
+});
+
+if (!helperReady) {
+  console.log("PR262_V2_SIGNED_CALL_CHALLENGE: IMPLEMENTATION PENDING; 17 behavior tests are explicitly SKIPPED, not PASS.");
+}
