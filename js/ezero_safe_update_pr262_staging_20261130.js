@@ -24,6 +24,15 @@
     if(!row || typeof row.fingerprint!=="string" || !/^[a-f0-9]{64}$/.test(row.fingerprint) ||
        typeof row.spki!=="string" || row.keys?.privateKey?.extractable!==false)
       throw Error("IDENTITY_NOT_VERIFIABLE");
+    const encoded=row.spki.replace(/-/g,"+").replace(/_/g,"/");
+    const binary=atob(encoded+"=".repeat((4-encoded.length%4)%4));
+    const spki=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+    if(hex(await crypto.subtle.digest("SHA-256",spki))!==row.fingerprint)
+      throw Error("IDENTITY_FINGERPRINT_MISMATCH");
+    const challenge=crypto.getRandomValues(new Uint8Array(32));
+    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},row.keys.privateKey,challenge);
+    if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},row.keys.publicKey,signature,challenge))
+      throw Error("IDENTITY_KEY_PAIR_MISMATCH");
     const raw=localStorage.getItem(KEY);
     if(raw===null) throw Error("FRIEND_STORE_MISSING");
     const friends=JSON.parse(raw);
