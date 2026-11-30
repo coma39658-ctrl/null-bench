@@ -8,7 +8,7 @@ console.log('PASS language preference runtime regression test');
 const permanentQrRun=spawnSync(process.execPath,['tests/test_ezero_permanent_identity_qr_staging_20261118.cjs'],{encoding:'utf8'});
 if(permanentQrRun.status!==0)throw new Error('Permanent QR runtime test failed:\n'+permanentQrRun.stdout+'\n'+permanentQrRun.stderr);
 console.log('PASS permanent QR runtime regression test');
-for(const file of ['js/ezero_saved_friend_stage_engine_v0_1.js','js/ezero_trusted_stage_signaling_v0_1.js','js/ezero_trusted_friends_controls_candidate_v0_1.js','js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js','js/ezero_trusted_inbox_stage_config_20261106.js','js/ezero_secure_connect_modern_evidence_stage_v0_1.js','js/ezero_permanent_identity_qr_staging_20261118.js','js/ezero_simple_home_staging_20261113.js','tests/test_ezero_public_video_mode_preservation_20261106.cjs','tests/test_ezero_audio_chat_voice_languages_20261106.mjs','tests/test_ezero_contact_first_call_20261106.mjs']){
+for(const file of ['js/ezero_saved_friend_stage_engine_v0_1.js','js/ezero_trusted_stage_signaling_v0_1.js','js/ezero_trusted_friends_controls_candidate_v0_1.js','js/ezero_auto_signaling_config_pr261_staging_20261129.js','js/ezero_trusted_inbox_stage_config_20261106.js','js/ezero_secure_connect_modern_evidence_stage_v0_1.js','js/ezero_permanent_identity_qr_staging_20261118.js','js/ezero_simple_home_staging_20261113.js','tests/test_ezero_public_video_mode_preservation_20261106.cjs','tests/test_ezero_audio_chat_voice_languages_20261106.mjs','tests/test_ezero_contact_first_call_20261106.mjs']){
  const check=spawnSync(process.execPath,['--check',file],{encoding:'utf8'});
  if(check.status!==0)throw new Error('JavaScript syntax check failed for '+file+':\n'+check.stdout+'\n'+check.stderr);
 }
@@ -24,11 +24,11 @@ const permanentQr=fs.readFileSync('js/ezero_permanent_identity_qr_staging_202611
 const identityScanner=fs.readFileSync('js/ezero_trusted_stage_one_request_v0_1.js','utf8');
 const modernEvidence=fs.readFileSync('js/ezero_secure_connect_modern_evidence_stage_v0_1.js','utf8');
 const signaling=fs.readFileSync('js/ezero_trusted_stage_signaling_v0_1.js','utf8');
-const signalingConfig=fs.readFileSync('js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js','utf8');
+const signalingConfig=fs.readFileSync('js/ezero_auto_signaling_config_pr261_staging_20261129.js','utf8');
 const trustedInboxConfig=fs.readFileSync('js/ezero_trusted_inbox_stage_config_20261106.js','utf8');
 const builtRoot='dist_ezero_secure_app_two_phone_staging/';
 const builtPage=fs.readFileSync(builtRoot+'ezero_trusted_friends_staging_20261106.html','utf8');
-const builtSignalingConfig=fs.readFileSync(builtRoot+'js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js','utf8');
+const builtSignalingConfig=fs.readFileSync(builtRoot+'js/ezero_auto_signaling_config_pr261_staging_20261129.js','utf8');
 const builtTrustedInboxConfig=fs.readFileSync(builtRoot+'js/ezero_trusted_inbox_stage_config_20261106.js','utf8');
 const trustedControls=fs.readFileSync('js/ezero_trusted_friends_controls_candidate_v0_1.js','utf8');
 const checks=[
@@ -56,7 +56,7 @@ const checks=[
  ['voice-note payload is bounded to 256 KiB',()=>{assert.match(modernEvidence,/256\*1024/);assert.match(identityEngine,/encoded\.length>350000/);}],
  ['audio/video mode is frozen and video cannot silently downgrade',()=>{assert.match(identityEngine,/CALL_MODE_MISMATCH/);assert.match(identityEngine,/VIDEO_TRACK_REQUIRED/);assert.match(identityEngine,/remoteVideoGuardTimer=setTimeout/);assert.match(identityEngine,/remoteVideoReady/);assert.match(signaling,/session\.mode/);assert.match(signaling,/window\.EZERO_ACTIVE_CALL_MODE=mode/);assert.match(signaling,/modeRadio\.checked=true/);assert.match(modernEvidence,/callModeLocked/);}],
  ['in-place incoming video label follows the verified invite mode and clears on hangup',()=>{assert.match(signaling,/window\.EZERO_SELECTED_CALL_MODE=next\.mode/);assert.match(identityScanner,/const selectedMode=window\.EZERO_SELECTED_CALL_MODE/);assert.match(identityEngine,/window\.EZERO_SELECTED_CALL_MODE=null/);}],
- ['Render-built staging keeps PR156 QR/WebRTC signaling and uses isolated PR261 Trusted Inbox',()=>{assert.match(signalingConfig,/ezero-browser-signaling-pr156-preview-v2/);assert.match(trustedInboxConfig,/ezero-trusted-inbox-pr261-staging-20261129/);assert.doesNotMatch(trustedInboxConfig,/ezero-trusted-inbox-pr156-preview-v2|ezero-trusted-friends-inbox-staging/);assert.match(builtSignalingConfig,/ezero-browser-signaling-pr156-preview-v2/);assert.match(builtTrustedInboxConfig,/ezero-trusted-inbox-pr261-staging-20261129/);assert.match(builtPage,/ezero-browser-signaling-pr156-preview-v2/);assert.match(builtPage,/ezero-trusted-inbox-pr261-staging-20261129/);assert.doesNotMatch(builtPage,/ezero-browser-signaling-pilot|ezero-trusted-inbox-pr156-preview-v2|ezero-trusted-friends-inbox-staging/);}],
+ ['Render-built staging keeps PR156 QR/WebRTC signaling and uses isolated PR261 Trusted Inbox',()=>{assert.match(signalingConfig,/ezero-browser-signaling-pr261-staging-20261129/);assert.match(trustedInboxConfig,/ezero-trusted-inbox-pr261-staging-20261129/);assert.doesNotMatch(trustedInboxConfig,/ezero-trusted-inbox-pr156-preview-v2|ezero-trusted-friends-inbox-staging/);assert.match(builtSignalingConfig,/ezero-browser-signaling-pr261-staging-20261129/);assert.match(builtTrustedInboxConfig,/ezero-trusted-inbox-pr261-staging-20261129/);assert.match(builtPage,/ezero-browser-signaling-pr261-staging-20261129/);assert.match(builtPage,/ezero-trusted-inbox-pr261-staging-20261129/);assert.doesNotMatch(builtPage,/ezero-browser-signaling-pilot|ezero-browser-signaling-pr156-preview-v2|ezero-trusted-inbox-pr156-preview-v2|ezero-trusted-friends-inbox-staging/);}],
  ['trusted incoming calls open in-place without dropping the owner inbox',()=>{assert.match(signaling,/openInvite\(link\)/);assert.match(trustedControls,/window\.EZERO_AUTO_CALL\?\.openInvite/);assert.doesNotMatch(trustedControls,/window\.location\.assign\(selected\.invite\)/);}],
 
  ['original WebRTC signaling is retained',()=>assert.match(page,/ezero_trusted_stage_signaling_v0_1\.js/)],
