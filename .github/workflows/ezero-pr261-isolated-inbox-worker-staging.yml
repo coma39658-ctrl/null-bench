@@ -16,6 +16,9 @@ on:
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
       - 'tests/ezero_device_identity_fail_closed_staging_20261130.cjs'
       - 'tests/ezero_friend_storage_preservation_staging_20261130.cjs'
+      - 'js/ezero_safe_update_pr262_staging_20261130.js'
+      - 'css/ezero_safe_update_pr262_staging_20261130.css'
+      - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
   pull_request:
     branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
@@ -67,6 +70,9 @@ jobs:
           node tests/ezero_device_identity_fail_closed_staging_20261130.cjs
           node --check tests/ezero_friend_storage_preservation_staging_20261130.cjs
           node tests/ezero_friend_storage_preservation_staging_20261130.cjs
+          node --check js/ezero_safe_update_pr262_staging_20261130.js
+          node --check tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
           python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
           python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
   deploy-isolated-worker:
