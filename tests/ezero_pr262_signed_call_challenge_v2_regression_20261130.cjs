@@ -364,3 +364,13 @@ test("24 Guest disconnect terminally invalidates the one-shot room and client re
   assert.match(signaling, /s\.peerJoined=false;\s*closeRoom\(false\)/);
   assert.match(signaling, /const room=random\(24\),hostToken=random\(32\),guestToken=random\(32\)/);
 });
+ 
+test("25 terminal room marker blocks Guest rejoin even while Host socket close is pending", () => {
+  const guestBranch = worker.match(/if\(m\.role==="guest"\)\{([\s\S]*?)\n      \}/);
+  assert.ok(guestBranch, "Guest authentication branch exists");
+  assert.match(guestBranch[1], /await this\.ctx\.storage\.get\("roomAuth"\)/);
+  assert.match(guestBranch[1], /roomAuth\.closed===true/);
+  assert.match(guestBranch[1], /roomAuth\.expires<=now/);
+  assert.match(guestBranch[1], /sameProof\(roomAuth\.hostProof,ha\.hostProof\)/);
+  assert.match(guestBranch[1], /sameProof\(roomAuth\.guestProof,ha\.guestProof\)/);
+});
