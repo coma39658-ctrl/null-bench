@@ -33,9 +33,9 @@
     const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},row.keys.privateKey,challenge);
     if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},row.keys.publicKey,signature,challenge))
       throw Error("IDENTITY_KEY_PAIR_MISMATCH");
-    const raw=localStorage.getItem(KEY);
-    if(raw===null) throw Error("FRIEND_STORE_MISSING");
-    const friends=JSON.parse(raw);
+    const stored=localStorage.getItem(KEY);
+    const raw=stored===null ? "<NO_FRIEND_STORE>" : stored;
+    const friends=stored===null ? [] : JSON.parse(stored);
     if(!Array.isArray(friends) || friends.length>50) throw Error("FRIEND_STORE_INVALID");
     const seen=new Set();
     for(const f of friends){
