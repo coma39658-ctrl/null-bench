@@ -811,7 +811,7 @@
     // is verified BEFORE media routing. This is NOT a claim of connected
     // media or real-world identity; it may finish a user-accepted friend link.
     document.dispatchEvent(new CustomEvent("ezero:peer-signed-verified",{
-      detail:{peerFingerprint:s.fp,signalType:type,signatureVerified:true}
+      detail:{peerFingerprint:s.fp,peerSpki:s.pub,signalType:type,signatureVerified:true}
     }));
     return {type,sdp:s.sdp,fp:s.fp};
   }
