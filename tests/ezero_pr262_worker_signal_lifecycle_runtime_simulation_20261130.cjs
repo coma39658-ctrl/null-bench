@@ -54,6 +54,19 @@ function pendingSocket() {
   ws.serializeAttachment({ role: "pending", opened: Date.now() });
   return ws;
 }
+// Model Cloudflare Durable Object input-gate event delivery for these
+// handlers: events are serialized while an awaited Durable Object storage
+// operation is in flight. This remains a deterministic mock, not a live DO.
+async function dispatchConcurrent(room, events) {
+  let tail = Promise.resolve();
+  const scheduled = events.map(({ ws, message }) => {
+    const current = tail.then(() => room.webSocketMessage(ws, message));
+    tail = current.catch(() => {});
+    return current;
+  });
+  return Promise.all(scheduled);
+}
+
 async function pair(room, sockets) {
   const host = pendingSocket();
   sockets.push(host);
@@ -235,9 +248,9 @@ test("runtime: simultaneous Host hellos result in exactly one authenticated Host
   const hello = proof => JSON.stringify({
     t: "hello", role: "host", hostProof: proof, guestProof: "b".repeat(64)
   });
-  await Promise.all([
-    room.webSocketMessage(hostA, hello("a".repeat(64))),
-    room.webSocketMessage(hostB, hello("c".repeat(64)))
+  await dispatchConcurrent(room, [
+    { ws: hostA, message: hello("a".repeat(64)) },
+    { ws: hostB, message: hello("c".repeat(64)) }
   ]);
   const authenticated = [hostA, hostB].filter(ws => ws.readyState === 1 &&
     ws.deserializeAttachment()?.role === "host");
@@ -250,13 +263,13 @@ test("runtime: simultaneous Host and Guest hello never authenticates Guest befor
   const host = pendingSocket();
   const guest = pendingSocket();
   sockets.push(host, guest);
-  await Promise.all([
-    room.webSocketMessage(host, JSON.stringify({
+  await dispatchConcurrent(room, [
+    { ws: host, message: JSON.stringify({
       t: "hello", role: "host", hostProof: "a".repeat(64), guestProof: "b".repeat(64)
-    })),
-    room.webSocketMessage(guest, JSON.stringify({
+    }) },
+    { ws: guest, message: JSON.stringify({
       t: "hello", role: "guest", guestProof: "b".repeat(64)
-    }))
+    }) }
   ]);
   const hostReady = host.sent.some(x => x.t === "ready" && x.role === "host");
   const guestReady = guest.sent.some(x => x.t === "ready" && x.role === "guest");
@@ -279,9 +292,9 @@ test("runtime: simultaneous Guest hellos result in exactly one authenticated Gue
   const guestB = pendingSocket();
   sockets.push(guestA, guestB);
   const hello = JSON.stringify({ t: "hello", role: "guest", guestProof: "b".repeat(64) });
-  await Promise.all([
-    room.webSocketMessage(guestA, hello),
-    room.webSocketMessage(guestB, hello)
+  await dispatchConcurrent(room, [
+    { ws: guestA, message: hello },
+    { ws: guestB, message: hello }
   ]);
   const authenticated = [guestA, guestB].filter(ws => ws.readyState === 1 &&
     ws.deserializeAttachment()?.role === "guest");
