@@ -29,3 +29,32 @@ assert.match(signaling,/updateSafe:\(\)=>session===null && \$\("ezeroAutoIncomin
 assert.match(updater,/targetBuildId===buildId\(\)/);
 assert.match(updater,/pending\.friendDigest===now\.friendDigest/);
 console.log("EZERO_SAFE_UPDATE_READ_ONLY_PRESERVATION_CONTRACT_PASS");
+/* Exercise the actual updater guard against representative runtime states. */
+const guardMatch=updater.match(/function callStateSafe\(\)\s*\{[\s\S]*?\n  \}/);
+assert.ok(guardMatch,"callStateSafe implementation must remain inspectable");
+const makeGuard=new Function("window","$","return ("+guardMatch[0]+")");
+function guardFor(state={}){
+  const peerTransport=state.peerMissing?undefined:{
+    updateSafe:()=>state.peerSafe!==false,
+    connected:()=>state.peerConnected===true
+  };
+  const callController=state.controllerMissing?undefined:{
+    updateSafe:()=>state.controllerSafe!==false
+  };
+  const window={
+    EZERO_PEER_PROFILE_TRANSPORT:peerTransport,
+    EZERO_AUTO_CALL:callController,
+    EZERO_VOICE_TRANSPORT:state.voiceConnected?{connected:()=>true}:undefined
+  };
+  const incoming={hidden:state.incomingHidden!==false};
+  return makeGuard(window,()=>incoming)();
+}
+assert.equal(guardFor({}),true,"fully idle call stack may pass preflight");
+assert.equal(guardFor({peerMissing:true}),false,"unknown/missing peer API must fail closed");
+assert.equal(guardFor({controllerMissing:true}),false,"unknown/missing call API must fail closed");
+assert.equal(guardFor({peerSafe:false}),false,"connecting/closing peer must block update");
+assert.equal(guardFor({controllerSafe:false}),false,"pending invitation/session must block update");
+assert.equal(guardFor({incomingHidden:false,controllerSafe:false}),false,"visible incoming request must block update");
+assert.equal(guardFor({peerConnected:true}),false,"connected peer must block update");
+assert.equal(guardFor({voiceConnected:true}),false,"connected voice transport must block update");
+console.log("EZERO_SAFE_UPDATE_CALL_STATE_NEGATIVE_MATRIX_PASS");
