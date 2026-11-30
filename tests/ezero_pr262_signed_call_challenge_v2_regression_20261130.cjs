@@ -6,6 +6,8 @@ const path = require("node:path");
 const { webcrypto } = require("node:crypto");
 
 const ENGINE_PATH = path.join(__dirname, "../js/ezero_saved_friend_stage_engine_v0_1.js");
+const HTML_PATH = path.join(__dirname, "../ezero_trusted_friends_staging_20261106.html");
+const html = fs.readFileSync(HTML_PATH, "utf8");
 const HELPER_PATH = path.join(__dirname, "../js/ezero_signed_call_challenge_v2_staging_20261130.js");
 const helperReady = fs.existsSync(HELPER_PATH);
 const engine = fs.readFileSync(ENGINE_PATH, "utf8");
@@ -290,4 +292,18 @@ test("20 Answer nonce must not reuse the Offer nonce", pending("answer nonce reu
     expectedOfferNonce: offer.envelope.nonce, expectedToFp: offer.from.fp,
     now: NOW, replayCache: cache
   }), /ANSWER_NONCE_REUSED/);
+});
+
+
+test("19 call engine integrates v2 with strict local/peer/offer binding and keeps v1 isolated", () => {
+  assert.match(engine, /window\.EZERO_SIGNED_CALL_CHALLENGE_V2/);
+  assert.match(engine, /expectedToFp:i\.fingerprint/);
+  assert.match(engine, /expectedFromFp:expectedPeerFingerprint/);
+  assert.match(engine, /options\.expectedCallId=activeCallChallenge\.callId/);
+  assert.match(engine, /options\.expectedOfferNonce=activeCallChallenge\.offerNonce/);
+  assert.match(engine, /async function makeLegacySignal\(type\)/);
+  assert.match(engine, /s\?\.v!==1/);
+  assert.match(engine, /V2_ANSWER_REQUIRED/);
+  assert.ok(html.indexOf("ezero_signed_call_challenge_v2_staging_20261130.js") <
+    html.indexOf("ezero_saved_friend_stage_engine_v0_1.js"));
 });
