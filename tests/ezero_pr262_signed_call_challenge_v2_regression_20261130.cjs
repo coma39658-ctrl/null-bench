@@ -322,3 +322,19 @@ test("21 automatic relay accepts bounded v2 envelopes while leaving cryptographi
   assert.match(signaling, /cryptographic signature, fingerprint, SDP hash and clock validation/);
   assert.doesNotMatch(signaling, /crypto\.subtle\.verify/);
 });
+
+
+test("22 signed Offer creation is deferred until the authenticated guest joins", () => {
+  const startBody = signaling.match(/async function start\(\)\s*\{([\s\S]*?)\n  \}\n  function openedInvite/);
+  assert.ok(startBody, "automatic signaling start handler exists");
+  assert.match(startBody[1], /await connectSocket\(session\)/);
+  assert.match(startBody[1], /ezeroAutoShare\)\.disabled=false/);
+  assert.match(startBody[1], /ezero:auto-invite-ready/);
+  assert.doesNotMatch(startBody[1], /\$\("createOffer"\)\.click\(\)/,
+    "host must not create a signed Offer immediately after room readiness");
+  assert.match(signaling, /function beginHostOffer\(s\)/);
+  assert.match(signaling, /s\.peerJoined\|\|s\.offerStarted\|\|localOffer/);
+  assert.match(signaling, /if\(m\.state==="joined"\)[\s\S]*?beginHostOffer\(s\)/);
+  assert.match(signaling, /Start the signed 90-second challenge only after the guest has joined/);
+  assert.match(signaling, /if\(!link\|\|!active\(\)\|\|session\.role!=="host"\)/);
+});
