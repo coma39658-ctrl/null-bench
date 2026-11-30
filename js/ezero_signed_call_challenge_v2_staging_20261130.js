@@ -224,6 +224,7 @@
     validateSdp(envelope.sdp);
     if (envelope.type === "answer") {
       if (typeof envelope.offer_nonce !== "string" || !HEX32.test(envelope.offer_nonce)) fail("INVALID_OFFER_NONCE");
+      if (envelope.nonce === envelope.offer_nonce) fail("ANSWER_NONCE_REUSED");
     } else if (Object.prototype.hasOwnProperty.call(envelope, "offer_nonce")) {
       fail("UNEXPECTED_OFFER_NONCE");
     }
