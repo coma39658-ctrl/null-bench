@@ -374,3 +374,16 @@ test("25 terminal room marker blocks Guest rejoin even while Host socket close i
   assert.match(guestBranch[1], /sameProof\(roomAuth\.hostProof,ha\.hostProof\)/);
   assert.match(guestBranch[1], /sameProof\(roomAuth\.guestProof,ha\.guestProof\)/);
 });
+
+test("26 Host disconnect terminally invalidates the room and blocks stale Host or Guest rejoin", () => {
+  const hostClose = worker.match(/if\(a\?\.role==="host"\)\s*\{([\s\S]*?)\}\s*else if\(a\?\.role==="guest"\)/);
+  assert.ok(hostClose, "Host disconnect branch exists");
+  assert.match(hostClose[1], /await this\.ctx\.storage\.get\("roomAuth"\)/);
+  assert.match(hostClose[1], /roomAuth",\{\.\.\.roomAuth,closed:true\}/);
+  assert.ok(hostClose[1].indexOf("closed:true") < hostClose[1].indexOf('this.closeAll("host-left")'),
+    "terminal marker is persisted before closing the other socket");
+  assert.match(worker, /stored\.closed===true/);
+  assert.match(worker, /roomAuth\.closed===true/);
+  assert.match(signaling, /if\(session\)\s*\{/);
+  assert.match(signaling, /closeRoom\(false\)/);
+});
