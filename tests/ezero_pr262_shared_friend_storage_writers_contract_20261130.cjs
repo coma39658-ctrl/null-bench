@@ -38,7 +38,7 @@ assert.ok(/throw Error\(["']BAD_FRIEND_STORE["']\)/.test(persist),
   "Profile auto-save must fail closed on malformed or inconsistent friend rows");
 assert.ok(persist.includes("...existing"),
   "Profile auto-save must merge with the entire existing record, preserving unknown metadata");
-assert.ok(persist.includes("async function persistFriend(fp,peer)")&&
+assert.ok(profile.includes("async function persistFriend(fp,peer)")&&
   persist.includes("fingerprintForSpki(identitySpki)!==fp"),
   "Profile auto-save must verify the peer SPKI hashes to the signed fingerprint");
 assert.ok(persist.includes("if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)return false"),
