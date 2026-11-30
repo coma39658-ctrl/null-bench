@@ -46,7 +46,7 @@ assert.ok(qrSave.includes("...existing"),
 assert.ok(qrSave.includes("spki:verified.spki")&&qrSave.includes("identityVersion:2"),
   "Permanent QR save pins the verified peer SPKI and identity version");
 
-const connectedSave=extractFunction(people,'$("ezeroSaveConnectedFriend").addEventListener("click"');
+const connectedSave=extractFunction(people,'$("ezeroSaveConnectedFriend")?.addEventListener("click"');
 assert.ok(connectedSave.includes("...(existing||{})"),
   "Connected-friend save must preserve existing peer metadata");
 assert.ok(connectedSave.includes("readFriendRecords()"),
