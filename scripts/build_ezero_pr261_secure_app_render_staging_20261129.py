@@ -28,6 +28,7 @@ subprocess.run(["node", "tests/ezero_pr261_render_build_contract_20261129.cjs"],
 subprocess.run(["node", "tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_safe_update_preservation_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_trusted_inbox_challenge_replay_contract_20261130.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_pr262_permanent_qr_consent_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr261_signaling_worker_contract_20261129.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr156_preview_signaling_origin_contract_20261118.cjs"], cwd=ROOT, check=True)
 OUT = ROOT / "dist_ezero_secure_app_two_phone_staging"
