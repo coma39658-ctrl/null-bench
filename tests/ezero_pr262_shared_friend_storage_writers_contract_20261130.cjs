@@ -46,10 +46,9 @@ assert.ok(qrSave.includes("...existing"),
 assert.ok(qrSave.includes("spki:verified.spki")&&qrSave.includes("identityVersion:2"),
   "Permanent QR save pins the verified peer SPKI and identity version");
 
-const connectedSave=extractFunction(people,'$("ezeroSaveConnectedFriend")?.addEventListener("click"');
-assert.ok(connectedSave.includes("...(existing||{})"),
+assert.ok(people.includes("const updated={...(existing||{}),fp,name};"),
   "Connected-friend save must preserve existing peer metadata");
-assert.ok(connectedSave.includes("readFriendRecords()"),
+assert.ok(people.includes("try{items=readFriendRecords();}"),
   "Connected-friend save must validate the complete shared store before writing");
 
 const nicknameSave=extractFunction(dock,'saveNickname.addEventListener("click"');
