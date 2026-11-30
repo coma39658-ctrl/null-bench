@@ -115,6 +115,13 @@ def linked_documents(source: str, source_name: str) -> None:
             put(candidate)
 
 call_html = (ROOT / CALL).read_text(encoding="utf-8")
+if call_html.count("<head>") != 1:
+    raise RuntimeError("Cannot safely inject staging build identity")
+call_html = call_html.replace(
+    "<head>",
+    '<head>\\n<meta name="ezero-build-id" content="' + html.escape(short) + '">',
+    1
+)
 privacy_html = (ROOT / PRIVACY).read_text(encoding="utf-8")
 linked_documents(call_html, CALL)
 linked_documents(privacy_html, PRIVACY)
