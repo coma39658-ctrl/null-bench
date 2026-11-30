@@ -328,7 +328,7 @@ test("22 signed Offer creation is deferred until the authenticated guest joins",
   const startBody = signaling.match(/async function start\(\)\s*\{([\s\S]*?)\n  \}\n  function openedInvite/);
   assert.ok(startBody, "automatic signaling start handler exists");
   assert.match(startBody[1], /await connectSocket\(session\)/);
-  assert.match(startBody[1], /ezeroAutoShare\)\.disabled=false/);
+  assert.match(startBody[1], /\$\("ezeroAutoShare"\)\.disabled=false/);
   assert.match(startBody[1], /ezero:auto-invite-ready/);
   assert.doesNotMatch(startBody[1], /\$\("createOffer"\)\.click\(\)/,
     "host must not create a signed Offer immediately after room readiness");
