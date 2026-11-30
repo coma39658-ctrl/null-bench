@@ -6,6 +6,7 @@ const dock=fs.readFileSync("js/ezero_contact_first_call_dock_v0_1.js","utf8");
 const people=fs.readFileSync("js/ezero_saved_friend_stage_people_v0_1.js","utf8");
 const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
 const controls=fs.readFileSync("js/ezero_trusted_friends_controls_candidate_v0_1.js","utf8");
+const engine=fs.readFileSync("js/ezero_saved_friend_stage_engine_v0_1.js","utf8");
 const legacy=fs.readFileSync("js/ezero_secure_connect_contacts_staging_v0_1.js","utf8");
 
 function extractFunction(source,marker){
@@ -37,6 +38,15 @@ assert.ok(/throw Error\(["']BAD_FRIEND_STORE["']\)/.test(persist),
   "Profile auto-save must fail closed on malformed or inconsistent friend rows");
 assert.ok(persist.includes("...existing"),
   "Profile auto-save must merge with the entire existing record, preserving unknown metadata");
+assert.ok(persist.includes("async function persistFriend(fp,peer)")&&
+  persist.includes("fingerprintForSpki(identitySpki)!==fp"),
+  "Profile auto-save must verify the peer SPKI hashes to the signed fingerprint");
+assert.ok(persist.includes("if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)return false"),
+  "A changed public key must never replace the key pinned to an existing friend fingerprint");
+assert.ok(persist.includes("spki:identitySpki,identityVersion:existing?.identityVersion??2"),
+  "New call-saved friends must persist the verified peer SPKI and identity version");
+assert.ok(engine.includes("peerSpki:s.pub")&&engine.includes("signatureVerified:true"),
+  "The call engine must pass the exact signed and verified SPKI into the friend-save event");
 assert.ok(persist.indexOf("BAD_FRIEND_STORE")<persist.indexOf("localStorage.setItem(FRIENDS"),
   "Invalid records must be rejected before any shared-store write");
 
