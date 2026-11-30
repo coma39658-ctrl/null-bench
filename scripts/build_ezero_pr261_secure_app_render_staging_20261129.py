@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 subprocess.run(["node", "tests/ezero_trusted_inbox_staging_origin_contract_20261113.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_inbox_scale_isolation_contract_20261113.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr261_render_build_contract_20261129.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr261_signaling_worker_contract_20261129.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr156_preview_signaling_origin_contract_20261118.cjs"], cwd=ROOT, check=True)
 OUT = ROOT / "dist_ezero_secure_app_two_phone_staging"
