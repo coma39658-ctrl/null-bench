@@ -115,11 +115,12 @@ def linked_documents(source: str, source_name: str) -> None:
             put(candidate)
 
 call_html = (ROOT / CALL).read_text(encoding="utf-8")
-if call_html.count("<head>") != 1:
-    raise RuntimeError("Cannot safely inject staging build identity")
+build_marker = '<meta name="ezero-build-id" content="source-pr262-v1">'
+if call_html.count(build_marker) != 1:
+    raise RuntimeError("Missing or duplicate safe-update source build marker")
 call_html = call_html.replace(
-    "<head>",
-    '<head>\\n<meta name="ezero-build-id" content="' + html.escape(short) + '">',
+    build_marker,
+    '<meta name="ezero-build-id" content="' + html.escape(short) + '">',
     1
 )
 privacy_html = (ROOT / PRIVACY).read_text(encoding="utf-8")
