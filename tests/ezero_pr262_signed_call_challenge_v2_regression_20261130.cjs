@@ -252,6 +252,7 @@ test("18 Answer nonce is independent from the Offer nonce", pending("independent
   const offer = await makeEnvelope("offer");
   const answer = await makeEnvelope("answer", {
     callId: offer.envelope.call_id,
+    nonce: "d".repeat(32),
     offerNonce: offer.envelope.nonce,
     toFp: offer.from.fp
   });
