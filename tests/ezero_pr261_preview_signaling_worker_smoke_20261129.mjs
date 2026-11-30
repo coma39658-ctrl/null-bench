@@ -46,10 +46,21 @@ async function connect(role){
  await ready;
  return ws;
 }
-const signal=type=>JSON.stringify({
- v:1,type,sdp:"v=0\\r\\na=fingerprint:sha-256 "+"0".repeat(90)+"\\r\\n",
- fp:"a".repeat(64),issued:Date.now()
-});
+const callId=randomBytes(16).toString("hex");
+const hostFp="a".repeat(64),guestFp="b".repeat(64);
+const offerNonce=randomBytes(16).toString("hex");
+const testSdp="v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=fingerprint:sha-256 "+"AA:".repeat(30)+"AA\r\n";
+const signal=type=>{
+ const issued=Date.now();
+ return JSON.stringify({
+  v:2,alg:"ECDSA-P256-SHA256",type,call_id:callId,issued,expires:issued+90000,
+  nonce:type==="offer"?offerNonce:randomBytes(16).toString("hex"),
+  from_fp:type==="offer"?hostFp:guestFp,to_fp:type==="offer"?guestFp:hostFp,
+  pub:randomBytes(91).toString("base64url"),sdp_hash:randomBytes(32).toString("hex"),
+  sdp:testSdp,sig:randomBytes(64).toString("base64url"),
+  ...(type==="answer"?{offer_nonce:offerNonce}:{})
+ });
+};
 try{
  const health=await fetch(BASE.replace(/^wss:/,"https:")+"/v1/health");
  assert.equal(health.status,200,"Worker health must be HTTP 200");
@@ -69,7 +80,7 @@ try{
  assert.equal(JSON.parse(answer.payload).type,"answer");
  console.log("PR261_SIGNALING_WORKER_HEALTH: PASS");
  console.log("PR261_SIGNALING_TWO_PEER_AUTHENTICATION: PASS");
- console.log("PR261_SIGNALING_TEST_SDP_RELAY: PASS");
+ console.log("PR261_SIGNED_CALL_V2_TEST_ENVELOPE_RELAY: PASS");
 }catch(error){
  console.error(error);
  process.exitCode=1;
