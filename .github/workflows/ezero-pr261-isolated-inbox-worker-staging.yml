@@ -5,6 +5,7 @@ on:
     branches: [ezero-pr261-isolated-inbox-worker-staging-20261129]
     paths:
       - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
       - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
       - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
       - 'js/ezero_trusted_inbox_stage_config_20261106.js'
@@ -41,6 +42,7 @@ on:
     branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
     paths:
       - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
       - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
       - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
       - 'js/ezero_trusted_inbox_stage_config_20261106.js'
@@ -92,6 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+          node --check signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
           node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
           node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
