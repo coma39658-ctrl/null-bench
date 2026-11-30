@@ -287,7 +287,12 @@ test("runtime: simultaneous Host and Guest hello never authenticates Guest befor
 
 test("runtime: simultaneous Guest hellos result in exactly one authenticated Guest", async () => {
   const { room, sockets } = setup();
-  const { host } = await pair(room, sockets);
+  const host = pendingSocket();
+  sockets.push(host);
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "hello", role: "host", hostProof: "a".repeat(64), guestProof: "b".repeat(64)
+  }));
+  assert.equal(host.deserializeAttachment().role, "host");
   const guestA = pendingSocket();
   const guestB = pendingSocket();
   sockets.push(guestA, guestB);
