@@ -15,9 +15,9 @@ const csp = page.match(/<meta http-equiv="Content-Security-Policy" content="([^"
 assert.ok(csp, "Generated page must contain its CSP meta policy");
 
 const policy = csp[1];
-const connect = policy.match(/(?:^|;)\\s*connect-src\\s+([^;]+)/);
+const connect = policy.match(/(?:^|;)\s*connect-src\s+([^;]+)/);
 assert.ok(connect, "Generated CSP must declare connect-src");
-const allowed = connect[1].trim().split(/\\s+/);
+const allowed = connect[1].trim().split(/\s+/);
 const signaling = "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev";
 const inbox = "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev";
 const retiredSignaling = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev";
