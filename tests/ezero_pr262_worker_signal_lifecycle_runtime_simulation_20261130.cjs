@@ -333,7 +333,7 @@ test("runtime: alarm scheduling chooses the earliest Pending or Room expiry dead
     hostProof: "a".repeat(64), guestProof: "b".repeat(64), expires: now + 5_000
   });
   await room.scheduleAlarm();
-  assert.equal(room.ctx.storage.alarm, now - 8_000 + 20_000);
+  assert.equal(room.ctx.storage.alarm, now + 5_000);
 });
 
 test("runtime: adding an earlier Pending deadline moves the single alarm earlier", async () => {
