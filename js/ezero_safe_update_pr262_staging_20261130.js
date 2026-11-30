@@ -8,9 +8,9 @@
   const KEY = "ezero_secure_connect_staging_fingerprints_v0_1";
   const PENDING = "ezero_safe_update_pending_v1";
   const words = {
-    ur: {button:"محفوظ اپڈیٹ چیک کریں",checking:"نیا ورژن چیک ہو رہا ہے…",same:"آپ کا ورژن تازہ ہے۔ شناخت اور دوست محفوظ ہیں۔",ready:"نیا ورژن دستیاب ہے۔ محفوظ اپڈیٹ کے لیے دوبارہ لوڈ کریں؟",reload:"اپڈیٹ لاگو ہو رہی ہے…",verified:"اپڈیٹ کے بعد شناخت اور محفوظ دوستوں کی تصدیق PASS۔",failed:"اپڈیٹ کی تصدیق نہیں ہوئی؛ کوئی مقامی ڈیٹا تبدیل نہیں کیا گیا۔",blocked:"کال جاری ہے؛ کال ختم ہونے کے بعد اپڈیٹ کریں۔",error:"اپڈیٹ دستیاب یا محفوظ ثابت نہیں ہوئی۔ دوبارہ کوشش کریں۔"},
-    en: {button:"Check Safe Update",checking:"Checking for a newer version…",same:"You are up to date. Identity and friends are preserved.",ready:"A newer version is available. Reload safely now?",reload:"Applying update…",verified:"Post-update identity and saved-friend checks PASS.",failed:"Update verification failed; no local data was changed.",blocked:"A call is active. Update after ending the call.",error:"A safe update could not be verified. Try again."},
-    ar: {button:"التحقق من التحديث الآمن",checking:"جارٍ التحقق من إصدار أحدث…",same:"الإصدار محدث. الهوية والأصدقاء محفوظون.",ready:"يتوفر إصدار أحدث. هل تريد إعادة التحميل بأمان؟",reload:"جارٍ تطبيق التحديث…",verified:"نجح التحقق بعد التحديث من الهوية والأصدقاء المحفوظين.",failed:"فشل التحقق من التحديث؛ لم تتغير البيانات المحلية.",blocked:"هناك مكالمة نشطة. حدّث بعد إنهاء المكالمة.",error:"تعذر التحقق من تحديث آمن. حاول مرة أخرى."}
+    ur: {button:"محفوظ اپڈیٹ چیک کریں",checking:"نیا ورژن چیک ہو رہا ہے…",same:"آپ کا ورژن تازہ ہے۔ شناخت اور دوست محفوظ ہیں۔",ready:"نیا ورژن دستیاب ہے۔ محفوظ اپڈیٹ کے لیے دوبارہ لوڈ کریں؟",reload:"اپڈیٹ لاگو ہو رہی ہے…",verified:"اپڈیٹ کے بعد شناخت اور محفوظ دوستوں کی تصدیق PASS۔",failed:"اپڈیٹ کی تصدیق نہیں ہوئی؛ کوئی مقامی ڈیٹا تبدیل نہیں کیا گیا۔",blocked:"کال، دعوت یا رابطے کی کوشش جاری/زیرِ انتظار ہے؛ اسے مکمل بند کریں، پھر اپڈیٹ کریں۔",error:"اپڈیٹ دستیاب یا محفوظ ثابت نہیں ہوئی۔ دوبارہ کوشش کریں۔"},
+    en: {button:"Check Safe Update",checking:"Checking for a newer version…",same:"You are up to date. Identity and friends are preserved.",ready:"A newer version is available. Reload safely now?",reload:"Applying update…",verified:"Post-update identity and saved-friend checks PASS.",failed:"Update verification failed; no local data was changed.",blocked:"A call, invitation, or connection attempt is active or pending. Fully end it before updating.",error:"A safe update could not be verified. Try again."},
+    ar: {button:"التحقق من التحديث الآمن",checking:"جارٍ التحقق من إصدار أحدث…",same:"الإصدار محدث. الهوية والأصدقاء محفوظون.",ready:"يتوفر إصدار أحدث. هل تريد إعادة التحميل بأمان؟",reload:"جارٍ تطبيق التحديث…",verified:"نجح التحقق بعد التحديث من الهوية والأصدقاء المحفوظين.",failed:"فشل التحقق من التحديث؛ لم تتغير البيانات المحلية.",blocked:"هناك مكالمة أو دعوة أو محاولة اتصال نشطة أو معلقة. أنهها تماماً قبل التحديث.",error:"تعذر التحقق من تحديث آمن. حاول مرة أخرى."}
   };
   const lang = () => words[$("language")?.value] ? $("language").value : "ur";
   const say = key => words[lang()][key];
@@ -70,8 +70,15 @@
     if(button)button.disabled=true;
     status("checking");
     try {
-      if(window.EZERO_PEER_PROFILE_TRANSPORT?.connected?.()===true ||
-         window.EZERO_VOICE_TRANSPORT?.connected?.()===true) {
+      const peerTransport=window.EZERO_PEER_PROFILE_TRANSPORT;
+      const callController=window.EZERO_AUTO_CALL;
+      // Fail closed: both call layers must positively confirm complete teardown.
+      // Missing APIs, an in-progress offer, a pending invite, a live/closing peer,
+      // or an open data channel all block page reload.
+      if(!peerTransport || typeof peerTransport.updateSafe!=="function" ||
+         !callController || typeof callController.updateSafe!=="function" ||
+         peerTransport.updateSafe()!==true || callController.updateSafe()!==true ||
+         peerTransport.connected?.()===true || window.EZERO_VOICE_TRANSPORT?.connected?.()===true) {
         status("blocked"); return;
       }
       const before=await snapshot();
