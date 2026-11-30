@@ -141,10 +141,28 @@
     if(typeof raw!=="string"||raw.length>145000)return false;
     try{
       const v=JSON.parse(raw);
-      return v?.v===1 && v.type===type && typeof v.sdp==="string" &&
-        v.sdp.length>=100 && v.sdp.length<=120000 &&
-        /^[a-f0-9]{64}$/.test(v.fp||"") &&
+      const validSdp=typeof v?.sdp==="string"&&v.sdp.length>=100&&
+        v.sdp.length<=120000&&v.sdp.startsWith("v=0")&&v.sdp.includes("a=fingerprint:");
+      // Legacy v1 remains relay-compatible. V2 is shape/size checked only:
+      // cryptographic signature, fingerprint, SDP hash and clock validation
+      // are performed by the receiving WebRTC engine, never by this relay.
+      if(v?.v===1)return v.type===type&&validSdp&&
+        /^[a-f0-9]{64}$/.test(v.fp||"")&&
+        /^[a-f0-9]{32}$/.test(v.nonce||"")&&
         Number.isSafeInteger(v.issued)&&Math.abs(Date.now()-v.issued)<ttl;
+      const answerBinding=type==="answer"
+        ? /^[a-f0-9]{32}$/.test(v.offer_nonce||"")&&v.nonce!==v.offer_nonce
+        : !Object.prototype.hasOwnProperty.call(v,"offer_nonce");
+      return v?.v===2&&v.alg==="ECDSA-P256-SHA256"&&v.type===type&&validSdp&&
+        /^[a-f0-9]{32}$/.test(v.call_id||"")&&
+        /^[a-f0-9]{32}$/.test(v.nonce||"")&&
+        /^[a-f0-9]{64}$/.test(v.from_fp||"")&&
+        /^[a-f0-9]{64}$/.test(v.to_fp||"")&&
+        /^[A-Za-z0-9_-]{50,240}$/.test(v.pub||"")&&
+        /^[a-f0-9]{64}$/.test(v.sdp_hash||"")&&
+        /^[A-Za-z0-9_-]{80,100}$/.test(v.sig||"")&&
+        Number.isSafeInteger(v.issued)&&Number.isSafeInteger(v.expires)&&
+        v.expires>v.issued&&v.expires-v.issued<=90000&&answerBinding;
     }catch(_){return false;}
   }
   function forward(payload){
