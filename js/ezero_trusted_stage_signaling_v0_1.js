@@ -230,6 +230,12 @@
             }else{
               beginHostOffer(s);
             }
+          }else if(m.state==="left"&&m.terminal===true){
+            // The Worker has permanently invalidated this one-shot room.
+            // A subsequent user tap creates a new room and a new signed Offer.
+            if(!window.EZERO_PEER_PROFILE_TRANSPORT?.connected())set("remoteLeft");
+            s.peerJoined=false;
+            closeRoom(false);
           }else if(m.state==="left"&&!window.EZERO_PEER_PROFILE_TRANSPORT?.connected()){
             set("remoteLeft");s.peerJoined=false;
           }
