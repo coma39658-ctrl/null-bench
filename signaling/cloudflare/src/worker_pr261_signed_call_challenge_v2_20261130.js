@@ -156,7 +156,7 @@ export class SignalRoom extends DurableObject {
         // host after disconnection and intercept the next guest's SDP.
         // Only metadata (proofs of random room secrets + expiry) is stored.
         const stored=await this.ctx.storage.get("roomAuth");
-        if(stored && (stored.expires<=now ||
+        if(stored && (stored.closed===true || stored.expires<=now ||
            !sameProof(stored.hostProof,m.hostProof) ||
            !sameProof(stored.guestProof,m.guestProof)))
           return ws.close(1008,"unauthorized");
@@ -239,7 +239,23 @@ export class SignalRoom extends DurableObject {
   async webSocketClose(ws) {
     const a=attachment(ws);
     if(a?.role==="host")this.closeAll("host-left");
-    else if(a?.role==="guest")send(this.active("host"),{t:"peer",state:"left"});
+    else if(a?.role==="guest") {
+      // A disconnected guest invalidates this one-shot room. The host must
+      // create a fresh room and fresh signed Offer after an explicit new call.
+      // Persist only a terminal marker; never retain SDP or signature payloads.
+      const roomAuth=await this.ctx.storage.get("roomAuth");
+      if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
+        await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+      }
+      const host=this.active("host");
+      if(host) {
+        send(host,{t:"peer",state:"left",terminal:true});
+        try{host.close(1000,"peer-left");}catch(_){}
+      }
+      for(const pending of this.pending()) {
+        try{pending.close(1000,"room-ended");}catch(_){}
+      }
+    }
     await this.scheduleAlarm();
   }
   async webSocketError(ws) {
