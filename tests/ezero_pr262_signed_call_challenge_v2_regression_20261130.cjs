@@ -7,6 +7,8 @@ const { webcrypto } = require("node:crypto");
 
 const ENGINE_PATH = path.join(__dirname, "../js/ezero_saved_friend_stage_engine_v0_1.js");
 const HTML_PATH = path.join(__dirname, "../ezero_trusted_friends_staging_20261106.html");
+const SIGNALING_PATH = path.join(__dirname, "../js/ezero_trusted_stage_signaling_v0_1.js");
+const signaling = fs.readFileSync(SIGNALING_PATH, "utf8");
 const html = fs.readFileSync(HTML_PATH, "utf8");
 const HELPER_PATH = path.join(__dirname, "../js/ezero_signed_call_challenge_v2_staging_20261130.js");
 const helperReady = fs.existsSync(HELPER_PATH);
@@ -306,4 +308,17 @@ test("19 call engine integrates v2 with strict local/peer/offer binding and keep
   assert.match(engine, /V2_ANSWER_REQUIRED/);
   assert.ok(html.indexOf("ezero_signed_call_challenge_v2_staging_20261130.js") <
     html.indexOf("ezero_saved_friend_stage_engine_v0_1.js"));
+});
+
+
+test("21 automatic relay accepts bounded v2 envelopes while leaving cryptographic verification to the endpoint", () => {
+  assert.match(signaling, /v\?\.v===2/);
+  assert.match(signaling, /v\.alg==="ECDSA-P256-SHA256"/);
+  assert.match(signaling, /v\.sdp_hash/);
+  assert.match(signaling, /v\.from_fp/);
+  assert.match(signaling, /v\.to_fp/);
+  assert.match(signaling, /v\.offer_nonce/);
+  assert.match(signaling, /v\?\.v===1/);
+  assert.match(signaling, /cryptographic signature, fingerprint, SDP hash and clock validation/);
+  assert.doesNotMatch(signaling, /crypto\.subtle\.verify/);
 });
