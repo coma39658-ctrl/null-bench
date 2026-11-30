@@ -82,16 +82,31 @@
   const sw=k=>(saveWords[document.documentElement.lang]||saveWords.ur)[k];
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);
     if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
-  function friends(){
+  let friendStoreProblem=false;
+  function readFriendRecords(){
+    let raw;
+    try{raw=localStorage.getItem(CONTACTS);}
+    catch(_){throw Error("FRIEND_STORE_UNAVAILABLE");}
+    if(raw===null)return[];
     let parsed;
-    try{parsed=JSON.parse(localStorage.getItem(CONTACTS)||"[]");}catch(_){return [];}
-    if(!Array.isArray(parsed))return[];
+    try{parsed=JSON.parse(raw);}catch(_){throw Error("BAD_FRIEND_STORE");}
+    if(!Array.isArray(parsed)||parsed.length>50)throw Error("BAD_FRIEND_STORE");
     const seen=new Set(),out=[];
-    for(const v of parsed.slice(0,50)){
-      if(!v||!validFP(v.fp)||!nameOf(v.name)||seen.has(v.fp))continue;
-      seen.add(v.fp);out.push({fp:v.fp,name:nameOf(v.name)});
+    for(const v of parsed){
+      if(!v||typeof v!=="object"||Array.isArray(v)||!validFP(v.fp)||
+         !nameOf(v.name)||typeof v.name!=="string"||v.name.length>40||seen.has(v.fp))
+        throw Error("BAD_FRIEND_STORE");
+      seen.add(v.fp);
+      // Preserve SPKI, identityVersion, profileName, nickname and any future
+      // verified metadata; only normalize the user-visible name.
+      out.push({...v,fp:v.fp,name:nameOf(v.name)});
     }
+    friendStoreProblem=false;
     return out;
+  }
+  function friends(){
+    try{return readFriendRecords().map(v=>({fp:v.fp,name:v.name}));}
+    catch(_){friendStoreProblem=true;saveNotice="error";return[];}
   }
   const consent=()=>{try{return localStorage.getItem(CONSENT)==="yes";}catch(_){return false;}};
   function decodeHistory(){
@@ -175,8 +190,14 @@
         remove.type="button";
         remove.addEventListener("click",()=>{
           if(!window.confirm(sw("confirmRemove")))return;
-          try{localStorage.setItem(CONTACTS,JSON.stringify(friends().filter(v=>v.fp!==x.fp)));}
-          catch(_){saveNotice="error";render();return;}
+          try{
+            const current=readFriendRecords();
+            const next=current.filter(v=>v.fp!==x.fp);
+            localStorage.setItem(CONTACTS,JSON.stringify(next));
+            const check=readFriendRecords();
+            if(check.some(v=>v.fp===x.fp)||check.length!==next.length)
+              throw Error("FRIEND_REMOVE_READBACK_FAILED");
+          }catch(_){saveNotice="error";render();return;}
           document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{
             detail:{fp:x.fp}
           }));
@@ -263,8 +284,11 @@
     }
     const name=nameOf($("ezeroFriendSaveName").value);
     if(!name){saveNotice="needName";localize();return;}
-    const items=friends(),old=items.findIndex(x=>x.fp===fp);
-    if(old<0&&items.length>=50){saveNotice="full";localize();return;}
+    let items;
+    try{items=readFriendRecords();}
+    catch(_){saveNotice="error";localize();return;}
+    const existing=items.find(x=>x.fp===fp);
+    if(!existing&&items.length>=50){saveNotice="full";localize();return;}
     savingFriend=true;renderSavePanel();
     try{
       // The actual click is consent to persist this device's private CryptoKey.
@@ -272,9 +296,14 @@
       if(durable!==true)throw Error("DEVICE_KEY_NOT_SAVED");
       if(!transport.connected()||transport.peerFingerprint()!==fp)
         throw Error("CALL_ENDED_BEFORE_SAVE");
+      const updated={...(existing||{}),fp,name};
       const next=items.filter(x=>x.fp!==fp);
-      next.unshift({fp,name});
+      next.unshift(updated);
       localStorage.setItem(CONTACTS,JSON.stringify(next));
+      const check=readFriendRecords();
+      const saved=check.find(x=>x.fp===fp);
+      if(!saved||JSON.stringify(saved)!==JSON.stringify(updated))
+        throw Error("FRIEND_SAVE_READBACK_FAILED");
       active.name=name;
       saveNotice="saved";
       document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{detail:{fp}}));
