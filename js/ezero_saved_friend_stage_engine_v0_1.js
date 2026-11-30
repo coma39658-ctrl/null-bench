@@ -964,6 +964,8 @@
     remoteStream=null;
     ["localVideo","remoteVideo"].forEach(id=>{const el=$(id);el.pause();el.srcObject=null;});
     $("localSignal").value="";$("remoteSignal").value="";role=null;
+    // A completed, declined, or failed call must not pin the next peer to an old friend.
+    expectedPeerFingerprint=null;
     $("sendMessage").disabled=true;$("muteMic").disabled=true;$("toggleCamera").disabled=true;
     discardIncoming();$("sendText").value="";
     $("messageStatus").textContent=t("notConnected");
