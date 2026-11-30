@@ -71,12 +71,20 @@ jobs:
           set -euo pipefail
           BASE="https://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
           ROOM=$(printf 'A%.0s' {1..32})
-          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
-          test "$CODE" = "403"
-          CODE=$(curl --silent --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/rooms/$ROOM")
-          test "$CODE" = "426"
-          BODY=$(curl --silent --show-error "$BASE/v1/health")
-          printf '%s' "$BODY" | grep -F '"purpose":"signaling-only"'
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
+          echo "PR262_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
+          test "$INVALID_CODE" = "403" || { echo "::error::Invalid Origin gate expected 403, received $INVALID_CODE"; exit 1; }
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/rooms/$ROOM")
+          echo "PR262_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
+          test "$ALLOWED_CODE" = "426" || { echo "::error::Allowed Origin/no-upgrade gate expected 426, received $ALLOWED_CODE"; exit 1; }
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/pr262-signaling-health.json --write-out "%{http_code}" "$BASE/v1/health")
+          echo "PR262_HEALTH_HTTP_STATUS=$HEALTH_CODE"
+          echo "PR262_HEALTH_BODY_BEGIN"
+          cat /tmp/pr262-signaling-health.json
+          echo
+          echo "PR262_HEALTH_BODY_END"
+          test "$HEALTH_CODE" = "200" || { echo "::error::Health endpoint expected HTTP 200, received $HEALTH_CODE"; exit 1; }
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/pr262-signaling-health.json","utf8")); if(x.status!=="ok" || x.purpose!=="signaling-only") process.exit(1); console.log("PR262_HEALTH_JSON_CONTRACT_PASS")'
           echo "PR262_ISOLATED_SIGNALING_ORIGIN_GATES_PASS"
       - name: Run synthetic two-peer signaling smoke
         run: |
