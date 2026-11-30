@@ -8,6 +8,8 @@ const { webcrypto } = require("node:crypto");
 const ENGINE_PATH = path.join(__dirname, "../js/ezero_saved_friend_stage_engine_v0_1.js");
 const HTML_PATH = path.join(__dirname, "../ezero_trusted_friends_staging_20261106.html");
 const SIGNALING_PATH = path.join(__dirname, "../js/ezero_trusted_stage_signaling_v0_1.js");
+const WORKER_PATH = path.join(__dirname, "../signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js");
+const worker = fs.readFileSync(WORKER_PATH, "utf8");
 const signaling = fs.readFileSync(SIGNALING_PATH, "utf8");
 const html = fs.readFileSync(HTML_PATH, "utf8");
 const HELPER_PATH = path.join(__dirname, "../js/ezero_signed_call_challenge_v2_staging_20261130.js");
@@ -337,4 +339,17 @@ test("22 signed Offer creation is deferred until the authenticated guest joins",
   assert.match(signaling, /if\(m\.state==="joined"\)[\s\S]*?beginHostOffer\(s\)/);
   assert.match(signaling, /Start the signed 90-second challenge only after the guest has joined/);
   assert.match(signaling, /if\(!link\|\|!active\(\)\|\|session\.role!=="host"\)/);
+});
+
+
+test("23 Worker bounds pending sockets and automatically expires unauthenticated hellos", () => {
+  assert.match(worker, /const PENDING_TTL_MS = 20_000/);
+  assert.match(worker, /const MAX_PENDING = 2/);
+  assert.match(worker, /pending\(\)\s*\{/);
+  assert.match(worker, /this\.pending\(\)\.length >= MAX_PENDING/);
+  assert.match(worker, /async scheduleAlarm\(\)/);
+  assert.match(worker, /await this\.ctx\.storage\.setAlarm\(Math\.min\(\.\.\.deadlines\)\)/);
+  assert.match(worker, /async alarm\(\)[\s\S]*?now-opened>=PENDING_TTL_MS/);
+  assert.match(worker, /code:"HELLO_TIMEOUT"/);
+  assert.match(worker, /await this\.scheduleAlarm\(\)/);
 });
