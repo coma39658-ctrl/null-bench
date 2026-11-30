@@ -387,3 +387,22 @@ test("26 Host disconnect terminally invalidates the room and blocks stale Host o
   assert.match(signaling, /if\(session\)\s*\{/);
   assert.match(signaling, /closeRoom\(false\)/);
 });
+
+
+test("27 valid signed challenge is rejected after its actual expiry instant", pending("actual expiry boundary"), async () => {
+  const issued = NOW - TTL;
+  const expires = NOW - 1;
+  const { envelope, to } = await makeEnvelope("offer", { issued, expires });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }), /EXPIRED/);
+});
+
+test("28 signed challenge cannot extend beyond the 90-second maximum lifetime", pending("maximum challenge lifetime"), async () => {
+  const { envelope, to } = await makeEnvelope("offer", {
+    issued: NOW, expires: NOW + TTL + 1
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(envelope, {
+    expectedType: "offer", expectedToFp: to.fp, now: NOW, replayCache: replayCache()
+  }), /INVALID_TIME/);
+});
