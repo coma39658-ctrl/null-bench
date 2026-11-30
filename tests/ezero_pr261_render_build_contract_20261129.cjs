@@ -32,7 +32,7 @@ const signalingWorkerConfig=fs.readFileSync("js/ezero_auto_signaling_config_pr26
 const signalingEndpoint="wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev";
 const pr156Signaling="wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev";
 assert.equal(signalingConfig.name,"ezero-browser-signaling-pr261-staging-20261129");
-assert.equal(signalingConfig.main,"src/worker.js");
+assert.equal(signalingConfig.main,"src/worker_pr261_signed_call_challenge_v2_20261130.js");
 assert.equal(signalingConfig.vars.PUBLIC_ORIGIN,origin);
 assert.equal(signalingConfig.durable_objects.bindings[0].name,"ROOMS");
 assert.equal(signalingConfig.durable_objects.bindings[0].class_name,"SignalRoom");
