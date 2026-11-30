@@ -1,7 +1,7 @@
 {
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
   "name": "ezero-browser-signaling-pr261-staging-20261129",
-  "main": "src/worker.js",
+  "main": "src/worker_pr261_signed_call_challenge_v2_20261130.js",
   "compatibility_date": "2026-11-05",
   "workers_dev": true,
   "vars": {
