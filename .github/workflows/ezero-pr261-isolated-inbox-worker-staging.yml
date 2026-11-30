@@ -16,6 +16,7 @@ on:
       - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
       - 'tests/ezero_device_identity_fail_closed_staging_20261130.cjs'
       - 'tests/ezero_friend_storage_preservation_staging_20261130.cjs'
+      - 'tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs'
       - 'js/ezero_safe_update_pr262_staging_20261130.js'
       - 'css/ezero_safe_update_pr262_staging_20261130.css'
       - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
@@ -71,6 +72,8 @@ jobs:
           node tests/ezero_pr261_render_build_contract_20261129.cjs
           node --check tests/ezero_device_identity_fail_closed_staging_20261130.cjs
           node tests/ezero_device_identity_fail_closed_staging_20261130.cjs
+          node --check tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs
+          node tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs
           node --check tests/ezero_friend_storage_preservation_staging_20261130.cjs
           node tests/ezero_friend_storage_preservation_staging_20261130.cjs
           node --check js/ezero_safe_update_pr262_staging_20261130.js
