@@ -1,4 +1,4 @@
-name: E-ZERO PR261 isolated Inbox and WebRTC Signaling Workers staging
+name: E-ZERO PR261 Inbox and Signaling static contracts (no deployment)
 on:
   workflow_dispatch:
   push:
