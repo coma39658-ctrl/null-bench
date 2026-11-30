@@ -43,7 +43,7 @@ const tests=[
  }],
  ["each phone must independently perform its own local save",()=>{
    assert.match(qr,/دوست کا نام \(اس فون پر\)/);
-   assert.match(qr,/enter the friend name separately on each phone/);
+   assert.match(qr,/enter the name separately on each phone/);
  }]
 ];
 let failures=0;
