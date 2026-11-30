@@ -29,7 +29,7 @@ function extractFunction(source,marker){
 }
 
 const persist=extractFunction(profile,"function persistFriend(fp,peer){");
-assert.ok(persist.includes("JSON.parse(localStorage.getItem(FRIENDS)"),
+assert.ok(persist.includes("localStorage.getItem(FRIENDS)")&&persist.includes("JSON.parse(raw)"),
   "Profile auto-save reads the current shared friend store before mutation");
 assert.ok(!/items\s*=\s*v\.filter\(/.test(persist),
   "Profile auto-save must never silently discard invalid existing rows");
