@@ -286,32 +286,28 @@
   async function loadIdentity() {
     if (!window.isSecureContext || !crypto?.subtle) throw Error("HTTPS_REQUIRED");
     if (identity) return identity;
-    // A durable device key is ONLY loaded if the user explicitly saved one.
-    // Each fresh page still gets a new, expiring QR challenge and RTC nonce.
+    // A storage read failure or corrupt row is NOT an empty store. Stop here:
+    // never generate a replacement key that could later overwrite the saved one.
     const store=window.EZERO_DEVICE_IDENTITY_STORE;
+    if(!store||typeof store.read!=="function")throw Error("STORAGE_UNAVAILABLE");
+    const saved=await store.read();
     let keys=null,spki=null,fingerprint=null;
-    try{
-      const saved=await store?.read();
-      if(saved){
-        const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",saved.keys.publicKey));
-        const publicFingerprint=await sha256(publicBytes);
-        const challenge=randomBytes(32);
-        const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
-          saved.keys.privateKey,challenge);
-        const pairMatches=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
-          saved.keys.publicKey,signature,challenge);
-        if(pairMatches&&publicFingerprint===saved.fingerprint&&
-           toB64(publicBytes)===saved.spki){
-          keys=saved.keys;spki=saved.spki;fingerprint=saved.fingerprint;
-        }else throw Error("SAVED_DEVICE_IDENTITY_INVALID");
-      }
-    }catch(_){
-      // Never claim a previous identity was restored if storage was blocked.
-      // The caller may still use an ephemeral QR with ordinary verification.
-      const warning=$("ezeroFriendSaveStatus");
-      if(warning)warning.textContent="مستقل شناخت دستیاب نہیں؛ پرانی محفوظ شناخت بحال نہیں ہوئی۔";
+    if(saved){
+      const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",saved.keys.publicKey));
+      const publicFingerprint=await sha256(publicBytes);
+      const challenge=randomBytes(32);
+      const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+        saved.keys.privateKey,challenge);
+      const pairMatches=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
+        saved.keys.publicKey,signature,challenge);
+      if(pairMatches&&publicFingerprint===saved.fingerprint&&
+         toB64(publicBytes)===saved.spki){
+        keys=saved.keys;spki=saved.spki;fingerprint=saved.fingerprint;
+      }else throw Error("SAVED_DEVICE_IDENTITY_INVALID");
     }
     if(!keys){
+      // A genuinely empty store may use a temporary key for QR verification.
+      // It is not persisted until the user's explicit Save action.
       keys=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
       const bytes=new Uint8Array(await crypto.subtle.exportKey("spki",keys.publicKey));
       spki=toB64(bytes);fingerprint=await sha256(bytes);
@@ -321,12 +317,21 @@
     await refreshMyQr();
     return result;
   }
-  identityPromise = loadIdentity().catch(() => { $("identityStatus").textContent = "HTTPS/Web Crypto required."; return null; });
+  identityPromise = loadIdentity().catch(error => {
+    const message=String(error?.message||"STORAGE_UNAVAILABLE");
+    $("identityStatus").textContent=
+      message==="HTTPS_REQUIRED"?"محفوظ شناخت کے لیے محفوظ HTTPS/Web Crypto درکار ہے۔":
+      "مستقل شناخت کا ذخیرہ دستیاب نہیں یا قابلِ تصدیق نہیں؛ نئی شناخت نہیں بنائی گئی۔";
+    const warning=$("ezeroFriendSaveStatus");
+    if(warning)warning.textContent="پرانا فنگرپرنٹ محفوظ رکھنے کے لیے شناختی عمل روک دیا گیا ہے۔";
+    return null;
+  });
   window.EZERO_DEVICE_IDENTITY_CONTROL=Object.freeze({
     async saveAfterConsent(){
       const i=await identityPromise;
       if(!i||!window.EZERO_DEVICE_IDENTITY_STORE)return false;
-      // Caller must require an explicit click and a genuinely connected peer.
+      // The store atomically permits only an empty record or this same identity.
+      // A different/corrupt record is never overwritten.
       return (await window.EZERO_DEVICE_IDENTITY_STORE.save(i.keys,i.spki,i.fingerprint))===true;
     }
   });
