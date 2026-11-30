@@ -805,8 +805,8 @@
     // Accepting a legacy v1 Offer keeps its matching v1 Answer compatible.
     if(type==="answer"&&activeCallChallenge?.version===1&&activeCallChallenge.role==="answerer")
       return makeLegacySignal(type);
-    if(type!=="offer"||!expectedPeerFingerprint&&activeCallChallenge?.version!==2)
-      if(type!=="answer")throw Error("EXPECTED_PEER_REQUIRED");
+    if(type==="offer"&&!/^[a-f0-9]{64}$/.test(expectedPeerFingerprint||""))
+      throw Error("EXPECTED_PEER_REQUIRED");
     const api=signedCallV2Api();
     const issued=Date.now(),expires=issued+90000,nonce=hex(randomBytes(16));
     let callId,toFp,offerNonce;
