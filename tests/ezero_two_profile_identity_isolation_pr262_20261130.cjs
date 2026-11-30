@@ -107,3 +107,17 @@ async function makeKeys() {
   console.log("EZERO_BUILD_SHA_DISTINCT_FROM_DEVICE_FINGERPRINT: PASS");
   console.log("SIMULATED_BROWSER_PROFILES_ONLY — NOT A PHYSICAL TWO-PHONE TEST");
 })().catch(error => { console.error(error); process.exitCode = 1; });
+/* Verify app-level identity/profile/friend boundaries, not only the storage mock. */
+const profileSource = fs.readFileSync("js/ezero_profile_first_verified_friends_v0_1.js", "utf8");
+assert.match(profileSource, /const PROFILE="ezero_secure_connect_staging_local_profile_v0_1"/);
+assert.match(profileSource, /const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1"/);
+assert.match(profileSource, /EZERO_DEVICE_IDENTITY_STORE\.read\(\)/,
+  "profile readiness must read the current device identity");
+assert.doesNotMatch(profileSource, /EZERO_DEVICE_IDENTITY_STORE\.save\(/,
+  "peer profile or invite processing must not write the local device identity");
+assert.match(profileSource, /if\(!pairApproved\(\)\|\|d\.signatureVerified!==true/);
+assert.match(profileSource, /d\.signalType!=="answer"/);
+assert.match(profileSource, /d\.signalType!=="offer"/);
+assert.match(profileSource, /transport\?\.connected\(\)===true&&transport\.peerFingerprint\(\)===fp/);
+assert.match(profileSource, /LINK_ACCEPT_MAX_MS=10\*60\*1000/);
+console.log("EZERO_PROFILE_FRIEND_AND_DEVICE_IDENTITY_BOUNDARIES_PASS");
