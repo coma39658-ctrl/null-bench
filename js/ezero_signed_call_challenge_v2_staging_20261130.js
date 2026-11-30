@@ -14,7 +14,7 @@
   const VERSION = 2;
   const ALGORITHM = "ECDSA-P256-SHA256";
   const MAX_TTL_MS = 90_000;
-  const MAX_CLOCK_SKEW_MS = 30_000;
+  const MAX_CLOCK_SKEW_MS = 60_000;
   const MAX_SDP_LENGTH = 120_000;
   const MIN_SDP_LENGTH = 100;
   const encoder = new TextEncoder();
@@ -23,7 +23,7 @@
   const B64URL = /^[A-Za-z0-9_-]{50,240}$/;
   const ENVELOPE_KEYS = new Set([
     "v", "type", "call_id", "issued", "expires", "nonce",
-    "from_fp", "to_fp", "pub", "sdp_hash", "sdp", "offer_nonce", "sig"
+    "from_fp", "to_fp", "pub", "sdp_hash", "sdp", "offer_nonce", "sig", "alg"
   ]);
 
   function cryptoApi() {
@@ -80,8 +80,6 @@
     } else if (fields.offerNonce !== undefined && fields.offerNonce !== null) {
       fail("UNEXPECTED_OFFER_NONCE");
     }
-    const duration = fields.expires - fields.issued;
-    if (duration <= 0 || duration > MAX_TTL_MS) fail("INVALID_TTL");
   }
 
   function canonicalPayload(envelope) {
@@ -114,6 +112,7 @@
     const sdpHash = bytesToHex(await cryptoApi().subtle.digest("SHA-256", encoder.encode(fields.sdp)));
     const envelope = {
       v: VERSION,
+      alg: ALGORITHM,
       type: fields.type,
       call_id: fields.callId,
       issued: fields.issued,
@@ -210,6 +209,7 @@
     if (!envelope || typeof envelope !== "object" || Array.isArray(envelope)) fail("INVALID_ENVELOPE");
     for (const key of Object.keys(envelope)) if (!ENVELOPE_KEYS.has(key)) fail("UNKNOWN_ENVELOPE_FIELD");
     if (envelope.v !== VERSION) fail("UNSUPPORTED_VERSION");
+    if (envelope.alg !== ALGORITHM) fail("UNSUPPORTED_ALGORITHM");
     if (envelope.type !== "offer" && envelope.type !== "answer") fail("INVALID_TYPE");
     if (typeof envelope.call_id !== "string" || !HEX32.test(envelope.call_id)) fail("INVALID_CALL_ID");
     if (!Number.isSafeInteger(envelope.issued) || !Number.isSafeInteger(envelope.expires) ||
