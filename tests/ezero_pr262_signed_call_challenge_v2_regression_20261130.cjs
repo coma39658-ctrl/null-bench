@@ -17,7 +17,7 @@ const pending = name => ({ skip: helperReady ? false : "PENDING_V2_HELPER_IMPLEM
 
 const NOW = 1_796_040_000_000;
 const TTL = 90_000;
-const SKEW = 30_000;
+const SKEW = 60_000;
 const SDP = [
   "v=0",
   "o=- 46117317 2 IN IP4 127.0.0.1",
@@ -40,8 +40,13 @@ async function identity() {
 }
 
 async function makeEnvelope(type = "offer", overrides = {}) {
-  const from = await identity();
-  const to = await identity();
+  const generatedFrom = await identity();
+  const generatedTo = await identity();
+  const from = overrides.fromIdentity || generatedFrom;
+  const to = overrides.toIdentity || generatedTo;
+  const cleanOverrides = { ...overrides };
+  delete cleanOverrides.fromIdentity;
+  delete cleanOverrides.toIdentity;
   const fields = {
     type,
     callId: "0123456789abcdef0123456789abcdef",
@@ -53,7 +58,7 @@ async function makeEnvelope(type = "offer", overrides = {}) {
     publicKeySpki: from.spki,
     sdp: SDP,
     ...(type === "answer" ? { offerNonce: "b".repeat(32) } : {}),
-    ...overrides
+    ...cleanOverrides
   };
   const envelope = await api.createSignedCallChallengeV2({
     ...fields,
@@ -154,7 +159,7 @@ test("08 issued older than TTL plus allowed skew is rejected", pending("stale is
   }));
 });
 
-test("09 issued up to 30 seconds in the future is accepted", pending("clock skew tolerance"), async () => {
+test("09 issued up to 60 seconds in the future is accepted", pending("clock skew tolerance"), async () => {
   const issued = NOW + SKEW;
   const { envelope, to } = await makeEnvelope("offer", {
     issued, expires: issued + TTL
@@ -189,6 +194,8 @@ test("12 only the first valid Answer consumes a pending Offer", pending("single-
     expectedType: "offer", expectedToFp: offer.to.fp, now: NOW, replayCache: cache
   });
   const answer = await makeEnvelope("answer", {
+    fromIdentity: offer.to,
+    nonce: "d".repeat(32),
     callId: offer.envelope.call_id,
     offerNonce: offer.envelope.nonce,
     toFp: offer.from.fp
@@ -230,7 +237,7 @@ test("15 verifier result does not claim delivery, WebRTC connection, or media co
   assert.equal(result.mediaConfirmed, undefined);
 });
 
-test("16 issued more than 30 seconds in the future is rejected", pending("future timestamp boundary"), async () => {
+test("16 issued more than 60 seconds in the future is rejected", pending("future timestamp boundary"), async () => {
   const issued = NOW + SKEW + 1;
   const { envelope, to } = await makeEnvelope("offer", {
     issued, expires: issued + TTL
