@@ -225,3 +225,147 @@ test("runtime: expired room alarm closes sockets and removes room authorization"
   assert.equal(guest.readyState, 3);
   assert.equal(await room.ctx.storage.get("roomAuth"), undefined);
 });
+
+
+test("runtime: simultaneous Host hellos result in exactly one authenticated Host", async () => {
+  const { room, sockets } = setup();
+  const hostA = pendingSocket();
+  const hostB = pendingSocket();
+  sockets.push(hostA, hostB);
+  const hello = proof => JSON.stringify({
+    t: "hello", role: "host", hostProof: proof, guestProof: "b".repeat(64)
+  });
+  await Promise.all([
+    room.webSocketMessage(hostA, hello("a".repeat(64))),
+    room.webSocketMessage(hostB, hello("c".repeat(64)))
+  ]);
+  const authenticated = [hostA, hostB].filter(ws => ws.readyState === 1 &&
+    ws.deserializeAttachment()?.role === "host");
+  assert.equal(authenticated.length, 1);
+  assert.equal([hostA, hostB].filter(ws => ws.sent.some(x => x.t === "ready" && x.role === "host")).length, 1);
+});
+
+test("runtime: simultaneous Host and Guest hello never authenticates Guest before Host", async () => {
+  const { room, sockets } = setup();
+  const host = pendingSocket();
+  const guest = pendingSocket();
+  sockets.push(host, guest);
+  await Promise.all([
+    room.webSocketMessage(host, JSON.stringify({
+      t: "hello", role: "host", hostProof: "a".repeat(64), guestProof: "b".repeat(64)
+    })),
+    room.webSocketMessage(guest, JSON.stringify({
+      t: "hello", role: "guest", guestProof: "b".repeat(64)
+    }))
+  ]);
+  const hostReady = host.sent.some(x => x.t === "ready" && x.role === "host");
+  const guestReady = guest.sent.some(x => x.t === "ready" && x.role === "guest");
+  if (guestReady) assert.equal(hostReady, true);
+  if (!guestReady) {
+    const retry = pendingSocket();
+    sockets.push(retry);
+    await room.webSocketMessage(retry, JSON.stringify({
+      t: "hello", role: "guest", guestProof: "b".repeat(64)
+    }));
+    assert.equal(retry.sent.some(x => x.t === "ready" && x.role === "guest"), true);
+  }
+  assert.equal(hostReady, true);
+});
+
+test("runtime: simultaneous Guest hellos result in exactly one authenticated Guest", async () => {
+  const { room, sockets } = setup();
+  const { host } = await pair(room, sockets);
+  const guestA = pendingSocket();
+  const guestB = pendingSocket();
+  sockets.push(guestA, guestB);
+  const hello = JSON.stringify({ t: "hello", role: "guest", guestProof: "b".repeat(64) });
+  await Promise.all([
+    room.webSocketMessage(guestA, hello),
+    room.webSocketMessage(guestB, hello)
+  ]);
+  const authenticated = [guestA, guestB].filter(ws => ws.readyState === 1 &&
+    ws.deserializeAttachment()?.role === "guest");
+  assert.equal(authenticated.length, 1);
+  assert.equal(host.sent.filter(x => x.t === "peer" && x.state === "joined").length, 1);
+});
+
+test("runtime: Guest disconnect leaves a terminal room that rejects a later Guest rejoin", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  guest.close();
+  await room.webSocketClose(guest);
+  const rejoin = pendingSocket();
+  sockets.push(rejoin);
+  await room.webSocketMessage(rejoin, JSON.stringify({
+    t: "hello", role: "guest", guestProof: "b".repeat(64)
+  }));
+  assert.equal((await room.ctx.storage.get("roomAuth")).closed, true);
+  assert.notEqual(rejoin.deserializeAttachment()?.role, "guest");
+  assert.equal(rejoin.readyState, 3);
+  assert.equal(host.readyState, 3);
+});
+
+test("runtime: Host disconnect leaves a terminal room that rejects a later Guest rejoin", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  host.close();
+  await room.webSocketClose(host);
+  const rejoin = pendingSocket();
+  sockets.push(rejoin);
+  await room.webSocketMessage(rejoin, JSON.stringify({
+    t: "hello", role: "guest", guestProof: "b".repeat(64)
+  }));
+  assert.equal((await room.ctx.storage.get("roomAuth")).closed, true);
+  assert.notEqual(rejoin.deserializeAttachment()?.role, "guest");
+  assert.equal(rejoin.readyState, 3);
+  assert.equal(guest.readyState, 3);
+});
+
+test("runtime: alarm scheduling chooses the earliest Pending or Room expiry deadline", async () => {
+  const { room, sockets } = setup();
+  const now = Date.now();
+  const laterPending = pendingSocket();
+  laterPending.serializeAttachment({ role: "pending", opened: now - 2_000 });
+  const earlierPending = pendingSocket();
+  earlierPending.serializeAttachment({ role: "pending", opened: now - 8_000 });
+  sockets.push(laterPending, earlierPending);
+  await room.ctx.storage.put("roomAuth", {
+    hostProof: "a".repeat(64), guestProof: "b".repeat(64), expires: now + 5_000
+  });
+  await room.scheduleAlarm();
+  assert.equal(room.ctx.storage.alarm, now - 8_000 + 20_000);
+});
+
+test("runtime: adding an earlier Pending deadline moves the single alarm earlier", async () => {
+  const { room, sockets } = setup();
+  const now = Date.now();
+  const later = pendingSocket();
+  later.serializeAttachment({ role: "pending", opened: now - 1_000 });
+  sockets.push(later);
+  await room.scheduleAlarm();
+  const firstAlarm = room.ctx.storage.alarm;
+  const earlier = pendingSocket();
+  earlier.serializeAttachment({ role: "pending", opened: now - 10_000 });
+  sockets.push(earlier);
+  await room.scheduleAlarm();
+  assert.equal(room.ctx.storage.alarm, now - 10_000 + 20_000);
+  assert.ok(room.ctx.storage.alarm < firstAlarm);
+});
+
+test("runtime: repeated alarm execution is idempotent for expired room and pending cleanup", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const pending = pendingSocket();
+  pending.serializeAttachment({ role: "pending", opened: Date.now() - 20_000 });
+  sockets.push(pending);
+  await room.ctx.storage.put("roomAuth", {
+    hostProof: "a".repeat(64), guestProof: "b".repeat(64), expires: Date.now() - 1
+  });
+  await room.alarm();
+  await room.alarm();
+  assert.equal(host.readyState, 3);
+  assert.equal(guest.readyState, 3);
+  assert.equal(pending.readyState, 3);
+  assert.equal(await room.ctx.storage.get("roomAuth"), undefined);
+  assert.equal(room.ctx.storage.alarm, null);
+});
