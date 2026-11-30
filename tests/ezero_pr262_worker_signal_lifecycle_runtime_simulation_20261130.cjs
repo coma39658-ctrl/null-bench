@@ -20,7 +20,10 @@ class FakeSocket {
   constructor() { this.readyState = 1; this.sent = []; this.data = null; }
   serializeAttachment(value) { this.data = structuredClone(value); }
   deserializeAttachment() { return this.data && structuredClone(this.data); }
-  send(value) { this.sent.push(JSON.parse(value)); }
+  send(value) {
+    if (this.failSend) throw new Error("simulated websocket send failure");
+    this.sent.push(JSON.parse(value));
+  }
   close() { this.readyState = 3; }
 }
 class FakeStorage {
@@ -126,4 +129,20 @@ test("runtime: a fresh room accepts a distinct fresh Call ID after the prior roo
   await sendSignal(second.room, secondPair.host, newOffer);
   assert.equal(secondPair.guest.sent.filter(x => x.t === "signal").length, 1);
   assert.notEqual(newOffer.call_id, oldOffer.call_id);
+});
+
+
+test("runtime: immediate relay send failure does not consume the one-shot Offer", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const offer = envelope("offer", "2".repeat(32), "3".repeat(32), "4".repeat(64), "5".repeat(64));
+  guest.failSend = true;
+  await sendSignal(room, host, offer);
+  assert.equal(host.deserializeAttachment().signals, 0);
+  assert.equal(host.sent.at(-1).code, "PEER_UNAVAILABLE");
+  assert.equal(guest.sent.filter(x => x.t === "signal").length, 0);
+  guest.failSend = false;
+  await sendSignal(room, host, offer);
+  assert.equal(host.deserializeAttachment().signals, 1);
+  assert.equal(guest.sent.filter(x => x.t === "signal").length, 1);
 });
