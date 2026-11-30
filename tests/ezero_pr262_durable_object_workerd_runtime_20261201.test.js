@@ -114,8 +114,11 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
     await installSockets(stub, 1);
     await runInDurableObject(stub, async (instance) => {
       const socket = instance.__pr262TestSockets[0];
-      socket.serializeAttachment({ role: "pending", opened: Date.now() - 20_001 });
+      socket.serializeAttachment({ role: "pending", opened: Date.now() });
       await instance.scheduleAlarm();
+      const scheduled = await instance.ctx.storage.getAlarm();
+      if (scheduled === null) throw new Error("Expected a scheduled Pending alarm");
+      socket.serializeAttachment({ role: "pending", opened: Date.now() - 20_001 });
     });
 
     expect(await runDurableObjectAlarm(stub)).toBe(true);
@@ -133,9 +136,15 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
     await runInDurableObject(stub, async (_instance, state) => {
       await state.storage.put("roomAuth", {
         hostProof: "a".repeat(64), guestProof: "b".repeat(64),
+        expires: Date.now() + 60_000,
+      });
+      await state.storage.setAlarm(Date.now() + 60_000);
+      const scheduled = await state.storage.getAlarm();
+      if (scheduled === null) throw new Error("Expected a scheduled room-expiry alarm");
+      await state.storage.put("roomAuth", {
+        hostProof: "a".repeat(64), guestProof: "b".repeat(64),
         expires: Date.now() - 1,
       });
-      await state.storage.setAlarm(Date.now() - 1);
     });
 
     expect(await runDurableObjectAlarm(stub)).toBe(true);
