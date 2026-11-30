@@ -18,7 +18,9 @@ function makeProfile() {
     objectStoreNames: { contains: () => true },
     close() {},
     transaction() {
+      let aborted = false;
       const tx = {
+        abort() { aborted = true; setImmediate(() => tx.onabort?.()); },
         objectStore() {
           return {
             get(key) {
@@ -26,7 +28,7 @@ function makeProfile() {
               setImmediate(() => {
                 req.result = records.get(key);
                 req.onsuccess?.();
-                setImmediate(() => tx.oncomplete?.());
+                setImmediate(() => { if (!aborted) tx.oncomplete?.(); });
               });
               return req;
             },
