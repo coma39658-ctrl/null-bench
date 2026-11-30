@@ -19,8 +19,8 @@ assert.match(updater,/sessionStorage\.setItem/);
 assert.match(updater,/sessionStorage\.removeItem/);
 assert.doesNotMatch(updater,/localStorage\.setItem|localStorage\.removeItem|indexedDB\.deleteDatabase|store\.save\(/);
 assert.match(updater,/EZERO_PEER_PROFILE_TRANSPORT/);
-assert.match(updater,/peerTransport\.updateSafe\(\)!==true/);
-assert.match(updater,/callController\.updateSafe\(\)!==true/);
+assert.match(updater,/peerTransport\.updateSafe\(\)===true/);
+assert.match(updater,/callController\.updateSafe\(\)===true/);
 assert.match(updater,/function callStateSafe\(\)/);
 assert.ok((updater.match(/!callStateSafe\(\)/g)||[]).length>=2,
   "call state must be checked before fetch and again immediately before reload");
