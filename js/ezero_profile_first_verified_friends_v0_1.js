@@ -185,8 +185,22 @@ function persistFriend(fp,peer){
  const verifiedLive=transport?.connected()===true&&transport.peerFingerprint()===fp;
  if(!verifiedLive&&proofFingerprint!==fp)return false;
  let items=[];
- try{const v=JSON.parse(localStorage.getItem(FRIENDS)||"[]");
-   if(Array.isArray(v))items=v.filter(row=>row&&FP.test(row.fp)&&validFriendName(row.name));
+ try{
+   const raw=localStorage.getItem(FRIENDS);
+   if(raw!==null){
+     const v=JSON.parse(raw);
+     if(!Array.isArray(v)||v.length>50)throw Error("BAD_FRIEND_STORE");
+     const seen=new Set();
+     for(const row of v){
+       if(!row||typeof row!=="object"||Array.isArray(row)||
+          !FP.test(row.fp)||typeof row.name!=="string"||
+          !validFriendName(row.name)||row.name.length>40||seen.has(row.fp)||
+          (row.spki!==undefined&&
+           (typeof row.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(row.spki))))
+         throw Error("BAD_FRIEND_STORE");
+       seen.add(row.fp);items.push(row);
+     }
+   }
  }catch(_){return false;}
  const existing=items.find(row=>row.fp===fp);
  const receivedName=cleanName(peer?.name);
@@ -210,8 +224,8 @@ function persistFriend(fp,peer){
     existing?.nickname===explicitAlias&&
     (existing?.avatar||"")===(avatar||""))return true;
  const next=items.filter(row=>row.fp!==fp);
- next.unshift({fp,name:newName,profileName,nickname:explicitAlias,
-   ...(identitySpki?{spki:identitySpki,identityVersion:2}:{}),
+ next.unshift({...existing,fp,name:newName,profileName,nickname:explicitAlias,
+   ...(identitySpki?{spki:identitySpki,identityVersion:existing?.identityVersion??2}:{}),
    ...(avatar?{avatar}:{})});
  if(next.length>50)next.length=50;
  try{localStorage.setItem(FRIENDS,JSON.stringify(next));}
