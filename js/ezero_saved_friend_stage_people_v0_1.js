@@ -94,7 +94,8 @@
     const seen=new Set(),out=[];
     for(const v of parsed){
       if(!v||typeof v!=="object"||Array.isArray(v)||!validFP(v.fp)||
-         !nameOf(v.name)||typeof v.name!=="string"||v.name.length>40||seen.has(v.fp)||\n         (v.spki!==undefined&&(typeof v.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(v.spki))))
+         !nameOf(v.name)||typeof v.name!=="string"||v.name.length>40||seen.has(v.fp)||
+         (v.spki!==undefined&&(typeof v.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(v.spki))))
         throw Error("BAD_FRIEND_STORE");
       seen.add(v.fp);
       // Preserve SPKI, identityVersion, profileName, nickname and any future
