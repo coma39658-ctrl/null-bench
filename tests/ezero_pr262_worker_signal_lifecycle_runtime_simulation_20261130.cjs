@@ -146,3 +146,82 @@ test("runtime: immediate relay send failure does not consume the one-shot Offer"
   assert.equal(host.deserializeAttachment().signals, 1);
   assert.equal(guest.sent.filter(x => x.t === "signal").length, 1);
 });
+
+
+test("runtime: Guest disconnect terminally closes Host and pending sockets", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const pending = pendingSocket();
+  sockets.push(pending);
+  await room.scheduleAlarm();
+
+  guest.close();
+  await room.webSocketClose(guest);
+
+  const auth = await room.ctx.storage.get("roomAuth");
+  assert.equal(auth.closed, true);
+  assert.equal(host.readyState, 3);
+  assert.equal(host.sent.some(x => x.t === "peer" && x.state === "left" && x.terminal === true), true);
+  assert.equal(pending.readyState, 3);
+});
+
+test("runtime: pending hello expires at 20 seconds and alarm closes it", async () => {
+  const { room, sockets } = setup();
+  const pending = pendingSocket();
+  const opened = Date.now() - 20_000;
+  pending.serializeAttachment({ role: "pending", opened });
+  sockets.push(pending);
+
+  await room.scheduleAlarm();
+  assert.equal(room.ctx.storage.alarm, opened + 20_000);
+  await room.alarm();
+
+  assert.equal(pending.readyState, 3);
+  assert.equal(pending.sent.some(x => x.t === "error" && x.code === "HELLO_TIMEOUT"), true);
+  assert.equal(room.ctx.storage.alarm, null);
+});
+
+test("runtime: expired v2 Offer is rejected before relay", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const now = Date.now();
+  const offer = envelope("offer", "a".repeat(32), "b".repeat(32), "c".repeat(64), "d".repeat(64));
+  offer.issued = now - 90_001;
+  offer.expires = now - 1;
+  await sendSignal(room, host, offer);
+
+  assert.equal(host.sent.at(-1).code, "BAD_SIGNAL");
+  assert.equal(guest.sent.filter(x => x.t === "signal").length, 0);
+});
+
+test("runtime: expired v2 Answer is rejected and does not consume the Host relay", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const now = Date.now();
+  const callId = "e".repeat(32);
+  const offerNonce = "f".repeat(32);
+  const offer = envelope("offer", callId, offerNonce, "1".repeat(64), "2".repeat(64));
+  await sendSignal(room, host, offer);
+  const answer = envelope("answer", callId, "3".repeat(32), "2".repeat(64), "1".repeat(64), offerNonce);
+  answer.issued = now - 90_001;
+  answer.expires = now - 1;
+  await sendSignal(room, guest, answer);
+
+  assert.equal(guest.sent.at(-1).code, "BAD_SIGNAL");
+  assert.equal(host.sent.filter(x => x.t === "signal").length, 0);
+});
+
+test("runtime: expired room alarm closes sockets and removes room authorization", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  await room.ctx.storage.put("roomAuth", {
+    hostProof: "a".repeat(64), guestProof: "b".repeat(64),
+    expires: Date.now() - 1
+  });
+
+  await room.alarm();
+
+  assert.equal(host.readyState, 3);
+  assert.equal(guest.readyState, 3);
+  assert.equal(await room.ctx.storage.get("roomAuth"), undefined);
+});
