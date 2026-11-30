@@ -65,22 +65,23 @@
       status("failed");
     }
   }
+  function callStateSafe() {
+    const peerTransport=window.EZERO_PEER_PROFILE_TRANSPORT;
+    const callController=window.EZERO_AUTO_CALL;
+    // Fail closed: both call layers must positively confirm complete teardown.
+    // Missing APIs, an in-progress offer, a pending invite, a live/closing peer,
+    // or an open data channel all block page reload.
+    return !!peerTransport && typeof peerTransport.updateSafe==="function" &&
+      !!callController && typeof callController.updateSafe==="function" &&
+      peerTransport.updateSafe()===true && callController.updateSafe()===true &&
+      peerTransport.connected?.()!==true && window.EZERO_VOICE_TRANSPORT?.connected?.()!==true;
+  }
   async function check() {
     const button=$("ezeroSafeUpdateButton");
     if(button)button.disabled=true;
     status("checking");
     try {
-      const peerTransport=window.EZERO_PEER_PROFILE_TRANSPORT;
-      const callController=window.EZERO_AUTO_CALL;
-      // Fail closed: both call layers must positively confirm complete teardown.
-      // Missing APIs, an in-progress offer, a pending invite, a live/closing peer,
-      // or an open data channel all block page reload.
-      if(!peerTransport || typeof peerTransport.updateSafe!=="function" ||
-         !callController || typeof callController.updateSafe!=="function" ||
-         peerTransport.updateSafe()!==true || callController.updateSafe()!==true ||
-         peerTransport.connected?.()===true || window.EZERO_VOICE_TRANSPORT?.connected?.()===true) {
-        status("blocked"); return;
-      }
+      if(!callStateSafe()) { status("blocked"); return; }
       const before=await snapshot();
       const current=buildId();
       if(!current) throw Error("BUILD_ID_MISSING");
@@ -92,9 +93,16 @@
       const target=doc.querySelector('meta[name="ezero-build-id"]')?.content || "";
       if(!target) throw Error("TARGET_BUILD_ID_MISSING");
       if(target===current){status("same");return;}
+      // A call may start while the network request or identity check is pending.
+      // Recheck immediately before prompting and again before the actual reload.
+      if(!callStateSafe()) { status("blocked"); return; }
       const pending={...before,targetBuildId:target};
       sessionStorage.setItem(PENDING,JSON.stringify(pending));
       if(window.confirm(say("ready"))){
+        if(!callStateSafe()) {
+          sessionStorage.removeItem(PENDING);
+          status("blocked"); return;
+        }
         status("reload");
         location.reload();
       } else {
