@@ -20,8 +20,12 @@ const MAX_MESSAGE = MAX_SIGNAL + 300;
 const json = (data) => JSON.stringify(data);
 const send = (ws, data) => {
   try {
-    if (ws.readyState === 1) ws.send(json(data));
-  } catch (_) {}
+    if (ws.readyState !== 1) return false;
+    ws.send(json(data));
+    return true;
+  } catch (_) {
+    return false;
+  }
 };
 const attachment = ws => {
   try { return ws.deserializeAttachment() || null; }
@@ -227,8 +231,15 @@ export class SignalRoom extends DurableObject {
         }
         ws.serializeAttachment({...old,signals:1});
       }
+      // Consume the one-shot signal only if the live peer socket accepts it.
+      // A synchronous send failure restores the sender's prior allowance so
+      // the same signed envelope can be retried; this is not a delivery ACK.
+      if(!send(other,{t:"signal",role:old.role,payload:m.payload})) {
+        ws.serializeAttachment(old);
+        send(ws,{t:"error",code:"PEER_UNAVAILABLE"});
+        return;
+      }
       // The relay does not persist the SDP/signature payload, and never echoes it.
-      send(other,{t:"signal",role:old.role,payload:m.payload});
       return;
     }
     if(m.t==="decline" && old.role==="guest") {
