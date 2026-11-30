@@ -21,6 +21,9 @@ assert.doesNotMatch(updater,/localStorage\.setItem|localStorage\.removeItem|inde
 assert.match(updater,/EZERO_PEER_PROFILE_TRANSPORT/);
 assert.match(updater,/peerTransport\.updateSafe\(\)!==true/);
 assert.match(updater,/callController\.updateSafe\(\)!==true/);
+assert.match(updater,/function callStateSafe\(\)/);
+assert.ok((updater.match(/!callStateSafe\(\)/g)||[]).length>=2,
+  "call state must be checked before fetch and again immediately before reload");
 assert.match(peer,/updateSafe:\(\)=>peer===null&&channel===null&&busy===false/);
 assert.match(signaling,/updateSafe:\(\)=>session===null && \$\("ezeroAutoIncoming"\)\?\.hidden===true/);
 assert.match(updater,/targetBuildId===buildId\(\)/);
