@@ -166,9 +166,9 @@ if not body:
 notice = (
     '<aside class="ezero-stage-banner" role="note" aria-label="Staging test notice">'
     '<strong>🧪 E-ZERO Secure App — دو فونوں کے لیے ٹیسٹ ورژن</strong> '
-    '<span>یہ عوامی پروڈکشن ورژن نہیں ہے۔ SHA: '
+    '<span>یہ عوامی پروڈکشن ورژن نہیں ہے۔ Build SHA (software version): '
     + html.escape(short)
-    + ' · محفوظ دوست کے لیے الگ Preview Inbox موجود ہے؛ کال کی کامیابی صرف حقیقی WebRTC کنکشن سے ثابت ہوگی۔ '
+    + ' — یہ فون کی مستقل شناخت نہیں ہے۔ محفوظ دوست کے لیے الگ Preview Inbox موجود ہے؛ کال کی کامیابی صرف حقیقی WebRTC کنکشن سے ثابت ہوگی۔ '
     'نام اور تصویر صرف آپ کی اجازت کے بعد verified WebRTC رابطے پر شیئر ہوتی ہیں۔'
     '</span></aside>')
 call_html = call_html[:body.end()] + "\n" + notice + call_html[body.end():]
