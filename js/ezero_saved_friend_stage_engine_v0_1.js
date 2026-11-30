@@ -832,12 +832,14 @@
     }
     return JSON.stringify(envelope);
   }
-  function dispatchVerifiedPeer(type,fp,spki) {
+  function dispatchVerifiedPeer(type,s) {
+    const fp=s.from_fp||s.fp;
     $("peerFingerprint").textContent=fp;
     $("identityPeerStatus").textContent=expectedPeerFingerprint?t("verifiedSelf"):t("confirmPeer");
     // Signature verification is identity evidence only, not delivery or media proof.
+    // Keep the exact verified public-key handoff consumed by friend persistence.
     document.dispatchEvent(new CustomEvent("ezero:peer-signed-verified",{
-      detail:{peerFingerprint:fp,peerSpki:spki,signalType:type,signatureVerified:true}
+      detail:{peerFingerprint:fp,peerSpki:s.pub,signalType:type,signatureVerified:true}
     }));
   }
   async function parseSignal(type) {
@@ -868,7 +870,7 @@
           offerNonce:verified.nonce,peerFp:verified.from_fp
         };
       }
-      dispatchVerifiedPeer(type,verified.from_fp,verified.publicKeySpki);
+      dispatchVerifiedPeer(type,s);
       return {type,sdp:verified.sdp,fp:verified.from_fp,version:2};
     }
     // Legacy v1 stays isolated and is never accepted as the Answer to a v2 Offer.
@@ -887,7 +889,7 @@
       throw Error("FRIEND_BLOCKED");
     if(expectedPeerFingerprint&&expectedPeerFingerprint!==s.fp)throw Error("FRIEND_ID_MISMATCH");
     if(type==="offer")activeCallChallenge={version:1,role:"answerer",peerFp:s.fp};
-    dispatchVerifiedPeer(type,s.fp,s.pub);
+    dispatchVerifiedPeer(type,s);
     return {type,sdp:s.sdp,fp:s.fp,version:1};
   }
   let busy=false;
