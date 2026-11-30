@@ -25,7 +25,7 @@ const tests=[
    assert.ok(saveGuard.indexOf("EXISTING_IDENTITY_UNVERIFIED")<saveGuard.indexOf("store.put(row,KEY)"));
  }],
  ["malformed friend JSON rejects before any write",()=>{
-   assert.match(friend,/try\{items=JSON\.parse\(raw\);\}catch\(_\)\{throw Error\("BAD_FRIEND_STORE"\)\}/);
+   assert.match(friend,/try\{items=JSON\.parse\(raw\);\}catch\(_\)\{throw Error\("BAD_FRIEND_STORE"\);\}/);
    assert.ok(friend.indexOf("JSON.parse(raw)")<friend.indexOf("localStorage.setItem(contactKey"));
  }],
  ["malformed friend rows and duplicate fingerprints reject without replacing the raw store",()=>{
