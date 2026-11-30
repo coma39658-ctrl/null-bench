@@ -40,6 +40,7 @@ jobs:
           node tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
           node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
           node --test tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          npm init -y
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
           npx vitest run --config vitest.pr262.config.mjs
   deploy-signaling-only:
