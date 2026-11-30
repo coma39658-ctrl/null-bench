@@ -173,8 +173,14 @@ export class SignalRoom extends DurableObject {
       if(m.role==="guest"){
         const host=this.active("host");
         const ha=host && attachment(host);
-        if(!ha || ha.expires<=now || this.active("guest") ||
-           !sameProof(m.guestProof,ha.guestProof))
+        const roomAuth=await this.ctx.storage.get("roomAuth");
+        // A terminal room must reject new Guest sockets even during the
+        // short interval before the Host's close event is fully processed.
+        if(!ha || ha.expires<=now || !roomAuth || roomAuth.closed===true ||
+           roomAuth.expires<=now ||
+           !sameProof(roomAuth.hostProof,ha.hostProof) ||
+           !sameProof(roomAuth.guestProof,ha.guestProof) ||
+           this.active("guest") || !sameProof(m.guestProof,ha.guestProof))
           return ws.close(1008,"unauthorized");
         ws.serializeAttachment({role:"guest",expires:ha.expires,signals:0});
         await this.scheduleAlarm();
