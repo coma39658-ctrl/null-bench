@@ -96,7 +96,7 @@ async function makeKeys() {
   // The page banner's short commit SHA is a build label, not a device fingerprint.
   assert.ok(builder.includes("Build SHA (software version):"));
   assert.ok(builder.includes("یہ فون کی مستقل شناخت نہیں ہے"));
-  assert.ok(qrSource.includes("const fp=hex(await crypto.subtle.digest(\"SHA-256\",pubBytes));"));
+  assert.ok(qrSource.includes("fp=hex(await crypto.subtle.digest(\"SHA-256\",pubBytes));"));
   assert.ok(qrSource.includes("const row=await store.read();"));
 
   console.log("EZERO_TWO_PROFILE_DEVICE_IDENTITY_ISOLATION: PASS");
