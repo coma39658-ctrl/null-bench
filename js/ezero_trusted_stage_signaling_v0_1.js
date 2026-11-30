@@ -380,6 +380,9 @@
   window.addEventListener("pagehide",()=>closeRoom());
   $("language").addEventListener("change",updateLanguage);
   window.EZERO_AUTO_CALL=Object.freeze({
+    // A visible incoming invitation is still a call attempt; do not reload
+    // while it is waiting for the user. A live signaling session also blocks.
+    updateSafe:()=>session===null && $("ezeroAutoIncoming")?.hidden===true,
     openInvite(link){
       if(session||window.EZERO_PEER_PROFILE_TRANSPORT?.connected()===true)return false;
       const next=invitation(link,false);if(!next)return false;
