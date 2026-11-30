@@ -270,3 +270,24 @@ test("18 Answer nonce is independent from the Offer nonce", pending("independent
 if (!helperReady) {
   console.log("PR262_V2_SIGNED_CALL_CHALLENGE: IMPLEMENTATION PENDING; 17 behavior tests are explicitly SKIPPED, not PASS.");
 }
+
+
+test("20 Answer nonce must not reuse the Offer nonce", pending("answer nonce reuse"), async () => {
+  const cache = replayCache();
+  const offer = await makeEnvelope("offer");
+  await api.verifySignedCallChallengeV2(offer.envelope, {
+    expectedType: "offer", expectedToFp: offer.to.fp, now: NOW, replayCache: cache
+  });
+  const answer = await makeEnvelope("answer", {
+    fromIdentity: offer.to,
+    callId: offer.envelope.call_id,
+    nonce: offer.envelope.nonce,
+    offerNonce: offer.envelope.nonce,
+    toFp: offer.from.fp
+  });
+  await assert.rejects(api.verifySignedCallChallengeV2(answer.envelope, {
+    expectedType: "answer", expectedCallId: offer.envelope.call_id,
+    expectedOfferNonce: offer.envelope.nonce, expectedToFp: offer.from.fp,
+    now: NOW, replayCache: cache
+  }), /ANSWER_NONCE_REUSED/);
+});
