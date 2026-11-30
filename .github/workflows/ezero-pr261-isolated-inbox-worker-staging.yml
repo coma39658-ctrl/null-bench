@@ -81,7 +81,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: ezero-pr261-isolated-inbox-worker-staging
+  group: ezero-pr261-isolated-inbox-worker-staging-${{ github.event_name }}
   cancel-in-progress: true
 jobs:
   static-contract:
