@@ -18,6 +18,7 @@
 <meta name="apple-mobile-web-app-title" content="E-ZERO Test">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./secure-connect-staging.webmanifest">
+<link rel="stylesheet" href="./css/ezero_safe_update_pr262_staging_20261130.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_live_p2p_v0_1.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_one_tap_qr_v0_1.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_modern_communications_v0_3.css?v=20261105forest1">
@@ -56,6 +57,7 @@
 <script defer src="./js/ezero_language_preference_staging_20261118.js?v=20261118lang1"></script>
 <script defer src="./js/ezero_simple_home_staging_20261113.js?v=20261118cleanhome1"></script>
 <script defer src="./js/ezero_permanent_identity_qr_staging_20261118.js?v=20261118qr1"></script>
+<script defer src="./js/ezero_safe_update_pr262_staging_20261130.js"></script>
 </head>
 <body class="communication-page ezero-one-lab">
 <div class="shell">
@@ -74,6 +76,10 @@
     <option value="ur">اردو</option><option value="en">English</option><option value="ar">العربية</option>
   </select></label>
 </header>
+<section class="ezero-safe-update-wrap" aria-label="E-ZERO safe update">
+  <button type="button" id="ezeroSafeUpdateButton" class="ezero-safe-update-button">محفوظ اپڈیٹ چیک کریں</button>
+  <p id="ezeroSafeUpdateStatus" class="ezero-safe-update-status" role="status" aria-live="polite">اپڈیٹ سے پہلے شناخت اور محفوظ دوستوں کی جانچ ہوگی۔</p>
+</section>
 <main>
 <section id="ezeroUnifiedCard" class="ezero-unified-card" aria-labelledby="ezeroUnifiedHeading">
   <div class="ezero-unified-heading"><span class="ezero-unified-label">E-ZERO · SECURE CONNECT</span>
