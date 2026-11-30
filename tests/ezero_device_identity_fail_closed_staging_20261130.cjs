@@ -45,7 +45,7 @@ const indexedDB={
     return request;
   }
 };
-const window={};
+const window={indexedDB};
 const source=fs.readFileSync("js/ezero_secure_connect_device_identity_v0_1.js","utf8");
 new Function("window","indexedDB",source)(window,indexedDB);
 const store=window.EZERO_DEVICE_IDENTITY_STORE;
