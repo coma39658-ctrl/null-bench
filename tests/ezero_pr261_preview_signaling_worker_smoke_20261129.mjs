@@ -1,5 +1,7 @@
 /* Live smoke for the isolated PR261 WebRTC signaling Worker.
- * Authenticates two synthetic peers and relays test SDP-shaped payloads only.
+ * Authenticates two synthetic peers and relays structurally valid test envelopes.
+ * pub, sdp_hash and sig are deliberately synthetic: this tests Worker relay
+ * gates only, NOT ECDSA/fingerprint/SDP-hash verification or WebRTC media.
  * No camera, microphone, production endpoint, or real Android call proof.
  */
 import assert from "node:assert/strict";
@@ -80,7 +82,7 @@ try{
  assert.equal(JSON.parse(answer.payload).type,"answer");
  console.log("PR261_SIGNALING_WORKER_HEALTH: PASS");
  console.log("PR261_SIGNALING_TWO_PEER_AUTHENTICATION: PASS");
- console.log("PR261_SIGNED_CALL_V2_TEST_ENVELOPE_RELAY: PASS");
+ console.log("PR262_V2_SYNTHETIC_ENVELOPE_RELAY: PASS (shape/relay only; no cryptographic verification)");
 }catch(error){
  console.error(error);
  process.exitCode=1;
