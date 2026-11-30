@@ -244,8 +244,15 @@ export class SignalRoom extends DurableObject {
   }
   async webSocketClose(ws) {
     const a=attachment(ws);
-    if(a?.role==="host")this.closeAll("host-left");
-    else if(a?.role==="guest") {
+    if(a?.role==="host") {
+      // Host disconnect also terminally invalidates the one-shot room.
+      // A later call must use a fresh room and fresh signed Offer.
+      const roomAuth=await this.ctx.storage.get("roomAuth");
+      if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
+        await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+      }
+      this.closeAll("host-left");
+    } else if(a?.role==="guest") {
       // A disconnected guest invalidates this one-shot room. The host must
       // create a fresh room and fresh signed Offer after an explicit new call.
       // Persist only a terminal marker; never retain SDP or signature payloads.
