@@ -94,7 +94,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
-          node --check signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
           node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
           node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
