@@ -8,10 +8,10 @@ const source = fs.readFileSync(
   "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js", "utf8"
 );
 const executable = source
-  .replace(/^import \\{ DurableObject \\} from "cloudflare:workers";\\s*/m, "")
+  .replace(/^import \{ DurableObject \} from "cloudflare:workers";\s*/m, "")
   .replace("export default {", "const Worker = {")
   .replace("export class SignalRoom", "class SignalRoom")
-  + "\\nglobalThis.__workerTestExports = { Worker, SignalRoom };";
+  + "\nglobalThis.__workerTestExports = { Worker, SignalRoom };";
 
 class DurableObject {
   constructor(ctx, env) { this.ctx = ctx; this.env = env; }
