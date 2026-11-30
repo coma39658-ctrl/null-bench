@@ -21,6 +21,9 @@ on:
       - 'css/ezero_safe_update_pr262_staging_20261130.css'
       - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
       - 'tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs'
+      - 'tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs'
+      - 'js/ezero_contact_first_call_dock_v0_1.js'
+      - 'css/ezero_contact_first_call_dock_v0_1.css'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
   pull_request:
     branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
@@ -41,6 +44,9 @@ on:
       - 'css/ezero_safe_update_pr262_staging_20261130.css'
       - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
       - 'tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs'
+      - 'tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs'
+      - 'js/ezero_contact_first_call_dock_v0_1.js'
+      - 'css/ezero_contact_first_call_dock_v0_1.css'
       - 'scripts/build_ezero_pr261_secure_app_render_staging_20261129.py'
       - 'tests/ezero_pr261_render_build_contract_20261129.cjs'
       - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
@@ -83,6 +89,8 @@ jobs:
           node tests/ezero_safe_update_preservation_contract_20261130.cjs
           node --check tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs
           node tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs
+          node --check tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs
+          node tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs
           python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
           python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
   deploy-isolated-worker:
