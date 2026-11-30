@@ -137,6 +137,13 @@
     document.dispatchEvent(new CustomEvent("ezero:auto-signal-error",{detail:{key}}));
     if(!window.EZERO_PEER_PROFILE_TRANSPORT?.connected())closeRoom();
   };
+  function beginHostOffer(s){
+    if(!s||session!==s||s.role!=="host"||!s.peerJoined||s.offerStarted||localOffer)return false;
+    s.offerStarted=true;
+    // Start the signed 90-second challenge only after the guest has joined.
+    $("createOffer").click();
+    return true;
+  }
   function secureSignal(raw,type){
     if(typeof raw!=="string"||raw.length>145000)return false;
     try{
@@ -220,6 +227,8 @@
             set("peerFound");
             if(localOffer&&!s.offerForwarded){
               s.offerForwarded=forward(localOffer);
+            }else{
+              beginHostOffer(s);
             }
           }else if(m.state==="left"&&!window.EZERO_PEER_PROFILE_TRANSPORT?.connected()){
             set("remoteLeft");s.peerJoined=false;
@@ -312,9 +321,13 @@
       document.dispatchEvent(new CustomEvent("ezero:call-intent",{detail:{
         direction:"outgoing",kind:session.mode
       }}));
-      // Reuse the existing signed WebRTC call engine. Nothing is silently
-      // transmitted to a peer; the offer is relayed only after guest joins.
-      $("createOffer").click();
+      // Make the room invitation shareable first. The signed WebRTC Offer
+      // (and its 90-second challenge lifetime) begins only after guest joins.
+      session.stage="inviteReady";
+      $("ezeroAutoShare").disabled=false;
+      set("inviteReady","ready");
+      document.dispatchEvent(new CustomEvent("ezero:auto-invite-ready",{detail:{link:shareLink()}}));
+      if(session.peerJoined)beginHostOffer(session);
     }catch(_){signalError("server");}
   }
   function openedInvite(){
@@ -383,7 +396,7 @@
   $("ezeroAutoDecline").addEventListener("click",declineIncoming);
   $("ezeroAutoShare").addEventListener("click",async()=>{
     const link=shareLink();
-    if(!link||!localOffer)return set("bad","error");
+    if(!link||!active()||session.role!=="host")return set("bad","error");
     try{
       if(typeof navigator.share==="function"){
         await navigator.share({title:"E-ZERO Secure Connect",url:link});
