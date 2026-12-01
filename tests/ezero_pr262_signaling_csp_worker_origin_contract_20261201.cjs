@@ -8,10 +8,12 @@ const config = fs.readFileSync("js/ezero_auto_signaling_config_pr261_staging_202
 const configuredWorker = config.match(/websocketOrigin\s*:\s*["']([^"']+)["']/);
 assert.ok(configuredWorker, "Configured signaling worker websocketOrigin must exist");
 
-const policy = html.match(/<meta[^>]+http-equiv=["']Content-Security-Policy["'][^>]+content=["']([^"']+)["'][^>]*>/i);
-assert.ok(policy, "HTML Content-Security-Policy meta tag must exist");
+const cspMeta = html.match(/<meta[^>]*http-equiv=["']Content-Security-Policy["'][^>]*>/i);
+assert.ok(cspMeta, "HTML Content-Security-Policy meta tag must exist");
+const policyContent = cspMeta[0].match(/\bcontent="([^"]*)"/i);
+assert.ok(policyContent, "CSP meta tag must contain a content attribute");
 
-const connectSrc = policy[1]
+const connectSrc = policyContent[1]
   .split(";")
   .map((directive) => directive.trim())
   .find((directive) => directive.startsWith("connect-src "));
