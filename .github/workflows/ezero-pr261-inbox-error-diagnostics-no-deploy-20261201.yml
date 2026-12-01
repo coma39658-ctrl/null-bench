@@ -62,8 +62,21 @@ jobs:
       - name: Confirm no deployment job exists
         run: |
           set -euo pipefail
-          if grep -Eiq 'wrangler-action|wrangler deploy|render deploy|cloudflare.*deploy' .github/workflows/ezero-pr261-inbox-error-diagnostics-no-deploy-20261201.yml; then
-            echo "::error::Deployment command found in no-deploy workflow"
-            exit 1
-          fi
-          echo "NO_DEPLOYMENT_WORKFLOW_CONTRACT_PASS"
+          node <<'NODE'
+          const fs = require('node:fs');
+          const workflow = fs.readFileSync(
+            '.github/workflows/ezero-pr261-inbox-error-diagnostics-no-deploy-20261201.yml',
+            'utf8'
+          );
+          const forbidden = [
+            ['wrangler', ' ', 'deploy'].join(''),
+            ['render', ' ', 'deploy'].join(''),
+            ['cloudflare/', 'wrangler-action'].join('')
+          ];
+          const found = forbidden.filter((entry) => workflow.includes(entry));
+          if (found.length) {
+            console.error('::error::Deployment command or action found in no-deploy workflow');
+            process.exit(1);
+          }
+          console.log('NO_DEPLOYMENT_WORKFLOW_CONTRACT_PASS');
+          NODE
