@@ -276,12 +276,14 @@
       ws.addEventListener("close",event=>{
         clearTimeout(guard);
         const closeCode=Number.isInteger(event.code)?event.code:0;
-        const diagnostic="SIGNAL_WS_CLOSE_"+closeCode;
+        const reason=String(event.reason||"").toUpperCase().replace(/[^A-Z0-9_]/g,"").slice(0,14);
+        const stage=String(s.stage||"connecting").toUpperCase().replace(/[^A-Z0-9_]/g,"").slice(0,12);
+        const diagnostic=("SIGNAL_WS_CLOSE_"+closeCode+(reason?"_"+reason:"")+"_"+(stage||"UNKNOWN")).slice(0,48);
         if(!finished)fail(diagnostic);
         if(session===s && !window.EZERO_PEER_PROFILE_TRANSPORT?.connected() && closeCode!==1000){
           set("server","error",diagnostic);
           document.dispatchEvent(new CustomEvent("ezero:auto-signal-error",{
-            detail:{key:"server",code:diagnostic}
+            detail:{key:"server",code:diagnostic,stage:stage||"UNKNOWN",closeCode,reason:reason||""}
           }));
         }
       });
