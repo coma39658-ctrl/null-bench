@@ -578,6 +578,7 @@
     remoteVideoTrackReady=false;
     if(remoteVideoGuardTimer){clearTimeout(remoteVideoGuardTimer);remoteVideoGuardTimer=null;}
     const iceCounts={host:0,srflx:0,prflx:0,relay:0};
+    p.__ezeroIceCounts=iceCounts;
     const emitIce=()=>{
       if(peer!==p)return;
       document.dispatchEvent(new CustomEvent("ezero:ice-diagnostic",{
@@ -622,9 +623,9 @@
         status("connected",p.__ezeroPeerFP?.slice(0,16));
       }else if(p.connectionState==="failed"){
         if(peerDisconnectGuardTimer){clearTimeout(peerDisconnectGuardTimer);peerDisconnectGuardTimer=null;}
-        status("iceNoRoute");
+        status("iceNoRoute",iceSummary(p));
       }else if(p.connectionState==="disconnected"){
-        status("offline");
+        status("offline",iceSummary(p));
         if(peerDisconnectGuardTimer)clearTimeout(peerDisconnectGuardTimer);
         // Give transient mobile-network handoffs 15 seconds to recover. Do not
         // claim reconnection or silently restart a call when the path is lost.
@@ -640,8 +641,8 @@
     p.oniceconnectionstatechange=()=>{
       if(peer!==p)return;
       emitIce();
-      if(p.iceConnectionState==="failed")status("iceNoRoute");
-      else if(p.iceConnectionState==="checking")status("iceChecking");
+      if(p.iceConnectionState==="failed")status("iceNoRoute",iceSummary(p));
+      else if(p.iceConnectionState==="checking")status("iceChecking",iceSummary(p));
     };
     p.ondatachannel=e=>attachChannel(e.channel);
     const radioMode=document.querySelector('input[name="mode"]:checked')?.value||"audio";
@@ -780,6 +781,13 @@
       }catch(_){}
     };
   }
+  function iceSummary(p=peer) {
+    const c=p?.__ezeroIceCounts||{};
+    return "ICE state="+String(p?.iceConnectionState||"unknown")+
+      " gathering="+String(p?.iceGatheringState||"unknown")+
+      " host="+Number(c.host||0)+" srflx="+Number(c.srflx||0)+
+      " prflx="+Number(c.prflx||0)+" relay="+Number(c.relay||0);
+  }
   async function iceComplete(p) {
     if (p.iceGatheringState==="complete")return true;
     return new Promise(resolve=>{
@@ -915,7 +923,7 @@
     const complete=await iceComplete(p);
     $("localSignal").value=await makeSignal("offer");
     document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"offer"}}));
-    status("offerReady",complete?"":"ICE gathering partial");
+    status("offerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
   }));
   $("acceptOffer").addEventListener("click",()=>withBusy(async()=>{
     const signed=await parseSignal("offer");
@@ -925,7 +933,7 @@
     const complete=await iceComplete(p);
     $("localSignal").value=await makeSignal("answer");
     document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"answer"}}));
-    status("answerReady",complete?"":"ICE gathering partial");
+    status("answerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
   }));
   $("applyAnswer").addEventListener("click",()=>withBusy(async()=>{
     if(!peer || role!=="offerer" || peer.signalingState!=="have-local-offer")throw Error("OFFER_REQUIRED");
