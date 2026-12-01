@@ -118,6 +118,13 @@
           if(!settled){settled=true;clear();resolve(ws);}
           return;
         }
+        if(m.t==="error"){
+          const raw=String(m.code||"INBOX_ERROR").toUpperCase();
+          const code=/^[A-Z0-9_]{1,40}$/.test(raw)?raw:"UNKNOWN_WORKER_ERROR";
+          if(!settled)return fail("WORKER_"+code);
+          onData?.({type:"error",code});
+          return;
+        }
         if(!settled)return fail("SERVER_NOT_READY");
         if(m.t==="incoming"&&role==="owner"){
           if(!FP.test(m.from||"")||
@@ -146,12 +153,6 @@
           onData?.({type:"trust-updated",fp:m.fp,trusted:m.trusted===true});
         }else if(m.t==="delivered-to-active-tab"&&role==="caller"){
           onData?.({type:"delivered",callId:m.callId});
-        }else if(m.t==="error"){
-          const raw=String(m.code||"INBOX_ERROR").toUpperCase();
-          const code=/^[A-Z0-9_]{1,40}$/.test(raw)?raw:"UNKNOWN_WORKER_ERROR";
-          if(!settled)return fail("WORKER_"+code);
-          onData?.({type:"error",code});
-          return;
         }
       });
       ws.addEventListener("close",()=>{
