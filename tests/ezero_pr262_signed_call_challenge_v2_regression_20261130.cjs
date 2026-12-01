@@ -359,7 +359,7 @@ test("24 Guest disconnect terminally invalidates the one-shot room and client re
   assert.match(worker, /stored\.closed===true/);
   assert.match(worker, /roomAuth",\{\.\.\.roomAuth,closed:true\}/);
   assert.match(worker, /state:"left",terminal:true/);
-  assert.match(worker, /host\.close\(1000,"peer-left"\)/);
+  assert.match(worker, /this\.closeAll\("peer-left"\)/);
   assert.match(signaling, /m\.state==="left"&&m\.terminal===true/);
   assert.match(signaling, /s\.peerJoined=false;\s*closeRoom\(false\)/);
   assert.match(signaling, /const room=random\(24\),hostToken=random\(32\),guestToken=random\(32\)/);
