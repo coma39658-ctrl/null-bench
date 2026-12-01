@@ -302,9 +302,13 @@ function startRingtone(){
     if(!outgoingInFlight)return;
     outgoingResult="delivered";outgoingInFlight=false;status("delivered");
   });
-  api.on("outgoing-error",()=>{
+  api.on("outgoing-error",e=>{
     if(!outgoingInFlight)return;
     outgoingResult="failed";outgoingInFlight=false;status("failed",true);
+    const code=String(e.detail?.code||"INBOX_DELIVERY_FAILED");
+    const safe=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+    const node=document.getElementById("ezeroTrustedStatus");
+    if(node&&safe)node.textContent += " ["+safe+"]";
   });
   api.on("offline",()=>{active=false;stopRingtone();status("offline",true);});
   document.addEventListener("ezero:auto-invite-ready",async e=>{
@@ -320,8 +324,12 @@ function startRingtone(){
       if(outgoingResult==="delivered")status("delivered");
       else if(outgoingResult==="failed")status("failed",true);
       else status("sent");
-    }catch(_){
+    }catch(error){
       outgoingInFlight=false;outgoingResult="failed";status("failed",true);
+      const code=String(error?.message||"INBOX_DELIVERY_FAILED");
+      const safe=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+      const node=document.getElementById("ezeroTrustedStatus");
+      if(node&&safe)node.textContent += " ["+safe+"]";
     }
   });
   // The first connected call can save a friend without reloading the page.
