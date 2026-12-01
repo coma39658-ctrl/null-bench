@@ -6,6 +6,50 @@ import {
 } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 
+
+const ORIGIN = "https://ezero-saved-friend-inbox-pr261-staging.onrender.com";
+
+async function openPendingSocket(stub) {
+  const room = crypto.randomUUID().replaceAll("-", "").slice(0, 32);
+  const response = await stub.fetch(new Request(`https://room.test/v1/rooms/${room}`, {
+    headers: { Origin: ORIGIN, Upgrade: "websocket" },
+  }));
+  if (response.status !== 101 || !response.webSocket) {
+    throw new Error(`Expected WebSocket upgrade, received HTTP ${response.status}`);
+  }
+  const socket = response.webSocket;
+  socket.accept();
+  return socket;
+}
+
+function waitForMessage(socket, predicate) {
+  return new Promise((resolve, reject) => {
+    const onMessage = (event) => {
+      let parsed;
+      try { parsed = JSON.parse(event.data); } catch (_) { return; }
+      if (!predicate(parsed)) return;
+      socket.removeEventListener("message", onMessage);
+      resolve(parsed);
+    };
+    socket.addEventListener("message", onMessage);
+    if (socket.readyState !== 1) reject(new Error("WebSocket closed before expected message"));
+  });
+}
+
+function waitForClose(socket) {
+  return new Promise((resolve) => {
+    if (socket.readyState === 3) return resolve({ code: 1006 });
+    socket.addEventListener("close", (event) => resolve(event), { once: true });
+  });
+}
+
+function helloHostJson() {
+  return JSON.stringify({
+    t: "hello", role: "host",
+    hostProof: "a".repeat(64), guestProof: "b".repeat(64),
+  });
+}
+
 function makeStub(label) {
   const id = env.ROOMS.idFromName(`pr262-workerd-${label}-${crypto.randomUUID()}`);
   return env.ROOMS.get(id);
