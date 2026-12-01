@@ -430,4 +430,112 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
   });
 
 
+  it("serializes concurrent alarm updates so a stale empty snapshot cannot delete a pending deadline", async () => {
+    const stub = makeStub("alarm-update-race");
+    let releaseFirstGet;
+    let markFirstGetStarted;
+    const firstGetStarted = new Promise((resolve) => { markFirstGetStarted = resolve; });
+    const firstGetGate = new Promise((resolve) => { releaseFirstGet = resolve; });
+
+    await runInDurableObject(stub, async (instance, state) => {
+      const liveSockets = [];
+      const pendingSocket = {
+        readyState: 1,
+        data: { role: "pending", opened: Date.now() },
+        deserializeAttachment() { return this.data; },
+      };
+      instance.members = () => liveSockets;
+      const storage = state.storage;
+      const originalGet = storage.get.bind(storage);
+      let holdFirstRoomRead = true;
+      Object.defineProperty(storage, "get", {
+        configurable: true,
+        value: async (key) => {
+          if (key === "roomAuth" && holdFirstRoomRead) {
+            holdFirstRoomRead = false;
+            markFirstGetStarted();
+            await firstGetGate;
+          }
+          return originalGet(key);
+        },
+      });
+
+      const staleEmptyUpdate = instance.scheduleAlarm();
+      await firstGetStarted;
+      liveSockets.push(pendingSocket);
+      const pendingUpdate = instance.scheduleAlarm();
+      releaseFirstGet();
+      await Promise.all([staleEmptyUpdate, pendingUpdate]);
+    });
+
+    const alarm = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.getAlarm());
+    expect(alarm).not.toBeNull();
+    expect(alarm).toBeGreaterThan(Date.now());
+  });
+
+  it("closes a Guest reconnect that races with the prior Guest disconnect cleanup", async () => {
+    const stub = makeStub("guest-disconnect-reconnect-race");
+    const room = newRoomId();
+    const host = await openPendingSocketInRoom(stub, room);
+    const hostReady = waitForReady(host, "host");
+    host.send(helloHostJson());
+    await hostReady;
+
+    const guest = await openPendingSocketInRoom(stub, room);
+    const guestReady = waitForReady(guest, "guest");
+    guest.send(helloGuest("b".repeat(64)));
+    await guestReady;
+
+    let releaseDisconnectRead;
+    let markDisconnectReadStarted;
+    const disconnectReadStarted = new Promise((resolve) => {
+      markDisconnectReadStarted = resolve;
+    });
+    const disconnectReadGate = new Promise((resolve) => {
+      releaseDisconnectRead = resolve;
+    });
+    await runInDurableObject(stub, (_instance, state) => {
+      const storage = state.storage;
+      const originalGet = storage.get.bind(storage);
+      let holdNextRoomRead = true;
+      Object.defineProperty(storage, "get", {
+        configurable: true,
+        value: async (key) => {
+          if (key === "roomAuth" && holdNextRoomRead) {
+            holdNextRoomRead = false;
+            markDisconnectReadStarted();
+            await disconnectReadGate;
+          }
+          return originalGet(key);
+        },
+      });
+    });
+
+    const hostClosed = waitForClose(host);
+    guest.close(1000, "simulate-disconnect");
+    await disconnectReadStarted;
+
+    const reconnect = await openPendingSocketInRoom(stub, room);
+    const reconnectReady = waitForReady(reconnect, "guest");
+    const reconnectClosed = waitForClose(reconnect);
+    reconnect.send(helloGuest("b".repeat(64)));
+    // The reconnect may complete its authentication while disconnect cleanup
+    // is waiting on storage; it must not remain as an orphaned live Guest.
+    await reconnectReady;
+
+    releaseDisconnectRead();
+    await Promise.all([hostClosed, reconnectClosed]);
+
+    const finalState = await runInDurableObject(stub, async (instance, state) => ({
+      auth: await state.storage.get("roomAuth"),
+      activeGuests: instance.ctx.getWebSockets().filter((socket) =>
+        socket.readyState === 1 &&
+        socket.deserializeAttachment()?.role === "guest").length,
+    }));
+    expect(finalState.auth?.closed).toBe(true);
+    expect(finalState.activeGuests).toBe(0);
+  });
+
+
 });
