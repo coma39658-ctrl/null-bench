@@ -95,6 +95,17 @@ async function liveSignedOwnerHandshake(){
   assert.deepEqual(ownerSession.answer,{t:"ready",role:"owner"});
   console.log("PASS: live Cloudflare WSS + ECDSA owner handshake");
 
+  // A new tab/session with the same verified device identity must replace
+  // the previous owner socket rather than fail with OWNER_BUSY.
+  const replacedClose=expectClose(ownerSession.ws,"owner-replaced");
+  const replacement=await connect(owner,target,"owner");
+  assert.deepEqual(replacement.answer,{t:"ready",role:"owner"});
+  const replaced=await replacedClose;
+  assert.equal(replaced.code,4001);
+  assert.equal(replaced.reason,"owner-replaced");
+  ownerSession=replacement;
+  console.log("PASS: authenticated owner reconnect replaces the previous socket");
+
   const trustAck=waitMessage(ownerSession.ws,m=>m.t==="trust-updated"||m.t==="error","trust-add");
   send(ownerSession.ws,{t:"trust",fp:caller.fp});
   const trust=await trustAck;
