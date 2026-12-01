@@ -244,7 +244,14 @@ function startRingtone(){
       const code=String(error?.message||"");
       if(/^(DEVICE_IDENTITY_NOT_SAVED|DEVICE_IDENTITY_MISMATCH|DEVICE_IDENTITY_STORE_NOT_LOADED|LAB_DISABLED_OR_INSECURE)$/.test(code))
         status("missingIdentity",true);
-      else status("offline",true);
+      else {
+        status("offline",true);
+        // Keep the user-facing message safe, but expose the exact bounded
+        // transport/authentication code so a timeout is not misdiagnosed.
+        const diagnostic=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+        const node=document.getElementById("ezeroTrustedStatus");
+        if(node&&diagnostic)node.textContent += " ["+diagnostic+"]";
+      }
     }
   });
   enable.id="ezeroTrustedEnable";
