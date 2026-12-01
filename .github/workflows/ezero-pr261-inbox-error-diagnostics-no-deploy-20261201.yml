@@ -1,0 +1,69 @@
+name: E-ZERO PR261 inbox diagnostics — no deployment
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ezero-pr261-inbox-error-diagnostics-staging-20261201
+    paths:
+      - 'js/ezero_trusted_friend_foreground_client_candidate_v0_1.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'tests/ezero_pr261_inbox_error_diagnostics_contract_20261201.cjs'
+      - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_render_build_contract_20261129.cjs'
+      - 'scripts/build_ezero_pr261_secure_app_render_staging_20261129.py'
+      - '.github/workflows/ezero-pr261-inbox-error-diagnostics-no-deploy-20261201.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr261-inbox-error-diagnostics-no-deploy
+  cancel-in-progress: true
+
+jobs:
+  diagnostic-static-and-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout diagnostic branch only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-inbox-error-diagnostics-staging-20261201
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check modified browser scripts and diagnostic tests
+        run: |
+          set -euo pipefail
+          node --check js/ezero_trusted_friend_foreground_client_candidate_v0_1.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node --check tests/ezero_pr261_inbox_error_diagnostics_contract_20261201.cjs
+          node tests/ezero_pr261_inbox_error_diagnostics_contract_20261201.cjs
+
+      - name: Check isolated Trusted Inbox and Render build contracts
+        run: |
+          set -euo pipefail
+          node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_render_build_contract_20261129.cjs
+          node tests/ezero_pr261_render_build_contract_20261129.cjs
+
+      - name: Run existing isolated staging build checks locally in runner
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+          python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+
+      - name: Confirm no deployment job exists
+        run: |
+          set -euo pipefail
+          if grep -Eiq 'wrangler-action|wrangler deploy|render deploy|cloudflare.*deploy' .github/workflows/ezero-pr261-inbox-error-diagnostics-no-deploy-20261201.yml; then
+            echo "::error::Deployment command found in no-deploy workflow"
+            exit 1
+          fi
+          echo "NO_DEPLOYMENT_WORKFLOW_CONTRACT_PASS"
