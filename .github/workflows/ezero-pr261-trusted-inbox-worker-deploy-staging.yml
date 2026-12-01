@@ -1,0 +1,84 @@
+name: E-ZERO PR261 isolated Trusted Inbox Worker staging deployment (manual only)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr261-trusted-inbox-worker-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  static-preflight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-isolated-inbox-worker-staging-20261129
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate only the isolated Trusted Inbox Worker
+        run: |
+          set -euo pipefail
+          node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+          node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
+          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc","utf8")); if(c.name!=="ezero-trusted-inbox-pr261-staging-20261129" || c.main!=="src/trusted_inbox_pr261_staging_v1.js" || c.vars.PUBLIC_ORIGIN!=="https://ezero-saved-friend-inbox-pr261-staging.onrender.com" || c.durable_objects.bindings?.[0]?.name!=="TRUSTED_INBOXES" || c.durable_objects.bindings?.[0]?.class_name!=="TrustedInbox") process.exit(1); console.log("TRUSTED_INBOX_STAGING_CONFIG_PREFLIGHT_PASS")'
+
+  deploy-and-verify-trusted-inbox-only:
+    if: github.event_name == 'workflow_dispatch'
+    needs: static-preflight
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-isolated-inbox-worker-staging-20261129
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Cloudflare credentials exist without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only the isolated Trusted Inbox Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.trusted-pr261-staging-20261129.jsonc
+      - name: Verify Trusted Inbox health and strict Origin / transport gates
+        run: |
+          set -euo pipefail
+          BASE="https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
+          FP=$(printf 'a%.0s' {1..64})
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/ezero-trusted-inbox-health.json --write-out "%{http_code}" "$BASE/health")
+          echo "TRUSTED_INBOX_HEALTH_HTTP_STATUS=$HEALTH_CODE"
+          test "$HEALTH_CODE" = "200" || { echo "::error::Health endpoint expected HTTP 200, received $HEALTH_CODE"; exit 1; }
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/ezero-trusted-inbox-health.json","utf8")); if(x.status!=="ok" || x.purpose!=="trusted-inbox-staging") process.exit(1); console.log("TRUSTED_INBOX_HEALTH_JSON_CONTRACT_PASS")'
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
+          echo "TRUSTED_INBOX_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
+          test "$INVALID_CODE" = "403" || { echo "::error::Invalid Origin gate expected 403, received $INVALID_CODE"; exit 1; }
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/trusted/$FP")
+          echo "TRUSTED_INBOX_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
+          test "$ALLOWED_CODE" = "426" || { echo "::error::Allowed Origin/no-upgrade gate expected 426, received $ALLOWED_CODE"; exit 1; }
+          echo "TRUSTED_INBOX_ISOLATED_ORIGIN_GATES_PASS"
+      - name: Run synthetic live Trusted Inbox security smoke
+        env:
+          EZERO_TRUSTED_INBOX_ORIGIN: https://ezero-saved-friend-inbox-pr261-staging.onrender.com
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
