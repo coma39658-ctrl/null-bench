@@ -58,7 +58,7 @@ function contacts(){
       if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
          !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
       seen.add(x.fp);return true;
-    }).map(x=>({fp:x.fp,name:x.name.trim(),
+    }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
       nickname:x.nickname===true,
       avatar:typeof x.avatar==="string"&&x.avatar.length<=12000&&
@@ -84,7 +84,8 @@ const initial=el("span","ezeroSelectedFriendInitial","ezero-friend-monogram");
 const identity=el("div",null,"ezero-selected-friend-info");
 const selectedName=el("strong","ezeroSelectedFriendName");
 const selectedNote=el("small","ezeroSelectedFriendNote");
-identity.append(selectedName,selectedNote);
+const selectedFingerprint=el("code","ezeroSelectedFriendFingerprint","ezero-peer-fingerprint");
+identity.append(selectedName,selectedNote,selectedFingerprint);
 selectedCard.append(initial,identity);
 const editName=el("button","ezeroSelectedFriendRename","ezero-contact-name-edit");
 editName.type="button";editName.hidden=true;
@@ -182,6 +183,8 @@ function paint(){
     (person.profileName&&person.profileName!==person.name?
       tr("peerName")+": "+person.profileName+" · ":"")+tr("saved"):
     tr("hint");
+  selectedFingerprint.hidden=!person;
+  selectedFingerprint.textContent=person?"SHA-256 · "+person.fp:"";
   editName.hidden=!person;
   removeFriend.hidden=blockFriend.hidden=!person;
   editName.textContent=tr("rename");
@@ -229,7 +232,9 @@ function paint(){
     friendAvatar(avatar,friend);
     const names=el("span");names.className="ezero-friend-names";
     const name=el("strong");name.textContent=friend.name;
-    names.append(name);
+    const peerFp=el("code",null,"ezero-peer-fingerprint");
+    peerFp.textContent="SHA-256 · "+friend.fp;
+    names.append(name,peerFp);
     if(friend.profileName&&friend.profileName!==friend.name){
       const own=el("small");own.textContent=tr("peerName")+": "+friend.profileName;
       names.append(own);

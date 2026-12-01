@@ -17,6 +17,50 @@
   const $=tag=>document.createElement(tag);
   let active=false,pending=null,incoming=null,pendingTimer=null;
   let outgoingInFlight=false,outgoingResult=null;
+// Web Audio must be unlocked by a deliberate user gesture on mobile browsers.
+// This is a foreground ringtone only; it does not claim background delivery.
+let ringContext=null,ringTimer=null,ringLimit=null;
+const ringNodes=new Set();
+function unlockRingtone(){
+  try{
+    const Audio=window.AudioContext||window.webkitAudioContext;
+    if(!Audio)return Promise.resolve(false);
+    if(!ringContext)ringContext=new Audio();
+    return ringContext.resume().then(()=>ringContext.state==="running").catch(()=>false);
+  }catch(_){return Promise.resolve(false);}
+}
+function playBellBurst(){
+  if(!ringContext||ringContext.state!=="running")return;
+  const base=ringContext.currentTime;
+  [880,660].forEach((frequency,index)=>{
+    const oscillator=ringContext.createOscillator();
+    const gain=ringContext.createGain();
+    const start=base+index*0.24;
+    oscillator.type="sine";oscillator.frequency.setValueAtTime(frequency,start);
+    gain.gain.setValueAtTime(0.0001,start);
+    gain.gain.exponentialRampToValueAtTime(0.16,start+0.025);
+    gain.gain.exponentialRampToValueAtTime(0.0001,start+0.20);
+    oscillator.connect(gain);gain.connect(ringContext.destination);
+    ringNodes.add(oscillator);
+    oscillator.addEventListener("ended",()=>ringNodes.delete(oscillator),{once:true});
+    oscillator.start(start);oscillator.stop(start+0.22);
+  });
+}
+function stopRingtone(){
+  if(ringTimer!==null){clearInterval(ringTimer);ringTimer=null;}
+  if(ringLimit!==null){clearTimeout(ringLimit);ringLimit=null;}
+  for(const node of ringNodes){try{node.stop();}catch(_){}}
+  ringNodes.clear();
+}
+function startRingtone(){
+  stopRingtone();
+  if(!ringContext||ringContext.state!=="running")return false;
+  playBellBurst();
+  ringTimer=setInterval(playBellBurst,1800);
+  // Avoid indefinite ringing if the user leaves the prompt untouched.
+  ringLimit=setTimeout(stopRingtone,30000);
+  return true;
+}
   const copy={
     ur:{head:"🔐 محفوظ دوست — تجرباتی رابطہ",start:"✓ کال وصول کرنا فعال کریں",
       note:"صرف اس وقت کال وصول ہوگی جب یہ صفحہ کھلا اور آپ نے اجازت دی ہو۔ پہلے QR سے تصدیق کے بعد دوست محفوظ کریں۔",
@@ -26,7 +70,8 @@
       offline:"رابطہ سرور سے رابطہ نہیں ہوا؛ انٹرنیٹ چیک کریں یا موجودہ QR دعوت استعمال کریں۔",
        firstQr:"پہلے دو موبائلوں پر QR سے ایک کامیاب کال کریں اور دونوں طرف دوست محفوظ کریں؛ پھر یہ بٹن دبائیں۔",
        missingIdentity:"اس فون کی محفوظ شناخت دستیاب نہیں۔ QR سے دوبارہ تصدیق کرکے دوست محفوظ کریں۔",
-      ownerOn:"✓ یہ صفحہ محفوظ دوستوں کی کال وصول کرنے کے لیے تیار ہے (پس منظر میں نہیں)۔",
+      ownerOn:"✓ صفحہ کھلا ہے؛ محفوظ دوستوں کی کال اور گھنٹی کے لیے تیار ہے۔ پس منظر میں کال وصولی ابھی دستیاب نہیں۔",
+      soundUnavailable:"گھنٹی فعال نہ ہوسکی؛ فون کی آواز اور براؤزر کی اجازت چیک کریں۔",
       trusted:"✓ سرور نے دوست کی کال کی اجازت محفوظ کردی۔",
       untrusted:"دوست کی کال کی اجازت واپس لینے کی درخواست بھیجی گئی۔",
       preparing:"نئی محفوظ دعوت تیار کی جارہی ہے۔",
@@ -43,7 +88,8 @@
       offline:"Unable to reach the calling server. Check internet or use the QR invitation.",
        firstQr:"First complete one QR call on both phones and save each other as friends; then enable incoming calls.",
        missingIdentity:"Saved device identity unavailable. Verify again with QR and save the friend.",
-      ownerOn:"✓ This foreground page can receive trusted invitations.",
+      ownerOn:"✓ Page is open and ready for trusted calls with ringtone. Background delivery is not available yet.",
+      soundUnavailable:"Ringtone could not be enabled; check device volume and browser audio permissions.",
       trusted:"✓ Server confirmed call permission.",untrusted:"Revocation request sent.",
       preparing:"Preparing a fresh signed invitation.",
       sent:"Request sent; delivery to recipient not confirmed.",
@@ -58,7 +104,8 @@
       offline:"تعذر الاتصال بالخادم؛ تحقق من الإنترنت أو استخدم QR.",
        firstQr:"أجرِ مكالمة QR ناجحة أولاً واحفظ الصديق على الجهازين، ثم فعّل استقبال المكالمات.",
        missingIdentity:"هوية الجهاز المحفوظة غير متاحة؛ أعد التحقق عبر QR واحفظ الصديق.",
-       ownerOn:"✓ يمكن لهذه الصفحة المفتوحة استقبال دعوات موثوقة.",
+       ownerOn:"✓ الصفحة مفتوحة وجاهزة للمكالمات الموثوقة مع نغمة الرنين. الاستقبال في الخلفية غير متاح بعد.",
+       soundUnavailable:"تعذر تفعيل نغمة الرنين؛ تحقق من مستوى الصوت وأذونات المتصفح.",
       trusted:"✓ أكد الخادم حفظ إذن الاتصال.",untrusted:"أُرسل طلب الإلغاء.",
       preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
@@ -101,6 +148,7 @@
     const heading=$("strong");heading.textContent=t("callIncoming")+" · "+incoming.name;
     const review=button(t("review"),()=>{
       const selected=incoming;
+      stopRingtone();
       incoming=null;paintIncoming();
       // This is an EXPLICIT user click and only opens the existing
       // validated invitation. The next page still requires Accept.
@@ -110,7 +158,7 @@
           status("failed",true);
       }
     });
-    const dismiss=button(t("dismiss"),()=>{incoming=null;paintIncoming();});
+    const dismiss=button(t("dismiss"),()=>{stopRingtone();incoming=null;paintIncoming();});
     view.append(heading,review,dismiss);
   }
   // One call path for both the saved-friend row and the new adjacent
@@ -182,16 +230,28 @@
   const head=$("h2");head.id="ezeroTrustedTitle";
   const note=$("p");note.id="ezeroTrustedHelp";
   const enable=button(t("start"),async()=>{
+    // This deliberate tap unlocks Web Audio before any incoming call arrives.
+    const ringtoneReady=await unlockRingtone();
     // A first-time user has no persisted contact or device identity yet.
     // Do not misleadingly label this as a Cloudflare outage.
     if(!contacts().length){active=false;return status("firstQr",true);}
-    try{await api.openOwnerInbox();active=true;status("ownerOn");}
+    try{
+      await api.openOwnerInbox();active=true;
+      status(ringtoneReady?"ownerOn":"soundUnavailable",!ringtoneReady);
+    }
     catch(error){
       active=false;
       const code=String(error?.message||"");
       if(/^(DEVICE_IDENTITY_NOT_SAVED|DEVICE_IDENTITY_MISMATCH|DEVICE_IDENTITY_STORE_NOT_LOADED|LAB_DISABLED_OR_INSECURE)$/.test(code))
         status("missingIdentity",true);
-      else status("offline",true);
+      else {
+        status("offline",true);
+        // Keep the user-facing message safe, but expose the exact bounded
+        // transport/authentication code so a timeout is not misdiagnosed.
+        const diagnostic=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+        const node=document.getElementById("ezeroTrustedStatus");
+        if(node&&diagnostic)node.textContent += " ["+diagnostic+"]";
+      }
     }
   });
   enable.id="ezeroTrustedEnable";
@@ -227,6 +287,9 @@
        !contacts().some(x=>x.fp===packet.from)||
        !api.safeInvite(packet.invite,packet.kind))return;
     incoming=packet;paintIncoming();
+    // Ring only after a verified saved-friend packet has passed the visible,
+    // active-tab and safe-invite checks above.
+    startRingtone();
     const visible=document.getElementById("ezeroTrustedIncoming");
     if(!visible||visible.hidden||incoming?.callId!==packet.callId)return;
     try{
@@ -239,11 +302,15 @@
     if(!outgoingInFlight)return;
     outgoingResult="delivered";outgoingInFlight=false;status("delivered");
   });
-  api.on("outgoing-error",()=>{
+  api.on("outgoing-error",e=>{
     if(!outgoingInFlight)return;
     outgoingResult="failed";outgoingInFlight=false;status("failed",true);
+    const code=String(e.detail?.code||"INBOX_DELIVERY_FAILED");
+    const safe=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+    const node=document.getElementById("ezeroTrustedStatus");
+    if(node&&safe)node.textContent += " ["+safe+"]";
   });
-  api.on("offline",()=>{active=false;status("offline",true);});
+  api.on("offline",()=>{active=false;stopRingtone();status("offline",true);});
   document.addEventListener("ezero:auto-invite-ready",async e=>{
     if(!pending)return;
     const {fp,kind}=pending;clearPending();
@@ -257,8 +324,12 @@
       if(outgoingResult==="delivered")status("delivered");
       else if(outgoingResult==="failed")status("failed",true);
       else status("sent");
-    }catch(_){
+    }catch(error){
       outgoingInFlight=false;outgoingResult="failed";status("failed",true);
+      const code=String(error?.message||"INBOX_DELIVERY_FAILED");
+      const safe=code.match(/^[A-Z0-9_]{1,50}$/)?.[0];
+      const node=document.getElementById("ezeroTrustedStatus");
+      if(node&&safe)node.textContent += " ["+safe+"]";
     }
   });
   // The first connected call can save a friend without reloading the page.
@@ -275,10 +346,11 @@
   // reload. This is not background delivery: the browser page must remain open.
   void restoreConsentedInbox();
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden)void restoreConsentedInbox();
+    if(document.hidden)stopRingtone();
+    else void restoreConsentedInbox();
   });
   window.addEventListener("pagehide",()=>{
-    clearPending();outgoingInFlight=false;outgoingResult=null;
+    stopRingtone();clearPending();outgoingInFlight=false;outgoingResult=null;
     api.closeOwnerInbox();
   });
 })();
