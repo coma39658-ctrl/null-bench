@@ -318,7 +318,10 @@ export class SignalRoom extends DurableObject {
         this.closeAll("storage-unavailable");
       }
       const host=this.active("host");
-      if(host) send(host,{t:"peer",state:"left",terminal:true});
+      if(host) {
+        send(host,{t:"peer",state:"left",terminal:true});
+        try{host.close(1000,"peer-left");}catch(_){}
+      }
       // A reconnect may authenticate while the disconnect handler is awaiting
       // storage. Close every remaining socket after the terminal marker is
       // persisted, including any Guest that raced into the room.
