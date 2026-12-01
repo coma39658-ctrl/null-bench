@@ -476,26 +476,32 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
 
   it("closes a Guest reconnect that races with the prior Guest disconnect cleanup", async () => {
     const stub = makeStub("guest-disconnect-reconnect-race");
-    const room = newRoomId();
-    const host = await openPendingSocketInRoom(stub, room);
-    const hostReady = waitForReady(host, "host");
-    host.send(helloHostJson());
-    await hostReady;
-
-    const guest = await openPendingSocketInRoom(stub, room);
-    const guestReady = waitForReady(guest, "guest");
-    guest.send(helloGuest("b".repeat(64)));
-    await guestReady;
-
-    let releaseDisconnectRead;
-    let markDisconnectReadStarted;
-    const disconnectReadStarted = new Promise((resolve) => {
-      markDisconnectReadStarted = resolve;
+    const hostProof = "a".repeat(64);
+    const guestProof = "b".repeat(64);
+    await installSockets(stub, 3, [
+      { role: "host", hostProof, guestProof, expires: Date.now() + 600_000, signals: 0 },
+      { role: "guest", expires: Date.now() + 600_000, signals: 0 },
+      { role: "pending", opened: Date.now() },
+    ]);
+    await runInDurableObject(stub, async (_instance, state) => {
+      await state.storage.put("roomAuth", {
+        hostProof, guestProof, expires: Date.now() + 600_000,
+      });
     });
-    const disconnectReadGate = new Promise((resolve) => {
-      releaseDisconnectRead = resolve;
-    });
-    await runInDurableObject(stub, (_instance, state) => {
+
+    await runInDurableObject(stub, async (instance, state) => {
+      const [host, disconnectedGuest, reconnect] = instance.__pr262TestSockets;
+      // The close event is delivered after the old Guest is no longer active.
+      disconnectedGuest.readyState = 3;
+
+      let releaseDisconnectRead;
+      let markDisconnectReadStarted;
+      const disconnectReadStarted = new Promise((resolve) => {
+        markDisconnectReadStarted = resolve;
+      });
+      const disconnectReadGate = new Promise((resolve) => {
+        releaseDisconnectRead = resolve;
+      });
       const storage = state.storage;
       const originalGet = storage.get.bind(storage);
       let holdNextRoomRead = true;
@@ -510,32 +516,27 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
           return originalGet(key);
         },
       });
+
+      const disconnectCleanup = instance.webSocketClose(disconnectedGuest);
+      await disconnectReadStarted;
+
+      // Force the reconnect's authorization read to complete before the
+      // disconnect handler persists the terminal marker.
+      await instance.webSocketMessage(reconnect, helloGuest(guestProof));
+      expect(reconnect.sent.some((message) =>
+        message.t === "ready" && message.role === "guest")).toBe(true);
+
+      releaseDisconnectRead();
+      await disconnectCleanup;
+
+      expect(host.readyState).toBe(3);
+      expect(reconnect.readyState).toBe(3);
+      const auth = await originalGet("roomAuth");
+      expect(auth?.closed).toBe(true);
+      expect(instance.members().filter((socket) =>
+        socket.deserializeAttachment()?.role === "guest")).toHaveLength(0);
     });
-
-    const hostClosed = waitForClose(host);
-    guest.close(1000, "simulate-disconnect");
-    await disconnectReadStarted;
-
-    const reconnect = await openPendingSocketInRoom(stub, room);
-    const reconnectReady = waitForReady(reconnect, "guest");
-    const reconnectClosed = waitForClose(reconnect);
-    reconnect.send(helloGuest("b".repeat(64)));
-    // The reconnect may complete its authentication while disconnect cleanup
-    // is waiting on storage; it must not remain as an orphaned live Guest.
-    await reconnectReady;
-
-    releaseDisconnectRead();
-    await Promise.all([hostClosed, reconnectClosed]);
-
-    const finalState = await runInDurableObject(stub, async (instance, state) => ({
-      auth: await state.storage.get("roomAuth"),
-      activeGuests: instance.ctx.getWebSockets().filter((socket) =>
-        socket.readyState === 1 &&
-        socket.deserializeAttachment()?.role === "guest").length,
-    }));
-    expect(finalState.auth?.closed).toBe(true);
-    expect(finalState.activeGuests).toBe(0);
-  });
+  });;
 
 
 });
