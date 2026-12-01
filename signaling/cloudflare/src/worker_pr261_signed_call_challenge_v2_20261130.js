@@ -188,7 +188,8 @@ export class SignalRoom extends DurableObject {
         const expires=stored?.expires||now+TTL_MS;
         ws.serializeAttachment({role:"host",hostProof:m.hostProof,
           guestProof:m.guestProof,expires,signals:0});
-        await this.scheduleAlarm();
+        try { await this.scheduleAlarm(); }
+        catch (_) { return; } // scheduleAlarm closes all sockets on failure.
         send(ws,{t:"ready",role:"host",expires});
         return;
       }
@@ -211,7 +212,8 @@ export class SignalRoom extends DurableObject {
            this.active("guest") || !sameProof(m.guestProof,ha.guestProof))
           return ws.close(1008,"unauthorized");
         ws.serializeAttachment({role:"guest",expires:ha.expires,signals:0});
-        await this.scheduleAlarm();
+        try { await this.scheduleAlarm(); }
+        catch (_) { return; } // scheduleAlarm closes all sockets on failure.
         send(ws,{t:"ready",role:"guest",expires:ha.expires});
         send(host,{t:"peer",state:"joined"});
         return;
@@ -282,18 +284,26 @@ export class SignalRoom extends DurableObject {
     if(a?.role==="host") {
       // Host disconnect also terminally invalidates the one-shot room.
       // A later call must use a fresh room and fresh signed Offer.
-      const roomAuth=await this.ctx.storage.get("roomAuth");
-      if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
-        await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+      try {
+        const roomAuth=await this.ctx.storage.get("roomAuth");
+        if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
+          await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+        }
+      } catch (_) {
+        this.closeAll("storage-unavailable");
       }
       this.closeAll("host-left");
     } else if(a?.role==="guest") {
       // A disconnected guest invalidates this one-shot room. The host must
       // create a fresh room and fresh signed Offer after an explicit new call.
       // Persist only a terminal marker; never retain SDP or signature payloads.
-      const roomAuth=await this.ctx.storage.get("roomAuth");
-      if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
-        await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+      try {
+        const roomAuth=await this.ctx.storage.get("roomAuth");
+        if(roomAuth && Number.isSafeInteger(roomAuth.expires) && roomAuth.expires>Date.now()) {
+          await this.ctx.storage.put("roomAuth",{...roomAuth,closed:true});
+        }
+      } catch (_) {
+        this.closeAll("storage-unavailable");
       }
       const host=this.active("host");
       if(host) {
@@ -304,7 +314,8 @@ export class SignalRoom extends DurableObject {
         try{pending.close(1000,"room-ended");}catch(_){}
       }
     }
-    await this.scheduleAlarm();
+    try { await this.scheduleAlarm(); }
+    catch (_) { /* scheduleAlarm closes all remaining sockets on failure. */ }
   }
   async webSocketError(ws) {
     await this.webSocketClose(ws);
@@ -323,6 +334,7 @@ export class SignalRoom extends DurableObject {
       this.closeAll("expired");
       await this.ctx.storage.delete("roomAuth");
     }
-    await this.scheduleAlarm();
+    try { await this.scheduleAlarm(); }
+    catch (_) { /* Fail closed; alarm scheduling failure already closed the room. */ }
   }
 }
