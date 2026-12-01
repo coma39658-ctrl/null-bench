@@ -17,7 +17,7 @@ assert.ok(!worker.includes('"https://ezero-save-friend-pr156-preview-v2.onrender
 assert.ok(worker.includes("originAllowed(origin)"));
 assert.ok(worker.includes("crypto.subtle.verify"));
 assert.ok(worker.includes('previous.close(4001,"owner-replaced")'),"A verified reconnect must replace an older owner socket");
-assert.ok(!worker.includes('return ws.close(1008,"owner-busy")'),"Do not reject the same authenticated owner as busy");
+assert.ok(!/return ws\.close\(1008,"owner-busy"\)/.test(worker),"Do not reject the same authenticated owner as busy");
 assert.ok(worker.includes("RECIPIENT_OFFLINE"));
 assert.ok(worker.includes("delivered-to-active-tab"));
 assert.ok(frontend.includes('websocketOrigin:"'+endpoint+'"'));
