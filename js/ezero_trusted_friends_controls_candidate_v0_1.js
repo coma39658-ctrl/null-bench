@@ -131,6 +131,16 @@ function startRingtone(){
     const node=document.getElementById("ezeroTrustedStatus");
     if(node){node.textContent=t(key);node.dataset.status=err?"error":"info";}
   }
+  function showOfflineError(error){
+    const raw=String(error?.message||"UNKNOWN");
+    const code=/^[A-Z0-9_]{1,48}$/.test(raw)?raw:"UNCLASSIFIED";
+    status("offline",true);
+    const node=document.getElementById("ezeroTrustedStatus");
+    if(node){
+      node.textContent+=" ["+code+"]";
+      node.dataset.errorCode=code;
+    }
+  }
   function button(text,click){
     const node=$("button");
     node.type="button";node.textContent=text;
@@ -244,7 +254,7 @@ function startRingtone(){
       const code=String(error?.message||"");
       if(/^(DEVICE_IDENTITY_NOT_SAVED|DEVICE_IDENTITY_MISMATCH|DEVICE_IDENTITY_STORE_NOT_LOADED|LAB_DISABLED_OR_INSECURE)$/.test(code))
         status("missingIdentity",true);
-      else status("offline",true);
+      else showOfflineError(error);
     }
   });
   enable.id="ezeroTrustedEnable";
@@ -265,7 +275,7 @@ function startRingtone(){
   async function restoreConsentedInbox(){
     if(!hasReceiveConsent()||!contacts().length||document.hidden||active)return;
     try{await api.openOwnerInbox();}
-    catch(_){active=false;status("offline",true);}
+    catch(error){active=false;showOfflineError(error);}
   }
   api.on("inbox-online",()=>{
     // Persist only the explicit prior "Save friend & allow calls" / enable action.
