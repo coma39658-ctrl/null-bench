@@ -214,4 +214,103 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
       state.storage.get("roomAuth"));
     expect(actual).toEqual(expected);
   });
+
+  it("fails closed when roomAuth persistence fails during Host authentication", async () => {
+    const stub = makeStub("storage-put-failure");
+    const socket = await openPendingSocket(stub);
+    const closed = waitForClose(socket);
+
+    await runInDurableObject(stub, (_instance, state) => {
+      const storage = state.storage;
+      const originalPut = storage.put.bind(storage);
+      Object.defineProperty(storage, "put", {
+        configurable: true,
+        value: async (key, value) => {
+          if (key === "roomAuth") throw new Error("injected storage write failure");
+          return originalPut(key, value);
+        },
+      });
+    });
+
+    socket.send(helloHostJson());
+    const event = await closed;
+    expect(event.code).toBe(1011);
+    const auth = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.get("roomAuth"));
+    expect(auth).toBeUndefined();
+  });
+
+  it("fails closed when roomAuth read fails during Guest authentication", async () => {
+    const stub = makeStub("storage-get-failure");
+    const host = await openPendingSocket(stub);
+    const hostReady = waitForMessage(host, (message) =>
+      message.t === "ready" && message.role === "host");
+    host.send(helloHostJson());
+    await hostReady;
+
+    const guest = await openPendingSocket(stub);
+    const guestClosed = waitForClose(guest);
+    await runInDurableObject(stub, (_instance, state) => {
+      const storage = state.storage;
+      Object.defineProperty(storage, "get", {
+        configurable: true,
+        value: async () => { throw new Error("injected storage read failure"); },
+      });
+    });
+
+    guest.send(helloGuest("b".repeat(64)));
+    const event = await guestClosed;
+    expect(event.code).toBe(1011);
+    const guestCount = await runInDurableObject(stub, (instance) =>
+      instance.ctx.getWebSockets().filter((ws) =>
+        ws.deserializeAttachment()?.role === "guest").length);
+    expect(guestCount).toBe(0);
+    host.close(1000, "test-cleanup");
+  });
+
+  it("returns unavailable and closes the pending socket when alarm scheduling fails", async () => {
+    const stub = makeStub("alarm-schedule-failure");
+    await runInDurableObject(stub, (_instance, state) => {
+      const storage = state.storage;
+      Object.defineProperty(storage, "setAlarm", {
+        configurable: true,
+        value: async () => { throw new Error("injected alarm scheduling failure"); },
+      });
+    });
+
+    const room = crypto.randomUUID().replaceAll("-", "").slice(0, 32);
+    const response = await stub.fetch(new Request(`https://room.test/v1/rooms/${room}`, {
+      headers: { Origin: ORIGIN, Upgrade: "websocket" },
+    }));
+    expect(response.status).toBe(503);
+    expect(response.webSocket).toBeNull();
+    const alarm = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.getAlarm());
+    expect(alarm).toBeNull();
+  });
+
+  it("hibernates an authenticated WebSocket across workerd eviction and resumes ping/pong", async () => {
+    const stub = makeStub("websocket-hibernation");
+    const socket = await openPendingSocket(stub);
+    const ready = waitForMessage(socket, (message) =>
+      message.t === "ready" && message.role === "host");
+    socket.send(helloHostJson());
+    await ready;
+
+    const before = await runInDurableObject(stub, (instance) =>
+      instance.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()?.role));
+    expect(before).toContain("host");
+
+    await evictDurableObject(stub, { webSockets: "hibernate" });
+
+    const after = await runInDurableObject(stub, (instance) =>
+      instance.ctx.getWebSockets().map((ws) => ws.deserializeAttachment()?.role));
+    expect(after).toContain("host");
+
+    const pong = waitForMessage(socket, (message) => message.t === "pong");
+    socket.send(JSON.stringify({ t: "ping" }));
+    expect((await pong).t).toBe("pong");
+    socket.close(1000, "test-cleanup");
+  });
+
 });
