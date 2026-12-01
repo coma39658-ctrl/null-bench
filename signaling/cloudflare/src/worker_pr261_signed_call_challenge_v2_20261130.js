@@ -106,17 +106,29 @@ export class SignalRoom extends DurableObject {
     return this.members().filter(ws => attachment(ws)?.role === "pending");
   }
   async scheduleAlarm() {
+    // Serialize alarm mutations within this live DO instance. Compute the
+    // deadline only after acquiring the queue so a stale empty snapshot cannot
+    // delete an alarm scheduled by a later concurrent event.
+    const previous = this.alarmUpdate || Promise.resolve();
+    const update = previous.catch(() => {}).then(async () => {
+      try {
+        const deadlines = this.pending()
+          .map(ws => (attachment(ws)?.opened || Date.now()) + PENDING_TTL_MS);
+        const roomAuth = await this.ctx.storage.get("roomAuth");
+        if (Number.isSafeInteger(roomAuth?.expires)) deadlines.push(roomAuth.expires);
+        if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
+        else await this.ctx.storage.deleteAlarm();
+      } catch (error) {
+        // A room without a reliable expiry alarm must not remain usable.
+        this.closeAll("alarm-unavailable");
+        throw error;
+      }
+    });
+    this.alarmUpdate = update;
     try {
-      const deadlines = this.pending()
-        .map(ws => (attachment(ws)?.opened || Date.now()) + PENDING_TTL_MS);
-      const roomAuth = await this.ctx.storage.get("roomAuth");
-      if (Number.isSafeInteger(roomAuth?.expires)) deadlines.push(roomAuth.expires);
-      if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
-      else await this.ctx.storage.deleteAlarm();
-    } catch (error) {
-      // A room without a reliable expiry alarm must not remain usable.
-      this.closeAll("alarm-unavailable");
-      throw error;
+      await update;
+    } finally {
+      if (this.alarmUpdate === update) this.alarmUpdate = null;
     }
   }
   closeAll(reason) {
@@ -306,13 +318,11 @@ export class SignalRoom extends DurableObject {
         this.closeAll("storage-unavailable");
       }
       const host=this.active("host");
-      if(host) {
-        send(host,{t:"peer",state:"left",terminal:true});
-        try{host.close(1000,"peer-left");}catch(_){}
-      }
-      for(const pending of this.pending()) {
-        try{pending.close(1000,"room-ended");}catch(_){}
-      }
+      if(host) send(host,{t:"peer",state:"left",terminal:true});
+      // A reconnect may authenticate while the disconnect handler is awaiting
+      // storage. Close every remaining socket after the terminal marker is
+      // persisted, including any Guest that raced into the room.
+      this.closeAll("peer-left");
     }
     try { await this.scheduleAlarm(); }
     catch (_) { /* scheduleAlarm closes all remaining sockets on failure. */ }
