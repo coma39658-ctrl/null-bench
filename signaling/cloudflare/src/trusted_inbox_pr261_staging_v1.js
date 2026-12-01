@@ -152,7 +152,17 @@ export class TrustedInbox extends DurableObject {
     if(a.role==="pending"){
       const person=await verifyHello(a,msg,a.target);
       if(!person)return ws.close(1008,"unauthorized");
-      if(person.role==="owner"&&this.owner())return ws.close(1008,"owner-busy");
+      if(person.role==="owner"){
+        // The owner identity is already bound to this Durable Object target
+        // and verifyHello() has verified its ECDSA proof. A freshly
+        // authenticated owner replaces any older tab/socket for this same
+        // device instead of being rejected as OWNER_BUSY.
+        for(const previous of this.members()){
+          if(previous!==ws&&attach(previous)?.role==="owner"){
+            try{previous.close(4001,"owner-replaced");}catch(_){}
+          }
+        }
+      }
       if(person.role==="caller"){
         const trust=await this.trusted();
         if(!trust.includes(person.fp))return ws.close(1008,"not-trusted");
