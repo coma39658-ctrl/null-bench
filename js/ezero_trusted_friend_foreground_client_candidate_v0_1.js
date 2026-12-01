@@ -155,9 +155,12 @@
           onData?.({type:"delivered",callId:m.callId});
         }
       });
-      ws.addEventListener("close",()=>{
+      ws.addEventListener("close",event=>{
         closed=true;clear();
-        if(!settled){settled=true;reject(Error("INBOX_CLOSED"));}
+        const raw=String(event?.reason||"").toUpperCase().replace(/-/g,"_");
+        const reason=/^[A-Z0-9_]{1,40}$/.test(raw)?raw:"UNKNOWN";
+        const closeCode=Number.isInteger(event?.code)?"_"+event.code:"";
+        if(!settled){settled=true;reject(Error("INBOX_CLOSED_"+reason+closeCode));}
         if(role==="owner"&&state.owner===ws){
           state.owner=null;
           state.pendingReceipts.clear();
@@ -167,15 +170,29 @@
       ws.addEventListener("error",()=>{if(!settled)fail("INBOX_NETWORK_ERROR");});
     });
   }
+  // Share one in-flight owner handshake across the enable button,
+  // consent restore and visibility-change paths. Otherwise simultaneous
+  // calls create duplicate owner sockets and the Worker closes one as
+  // owner-busy, which the old client reported as a generic offline error.
+  let ownerConnectPromise=null;
   async function openOwnerInbox(){
     if(state.owner?.readyState===WebSocket.OPEN)return true;
-    const id=await loadIdentity();
-    const ws=await connect("owner",id.fingerprint,packet=>{
-      emit(packet.type,packet);
-    });
-    state.owner=ws;
-    emit("inbox-online",{});
-    return true;
+    if(ownerConnectPromise)return ownerConnectPromise;
+    ownerConnectPromise=(async()=>{
+      if(state.owner?.readyState===WebSocket.OPEN)return true;
+      const id=await loadIdentity();
+      const ws=await connect("owner",id.fingerprint,packet=>{
+        emit(packet.type,packet);
+      });
+      state.owner=ws;
+      emit("inbox-online",{});
+      return true;
+    })();
+    try{
+      return await ownerConnectPromise;
+    }finally{
+      ownerConnectPromise=null;
+    }
   }
   function confirmIncomingVisible(from,callId){
     if(!FP.test(from)||!/^[a-f0-9]{32}$/.test(callId))
