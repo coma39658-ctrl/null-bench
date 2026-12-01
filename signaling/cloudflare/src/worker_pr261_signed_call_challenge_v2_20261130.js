@@ -106,12 +106,18 @@ export class SignalRoom extends DurableObject {
     return this.members().filter(ws => attachment(ws)?.role === "pending");
   }
   async scheduleAlarm() {
-    const deadlines = this.pending()
-      .map(ws => (attachment(ws)?.opened || Date.now()) + PENDING_TTL_MS);
-    const roomAuth = await this.ctx.storage.get("roomAuth");
-    if (Number.isSafeInteger(roomAuth?.expires)) deadlines.push(roomAuth.expires);
-    if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
-    else await this.ctx.storage.deleteAlarm();
+    try {
+      const deadlines = this.pending()
+        .map(ws => (attachment(ws)?.opened || Date.now()) + PENDING_TTL_MS);
+      const roomAuth = await this.ctx.storage.get("roomAuth");
+      if (Number.isSafeInteger(roomAuth?.expires)) deadlines.push(roomAuth.expires);
+      if (deadlines.length) await this.ctx.storage.setAlarm(Math.min(...deadlines));
+      else await this.ctx.storage.deleteAlarm();
+    } catch (error) {
+      // A room without a reliable expiry alarm must not remain usable.
+      this.closeAll("alarm-unavailable");
+      throw error;
+    }
   }
   closeAll(reason) {
     for(const ws of this.members()) {
@@ -133,7 +139,12 @@ export class SignalRoom extends DurableObject {
     this.ctx.acceptWebSocket(server);
     // No session is granted until a valid hello message is authenticated.
     server.serializeAttachment({role:"pending",opened:Date.now()});
-    await this.scheduleAlarm();
+    try {
+      await this.scheduleAlarm();
+    } catch (_) {
+      try { server.close(1011,"alarm-unavailable"); } catch (_) {}
+      return new Response("Unavailable",{status:503});
+    }
     return new Response(null,{status:101,webSocket:client});
   }
   async webSocketMessage(ws,message) {
@@ -159,15 +170,22 @@ export class SignalRoom extends DurableObject {
         // reservation, a guest with an invite URL could impersonate the
         // host after disconnection and intercept the next guest's SDP.
         // Only metadata (proofs of random room secrets + expiry) is stored.
-        const stored=await this.ctx.storage.get("roomAuth");
-        if(stored && (stored.closed===true || stored.expires<=now ||
-           !sameProof(stored.hostProof,m.hostProof) ||
-           !sameProof(stored.guestProof,m.guestProof)))
-          return ws.close(1008,"unauthorized");
+        let stored;
+        try {
+          stored=await this.ctx.storage.get("roomAuth");
+          if(stored && (stored.closed===true || stored.expires<=now ||
+             !sameProof(stored.hostProof,m.hostProof) ||
+             !sameProof(stored.guestProof,m.guestProof)))
+            return ws.close(1008,"unauthorized");
+          const expires=stored?.expires||now+TTL_MS;
+          if(!stored)await this.ctx.storage.put("roomAuth",{
+            hostProof:m.hostProof,guestProof:m.guestProof,expires
+          });
+        } catch (_) {
+          try { ws.close(1011,"storage-unavailable"); } catch (_) {}
+          return;
+        }
         const expires=stored?.expires||now+TTL_MS;
-        if(!stored)await this.ctx.storage.put("roomAuth",{
-          hostProof:m.hostProof,guestProof:m.guestProof,expires
-        });
         ws.serializeAttachment({role:"host",hostProof:m.hostProof,
           guestProof:m.guestProof,expires,signals:0});
         await this.scheduleAlarm();
@@ -177,7 +195,13 @@ export class SignalRoom extends DurableObject {
       if(m.role==="guest"){
         const host=this.active("host");
         const ha=host && attachment(host);
-        const roomAuth=await this.ctx.storage.get("roomAuth");
+        let roomAuth;
+        try {
+          roomAuth=await this.ctx.storage.get("roomAuth");
+        } catch (_) {
+          try { ws.close(1011,"storage-unavailable"); } catch (_) {}
+          return;
+        }
         // A terminal room must reject new Guest sockets even during the
         // short interval before the Host's close event is fully processed.
         if(!ha || ha.expires<=now || !roomAuth || roomAuth.closed===true ||
