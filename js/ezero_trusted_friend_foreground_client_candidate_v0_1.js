@@ -147,7 +147,11 @@
         }else if(m.t==="delivered-to-active-tab"&&role==="caller"){
           onData?.({type:"delivered",callId:m.callId});
         }else if(m.t==="error"){
-          onData?.({type:"error",code:String(m.code||"INBOX_ERROR").slice(0,50)});
+          const raw=String(m.code||"INBOX_ERROR").toUpperCase();
+          const code=/^[A-Z0-9_]{1,40}$/.test(raw)?raw:"UNKNOWN_WORKER_ERROR";
+          if(!settled)return fail("WORKER_"+code);
+          onData?.({type:"error",code});
+          return;
         }
       });
       ws.addEventListener("close",()=>{
