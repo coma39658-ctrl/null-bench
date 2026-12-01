@@ -22,6 +22,27 @@ async function openPendingSocket(stub) {
   return socket;
 }
 
+
+async function openPendingSocketInRoom(stub, room) {
+  const response = await stub.fetch(new Request(`https://room.test/v1/rooms/${room}`, {
+    headers: { Origin: ORIGIN, Upgrade: "websocket" },
+  }));
+  if (response.status !== 101 || !response.webSocket) {
+    throw new Error(`Expected WebSocket upgrade, received HTTP ${response.status}`);
+  }
+  const socket = response.webSocket;
+  socket.accept();
+  return socket;
+}
+
+function newRoomId() {
+  return crypto.randomUUID().replaceAll("-", "").slice(0, 32);
+}
+
+function waitForReady(socket, role) {
+  return waitForMessage(socket, (message) => message.t === "ready" && message.role === role);
+}
+
 function waitForMessage(socket, predicate) {
   return new Promise((resolve, reject) => {
     const onMessage = (event) => {
@@ -312,5 +333,101 @@ describe("PR262 Durable Object — Cloudflare workerd runtime", () => {
     expect((await pong).t).toBe("pong");
     socket.close(1000, "test-cleanup");
   });
+
+
+  it("authenticates simultaneous real Host WebSockets with exactly one winner", async () => {
+    const stub = makeStub("real-host-race");
+    const room = newRoomId();
+    const [first, second] = await Promise.all([
+      openPendingSocketInRoom(stub, room),
+      openPendingSocketInRoom(stub, room),
+    ]);
+    const firstReady = waitForReady(first, "host");
+    const secondReady = waitForReady(second, "host");
+    const firstClosed = waitForClose(first);
+    const secondClosed = waitForClose(second);
+
+    first.send(helloHostJson());
+    second.send(JSON.stringify({
+      t: "hello", role: "host",
+      hostProof: "c".repeat(64), guestProof: "d".repeat(64),
+    }));
+
+    const outcomes = await Promise.all([
+      Promise.race([firstReady.then(() => "ready"), firstClosed.then(() => "closed")]),
+      Promise.race([secondReady.then(() => "ready"), secondClosed.then(() => "closed")]),
+    ]);
+    expect(outcomes.filter((value) => value === "ready")).toHaveLength(1);
+    expect(outcomes.filter((value) => value === "closed")).toHaveLength(1);
+    first.close(1000, "test-cleanup");
+    second.close(1000, "test-cleanup");
+  });
+
+  it("authenticates simultaneous real Guest WebSockets with exactly one winner", async () => {
+    const stub = makeStub("real-guest-race");
+    const room = newRoomId();
+    const host = await openPendingSocketInRoom(stub, room);
+    const hostReady = waitForReady(host, "host");
+    host.send(helloHostJson());
+    await hostReady;
+
+    const [guestA, guestB] = await Promise.all([
+      openPendingSocketInRoom(stub, room),
+      openPendingSocketInRoom(stub, room),
+    ]);
+    const readyA = waitForReady(guestA, "guest");
+    const readyB = waitForReady(guestB, "guest");
+    const closedA = waitForClose(guestA);
+    const closedB = waitForClose(guestB);
+
+    guestA.send(helloGuest("b".repeat(64)));
+    guestB.send(helloGuest("b".repeat(64)));
+
+    const outcomes = await Promise.all([
+      Promise.race([readyA.then(() => "ready"), closedA.then(() => "closed")]),
+      Promise.race([readyB.then(() => "ready"), closedB.then(() => "closed")]),
+    ]);
+    expect(outcomes.filter((value) => value === "ready")).toHaveLength(1);
+    expect(outcomes.filter((value) => value === "closed")).toHaveLength(1);
+
+    const stored = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.get("roomAuth"));
+    expect(stored?.closed).not.toBe(true);
+    host.close(1000, "test-cleanup");
+    guestA.close(1000, "test-cleanup");
+    guestB.close(1000, "test-cleanup");
+  });
+
+  it("terminally rejects a real Guest reconnect after Guest disconnect", async () => {
+    const stub = makeStub("real-guest-reconnect");
+    const room = newRoomId();
+    const host = await openPendingSocketInRoom(stub, room);
+    const hostReady = waitForReady(host, "host");
+    host.send(helloHostJson());
+    await hostReady;
+
+    const guest = await openPendingSocketInRoom(stub, room);
+    const guestReady = waitForReady(guest, "guest");
+    const peerLeft = waitForMessage(host, (message) =>
+      message.t === "peer" && message.state === "left" && message.terminal === true);
+    const hostClosed = waitForClose(host);
+    guest.send(helloGuest("b".repeat(64)));
+    await guestReady;
+    guest.close(1000, "simulate-disconnect");
+    await peerLeft;
+    const hostCloseEvent = await hostClosed;
+    expect(hostCloseEvent.code).toBe(1000);
+
+    const auth = await runInDurableObject(stub, (_instance, state) =>
+      state.storage.get("roomAuth"));
+    expect(auth?.closed).toBe(true);
+
+    const reconnect = await openPendingSocketInRoom(stub, room);
+    const reconnectClosed = waitForClose(reconnect);
+    reconnect.send(helloGuest("b".repeat(64)));
+    const reconnectEvent = await reconnectClosed;
+    expect(reconnectEvent.code).toBe(1008);
+  });
+
 
 });
