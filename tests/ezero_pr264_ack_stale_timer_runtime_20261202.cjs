@@ -52,10 +52,24 @@ function makeRuntime() {
 
 test("runtime: stale incoming ACK retry cannot mutate a replacement session", () => {
   const rt = makeRuntime();
-  const oldSession = { incomingAckRecords: Object.create(null) };
-  const newRecord = { stage: "signal_received", retries: 0, packet: { t: "signal_stage" } };
-  const newSession = { incomingAckRecords: { offer: newRecord } };
-  const oldRecord = { stage: "signal_received", retries: 0, packet: { t: "signal_stage" } };
+  const oldSent = [];
+  const newSent = [];
+  const oldSession = {
+    incomingAckRecords: Object.create(null),
+    ws: { send(value) { oldSent.push(JSON.parse(value)); } }
+  };
+  const newRecord = {
+    stage: "signal_received", retries: 0,
+    packet: { t: "signal_stage", callId: "b".repeat(32), signalId: "c".repeat(32) }
+  };
+  const newSession = {
+    incomingAckRecords: { offer: newRecord },
+    ws: { send(value) { newSent.push(JSON.parse(value)); } }
+  };
+  const oldRecord = {
+    stage: "signal_received", retries: 0,
+    packet: { t: "signal_stage", callId: "a".repeat(32), signalId: "d".repeat(32) }
+  };
   oldSession.incomingAckRecords.offer = oldRecord;
   rt.context.session = oldSession;
   rt.context.armIncomingAckRetry(oldSession, "offer", oldRecord);
@@ -67,6 +81,10 @@ test("runtime: stale incoming ACK retry cannot mutate a replacement session", ()
   assert.equal(oldRecord.retries, 0);
   assert.equal(newSession.incomingAckRecords.offer, newRecord);
   assert.equal(newRecord.retries, 0);
+  assert.deepEqual(oldSent, [], "stale timer must not send the old call's ACK packet");
+  assert.deepEqual(newSent, [], "stale timer must not send or alter the replacement call's packet");
+  assert.equal(newRecord.packet.callId, "b".repeat(32));
+  assert.equal(newRecord.packet.signalId, "c".repeat(32));
   assert.equal(rt.errors.length, 0);
 });
 
@@ -90,19 +108,29 @@ test("runtime: stale outgoing ACK timeout cannot terminate a replacement session
 
 test("runtime: current incoming ACK timer still retries its own packet", () => {
   const rt = makeRuntime();
-  const current = { incomingAckRecords: Object.create(null) };
-  const record = { stage: "signal_received", retries: 0, packet: { t: "signal_stage" }, sent: 0 };
+  const sentPackets = [];
+  const current = {
+    incomingAckRecords: Object.create(null),
+    ws: { send(value) { sentPackets.push(JSON.parse(value)); } }
+  };
+  const record = {
+    stage: "signal_received", retries: 0,
+    packet: {
+      t: "signal_stage", stage: "signal_received", kind: "offer",
+      callId: "1".repeat(32), signalId: "2".repeat(32)
+    }
+  };
   current.incomingAckRecords.offer = record;
-  const send = record.packet;
-  current.ws = { send() { record.sent++; } };
-  // The production callback sends through s.ws; retain that exact call shape.
-  record.packet = send;
   rt.context.session = current;
   rt.context.active = () => true;
   rt.context.armIncomingAckRetry(current, "offer", record);
   const timerId = record.timer;
   rt.fire(timerId);
   assert.equal(record.retries, 1);
+  assert.equal(sentPackets.length, 1, "retry timer must call the fake WebSocket send()");
+  assert.deepEqual(sentPackets[0], record.packet, "retry must send the exact ACK packet");
+  assert.equal(sentPackets[0].callId, "1".repeat(32));
+  assert.equal(sentPackets[0].signalId, "2".repeat(32));
   assert.equal(rt.timers.size, 1);
   assert.equal(rt.errors.length, 0);
 });
