@@ -19,6 +19,8 @@
   const ACK_REJECTION_CLOSE_GRACE_MS=ACK_TIMEOUT_MS+ACK_RETRY_MS;
   // Sender timeout must outlast the rejecting peer's retry/receipt grace window.
   const ACK_OUTGOING_TIMEOUT_MS=ACK_REJECTION_CLOSE_GRACE_MS+1000;
+  // Isolated diagnostic experiment: allow slower mobile WebSocket handshakes.
+  const SIGNAL_HANDSHAKE_TIMEOUT_MS=20000;
   const ttl=10*60*1000;
   const copy={
     ur:{title:"محفوظ خودکار رابطہ — تجرباتی",start:"📞 محفوظ دعوت بنائیں",
@@ -306,7 +308,7 @@
       try{ws=new WebSocket(cfg.websocketOrigin+"/v1/rooms/"+s.room);}
       catch(_){return fail("SIGNAL_WS_CONSTRUCTOR");}
       s.ws=ws;
-      guard=setTimeout(()=>{try{ws.close(4000,"client-timeout");}catch(_){}fail("SIGNAL_WS_TIMEOUT");},9000);
+      guard=setTimeout(()=>{try{ws.close(4000,"client-timeout");}catch(_){}fail("SIGNAL_WS_TIMEOUT");},SIGNAL_HANDSHAKE_TIMEOUT_MS);
       const settle=()=>{if(!finished){finished=true;clearTimeout(guard);resolve();}};
       const error=()=>{fail("SIGNAL_WS_ERROR");};
       ws.addEventListener("open",async()=>{
