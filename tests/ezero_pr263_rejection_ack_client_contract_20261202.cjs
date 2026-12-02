@@ -27,5 +27,6 @@ test("client: SDP rejection paths do not close before the rejection ACK is recei
   const rejected = client.slice(client.indexOf('}).catch(error=>{'),
     client.indexOf('          return;\n        }\n        if(m.t==="declined")'));
   assert.match(rejected, /sendSignalStage\(kind,"signal_rejected"/);
-  assert.doesNotMatch(rejected, /signalError\("bad","SIGNAL_"\+code\);/);
+  assert.match(rejected, /if\(!sendSignalStage\(kind,"signal_rejected"[\s\S]*?signalError\("bad","SIGNAL_"\+code\);/);
+  assert.doesNotMatch(rejected, /sendSignalStage\(kind,"signal_rejected"[^;]*;\s*signalError\("bad","SIGNAL_"\+code\);/);
 });
