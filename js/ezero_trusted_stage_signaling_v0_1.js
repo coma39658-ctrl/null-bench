@@ -17,6 +17,8 @@
   const ACK_RETRY_MS=Math.ceil(ACK_TIMEOUT_MS/(ACK_MAX_RETRIES+1));
   // Keep the rejecting peer available through the sender's full retry window.
   const ACK_REJECTION_CLOSE_GRACE_MS=ACK_TIMEOUT_MS+ACK_RETRY_MS;
+  // Sender timeout must outlast the rejecting peer's retry/receipt grace window.
+  const ACK_OUTGOING_TIMEOUT_MS=ACK_REJECTION_CLOSE_GRACE_MS+1000;
   const ttl=10*60*1000;
   const copy={
     ur:{title:"محفوظ خودکار رابطہ — تجرباتی",start:"📞 محفوظ دعوت بنائیں",
@@ -223,7 +225,7 @@
       delete s.outgoingAckTimers[kind];
       signalError("server",expected==="signal_received"
         ?"SIGNAL_ACK_RECEIVED_TIMEOUT":"SIGNAL_ACK_FINAL_TIMEOUT");
-    },ACK_TIMEOUT_MS);
+    },ACK_OUTGOING_TIMEOUT_MS);
     s.outgoingAckTimers[kind]=record;
   }
   function clearOutgoingAckTimeout(s,kind){
