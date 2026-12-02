@@ -93,9 +93,18 @@ function envelope(type, callId, nonce, fromFp, toFp, offerNonce) {
   };
 }
 async function sendSignal(room, socket, value) {
-  await room.webSocketMessage(socket, JSON.stringify({
-    t: "signal", payload: JSON.stringify(value)
-  }));
+  const state = socket.deserializeAttachment();
+  const role = state?.role;
+  const kind = role === "host" ? "offer" : "answer";
+  const callId = value?.call_id;
+  const signalId = value?.nonce;
+  assert.ok(/^[a-f0-9]{32}$/.test(callId || ""), "test envelope must carry a v2 call ID");
+  assert.ok(/^[a-f0-9]{32}$/.test(signalId || ""), "test envelope nonce supplies a unique signal ID");
+  const message = {
+    t: "signal", kind, callId, signalId, payload: JSON.stringify(value),
+    ...(role === "guest" ? { inReplyToSignalId: state.inboundOfferSignalId } : {})
+  };
+  await room.webSocketMessage(socket, JSON.stringify(message));
 }
 
 test("runtime: duplicate Offer is rejected after first Offer is relayed", async () => {
