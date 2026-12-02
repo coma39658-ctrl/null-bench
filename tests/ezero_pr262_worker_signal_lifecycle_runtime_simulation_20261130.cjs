@@ -396,3 +396,75 @@ test("runtime: repeated alarm execution is idempotent for expired room and pendi
   assert.equal(await room.ctx.storage.get("roomAuth"), undefined);
   assert.equal(room.ctx.storage.alarm, null);
 });
+
+
+async function sendStage(room, receiver, fields) {
+  await room.webSocketMessage(receiver, JSON.stringify({
+    t: "signal_stage", fromRole: "guest", toRole: "host", kind: "offer",
+    ...fields
+  }));
+}
+
+test("runtime: received ACK is call/signal-bound and accepted ACK requires received first", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "a".repeat(32);
+  const signalId = "b".repeat(32);
+  const offer = envelope("offer", callId, signalId, "c".repeat(64), "d".repeat(64));
+  await sendSignal(room, host, offer);
+
+  await sendStage(room, guest, {
+    stage: "signal_accepted", callId, signalId
+  });
+  assert.equal(host.sent.some(x => x.t === "signal_stage"), false);
+
+  await sendStage(room, guest, {
+    stage: "signal_received", callId: "e".repeat(32), signalId
+  });
+  assert.equal(host.sent.some(x => x.t === "signal_stage"), false);
+
+  await sendStage(room, guest, {
+    stage: "signal_received", callId, signalId
+  });
+  assert.equal(host.sent.at(-1).stage, "signal_received");
+
+  await sendStage(room, guest, {
+    stage: "signal_accepted", callId, signalId
+  });
+  assert.equal(host.sent.at(-1).stage, "signal_accepted");
+});
+
+test("runtime: final ACK is idempotent and conflicting accepted/rejected ACK is ignored", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "1".repeat(32);
+  const signalId = "2".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "3".repeat(64), "4".repeat(64)));
+
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  await sendStage(room, guest, { stage: "signal_accepted", callId, signalId });
+  const countAfterAccept = host.sent.filter(x => x.t === "signal_stage").length;
+
+  await sendStage(room, guest, { stage: "signal_accepted", callId, signalId });
+  await sendStage(room, guest, {
+    stage: "signal_rejected", callId, signalId, reason: "BAD_SDP"
+  });
+
+  assert.equal(host.sent.filter(x => x.t === "signal_stage").length, countAfterAccept);
+  assert.equal(host.sent.at(-1).stage, "signal_accepted");
+});
+
+test("runtime: allowlisted rejection is relayed only after received ACK", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "5".repeat(32);
+  const signalId = "6".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "7".repeat(64), "8".repeat(64)));
+
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  await sendStage(room, guest, {
+    stage: "signal_rejected", callId, signalId, reason: "INVALID_SIGNATURE"
+  });
+  assert.equal(host.sent.at(-1).stage, "signal_rejected");
+  assert.equal(host.sent.at(-1).reason, "INVALID_SIGNATURE");
+});
