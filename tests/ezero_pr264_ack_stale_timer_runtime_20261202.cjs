@@ -114,7 +114,7 @@ test("runtime: current outgoing ACK timeout still raises its timeout diagnostic"
   current.outgoingAckTimers.offer = record;
   rt.context.session = current;
   rt.context.armOutgoingAckTimeout(current, "offer", "signal_received", record.callId, record.signalId);
-  const timerId = record.timer;
+  const timerId = current.outgoingAckTimers.offer.timer;
 
   rt.fire(timerId);
 
