@@ -249,6 +249,16 @@
           }
           return;
         }
+        if(m.t==="signal_ack" && s.role==="host" && m.role==="guest" && m.kind==="offer"){
+          s.offerAcked=true;
+          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{detail:{kind:"offer"}}));
+          return;
+        }
+        if(m.t==="signal_ack" && s.role==="guest" && m.role==="host" && m.kind==="answer"){
+          s.answerAcked=true;
+          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{detail:{kind:"answer"}}));
+          return;
+        }
         if(m.t==="signal"){
           if(s.role==="guest"&&m.role==="host"&&secureSignal(m.payload,"offer")){
             // Only after a user explicitly chose Accept; the old signed
@@ -256,11 +266,13 @@
             $("remoteSignal").value=m.payload;
             chooseStun();
             $("acceptOffer").click();
+            try{s.ws.send(JSON.stringify({t:"signal_ack",kind:"offer"}));}catch(_){}
             return;
           }
           if(s.role==="host"&&m.role==="guest"&&secureSignal(m.payload,"answer")){
             $("remoteSignal").value=m.payload;
             $("applyAnswer").click();
+            try{s.ws.send(JSON.stringify({t:"signal_ack",kind:"answer"}));}catch(_){}
             return;
           }
           return signalError("bad");
