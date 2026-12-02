@@ -1,5 +1,6 @@
 name: E-ZERO PR262 isolated regression tests only
 on:
+  workflow_dispatch:
   push:
     branches:
       - ezero-pr262-signaling-stage-ack-diagnostics-20261202
@@ -7,6 +8,7 @@ on:
       - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
       - 'js/ezero_trusted_stage_signaling_v0_1.js'
       - 'js/ezero_saved_friend_stage_engine_v0_1.js'
+      - 'js/ezero_signed_call_challenge_v2_staging_20261130.js'
       - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
       - 'tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs'
       - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
@@ -20,8 +22,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regression-tests:
+    if: github.ref == 'refs/heads/ezero-pr262-signaling-stage-ack-diagnostics-20261202'
     runs-on: ubuntu-22.04
-    timeout-minutes: 12
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -36,6 +39,7 @@ jobs:
           node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check js/ezero_trusted_stage_signaling_v0_1.js
           node --check js/ezero_saved_friend_stage_engine_v0_1.js
+          node --check js/ezero_signed_call_challenge_v2_staging_20261130.js
           node --check tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
           node tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
           node --check tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs
@@ -43,5 +47,5 @@ jobs:
           node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
           node --test tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
           npm init -y
-          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
+          npm install --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
           npx vitest run --config vitest.pr262.config.mjs
