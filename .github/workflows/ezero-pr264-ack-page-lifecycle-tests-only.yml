@@ -9,6 +9,7 @@ on:
       - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
       - 'tests/ezero_pr263_rejection_ack_client_contract_20261202.cjs'
       - 'tests/ezero_pr264_ack_page_lifecycle_contract_20261202.cjs'
+      - 'tests/ezero_pr264_browser_lifecycle_simulation_20261202.cjs'
       - 'tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs'
       - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
       - 'tests/ezero_pr262_durable_object_workerd_runtime_20261201.test.js'
@@ -28,7 +29,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
-          ref: ${{ github.ref }}
+          ref: \${{ github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -49,6 +50,8 @@ jobs:
           node --test tests/ezero_pr263_rejection_ack_client_contract_20261202.cjs
           node --check tests/ezero_pr264_ack_page_lifecycle_contract_20261202.cjs
           node --test tests/ezero_pr264_ack_page_lifecycle_contract_20261202.cjs
+          node --check tests/ezero_pr264_browser_lifecycle_simulation_20261202.cjs
+          node --test tests/ezero_pr264_browser_lifecycle_simulation_20261202.cjs
           npm init -y
           npm install --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
           npx vitest run --config vitest.pr262.config.mjs
