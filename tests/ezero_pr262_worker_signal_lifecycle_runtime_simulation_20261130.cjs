@@ -22,6 +22,7 @@ class FakeSocket {
   deserializeAttachment() { return this.data && structuredClone(this.data); }
   send(value) {
     if (this.failSend) throw new Error("simulated websocket send failure");
+    if (this.dropSend) return; // model WebSocket.send() silently discarding on a dead transport
     this.sent.push(JSON.parse(value));
   }
   close() { this.readyState = 3; }
@@ -434,7 +435,7 @@ test("runtime: received ACK is call/signal-bound and accepted ACK requires recei
   assert.equal(host.sent.at(-1).stage, "signal_accepted");
 });
 
-test("runtime: final ACK is idempotent and conflicting accepted/rejected ACK is ignored", async () => {
+test("runtime: duplicate final ACK is re-forwarded; conflicting final ACK is ignored", async () => {
   const { room, sockets } = setup();
   const { host, guest } = await pair(room, sockets);
   const callId = "1".repeat(32);
@@ -442,16 +443,64 @@ test("runtime: final ACK is idempotent and conflicting accepted/rejected ACK is 
   await sendSignal(room, host, envelope("offer", callId, signalId, "3".repeat(64), "4".repeat(64)));
 
   await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  host.dropSend = true;
   await sendStage(room, guest, { stage: "signal_accepted", callId, signalId });
-  const countAfterAccept = host.sent.filter(x => x.t === "signal_stage").length;
-
+  const countAfterDroppedAccept = host.sent.filter(x => x.t === "signal_stage").length;
+  host.dropSend = false;
   await sendStage(room, guest, { stage: "signal_accepted", callId, signalId });
+  const countAfterRetry = host.sent.filter(x => x.t === "signal_stage").length;
   await sendStage(room, guest, {
     stage: "signal_rejected", callId, signalId, reason: "BAD_SDP"
   });
 
-  assert.equal(host.sent.filter(x => x.t === "signal_stage").length, countAfterAccept);
+  assert.equal(countAfterRetry, countAfterDroppedAccept + 1);
   assert.equal(host.sent.at(-1).stage, "signal_accepted");
+});
+
+test("runtime: duplicate received ACK recovers a silently dropped relay and receipt returns to ACK sender", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "7".repeat(32);
+  const signalId = "8".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "9".repeat(64), "a".repeat(64)));
+
+  host.dropSend = true;
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  assert.equal(host.sent.some(x => x.t === "signal_stage"), false);
+  host.dropSend = false;
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  assert.equal(host.sent.at(-1).stage, "signal_received");
+
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "host", toRole: "guest",
+    kind: "offer", callId, signalId, stage: "signal_received"
+  }));
+  assert.equal(guest.sent.at(-1).t, "signal_stage_receipt");
+  assert.equal(guest.sent.at(-1).stage, "signal_received");
+});
+
+test("runtime: ACK receipt rejects mismatched call, signal, role, and stage", async () => {
+  const { room, sockets } = await setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "b".repeat(32);
+  const signalId = "c".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "d".repeat(64), "e".repeat(64)));
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+
+  const before = guest.sent.filter(x => x.t === "signal_stage_receipt").length;
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "host", toRole: "guest",
+    kind: "offer", callId: "f".repeat(32), signalId, stage: "signal_received"
+  }));
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "guest", toRole: "guest",
+    kind: "offer", callId, signalId, stage: "signal_received"
+  }));
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "host", toRole: "guest",
+    kind: "offer", callId, signalId, stage: "signal_accepted"
+  }));
+  assert.equal(guest.sent.filter(x => x.t === "signal_stage_receipt").length, before);
 });
 
 test("runtime: allowlisted rejection is relayed only after received ACK", async () => {

@@ -12,6 +12,9 @@
   const TOKEN=/^[A-Za-z0-9_-]{43}$/;
   const SIGNAL_ID=/^[a-f0-9]{32}$/;
   const SIGNAL_REJECT_CODES=new Set(["INVALID_SIGNATURE","REPLAY_DETECTED","BAD_SDP","REMOTE_DESC_FAILED","MEDIA_PERMISSION_FAILED","INVALID_SIGNAL","CALL_BUSY"]);
+  const ACK_TIMEOUT_MS=5000;
+  const ACK_MAX_RETRIES=2;
+  const ACK_RETRY_MS=Math.ceil(ACK_TIMEOUT_MS/(ACK_MAX_RETRIES+1));
   const ttl=10*60*1000;
   const copy={
     ur:{title:"محفوظ خودکار رابطہ — تجرباتی",start:"📞 محفوظ دعوت بنائیں",
@@ -116,9 +119,20 @@
   let session=null;
   let localOffer="",answerSent=false;
   const active=()=>session&&session.ws?.readyState===WebSocket.OPEN;
+  function clearSessionAckTimers(s){
+    for(const mapName of ["incomingAckRecords","outgoingAckTimers"]){
+      const map=s?.[mapName];
+      if(!map)continue;
+      for(const record of Object.values(map)){
+        if(record?.timer)clearTimeout(record.timer);
+      }
+      s[mapName]=Object.create(null);
+    }
+  }
   function closeRoom(notify=true){
     if(!session){window.EZERO_ACTIVE_CALL_MODE=null;return;}
     const ws=session.ws;
+    clearSessionAckTimers(session);
     if(notify&&ws?.readyState===WebSocket.OPEN){
       try{ws.send(JSON.stringify({t:"leave"}));}catch(_){}
     }
@@ -178,6 +192,42 @@
         v.expires>v.issued&&v.expires-v.issued<=90000&&answerBinding;
     }catch(_){return false;}
   }
+  function armIncomingAckRetry(s,kind,record){
+    record.timer=setTimeout(()=>{
+      if(session!==s||s.incomingAckRecords?.[kind]!==record||!active())return;
+      if(record.retries<ACK_MAX_RETRIES){
+        record.retries++;
+        try{s.ws.send(JSON.stringify(record.packet));}catch(_){}
+        armIncomingAckRetry(s,kind,record);
+        return;
+      }
+      delete s.incomingAckRecords[kind];
+      signalError("server",record.stage==="signal_received"
+        ?"SIGNAL_ACK_RECEIVED_TIMEOUT":"SIGNAL_ACK_FINAL_TIMEOUT");
+    },ACK_RETRY_MS);
+  }
+  function armOutgoingAckTimeout(s,kind,expected,callId,signalId){
+    s.outgoingAckTimers ||= Object.create(null);
+    const previous=s.outgoingAckTimers[kind];
+    if(previous?.timer)clearTimeout(previous.timer);
+    const record={expected,callId,signalId,timer:null};
+    record.timer=setTimeout(()=>{
+      if(session!==s||s.outgoingAckTimers?.[kind]!==record)return;
+      const current=s.signalStates?.[kind]||"sent";
+      const stillWaiting=expected==="signal_received"
+        ? current==="sent" : current==="signal_received";
+      if(!stillWaiting)return;
+      delete s.outgoingAckTimers[kind];
+      signalError("server",expected==="signal_received"
+        ?"SIGNAL_ACK_RECEIVED_TIMEOUT":"SIGNAL_ACK_FINAL_TIMEOUT");
+    },ACK_TIMEOUT_MS);
+    s.outgoingAckTimers[kind]=record;
+  }
+  function clearOutgoingAckTimeout(s,kind){
+    const record=s.outgoingAckTimers?.[kind];
+    if(record?.timer)clearTimeout(record.timer);
+    if(s.outgoingAckTimers)delete s.outgoingAckTimers[kind];
+  }
   function sendSignalStage(kind,stage,callId,signalId,reason=""){
     const s=session;
     if(!active()||!s||!["offer","answer"].includes(kind)||
@@ -186,19 +236,23 @@
     const allowedReason=SIGNAL_REJECT_CODES.has(reason)?reason:"";
     if(stage==="signal_rejected"&&!allowedReason)return false;
     s.incomingSignalStates ||= Object.create(null);
+    s.incomingAckRecords ||= Object.create(null);
     const previous=s.incomingSignalStates[kind]||"";
     if(stage==="signal_received"){
       if(previous)return false;
-      s.incomingSignalStates[kind]="signal_received";
-    }else{
-      if(previous!=="signal_received")return false;
-      s.incomingSignalStates[kind]=stage;
-    }
+    }else if(previous!=="signal_received")return false;
     const packet={t:"signal_stage",stage,kind,callId,signalId,
       fromRole:s.role,toRole:s.role==="host"?"guest":"host",
       ...(stage==="signal_rejected"?{reason:allowedReason}:{})};
-    try{s.ws.send(JSON.stringify(packet));return true;}
-    catch(_){s.incomingSignalStates[kind]=previous;return false;}
+    try{s.ws.send(JSON.stringify(packet));}
+    catch(_){return false;}
+    const oldRecord=s.incomingAckRecords[kind];
+    if(oldRecord?.timer)clearTimeout(oldRecord.timer);
+    s.incomingSignalStates[kind]=stage;
+    const record={stage,callId,signalId,retries:0,packet,timer:null};
+    s.incomingAckRecords[kind]=record;
+    armIncomingAckRetry(s,kind,record);
+    return true;
   }
   function forward(payload){
     const s=session,kind=s?.role==="host"?"offer":"answer";
@@ -217,6 +271,7 @@
     s.signalIds ||= Object.create(null);
     s.signalStates ||= Object.create(null);
     s.signalIds[kind]=signalId;s.signalStates[kind]="sent";
+    armOutgoingAckTimeout(s,kind,"signal_received",callId,signalId);
     if(kind==="offer")s.offerSignalId=signalId;
     else s.answerSignalId=signalId;
     return true;
@@ -292,6 +347,17 @@
           }
           return;
         }
+        if(m.t==="signal_stage_receipt"){
+          const kind=s.role==="guest"?"offer":"answer";
+          const senderRole=s.role==="guest"?"host":"guest";
+          const record=s.incomingAckRecords?.[kind];
+          if(m.role!==senderRole||m.kind!==kind||!record||
+             m.callId!==record.callId||m.signalId!==record.signalId||
+             m.stage!==record.stage)return;
+          if(record.timer)clearTimeout(record.timer);
+          delete s.incomingAckRecords[kind];
+          return;
+        }
         if(m.t==="signal_stage"){
           const kind=s.role==="host"?"offer":"answer";
           const receiverRole=s.role==="host"?"guest":"host";
@@ -299,19 +365,32 @@
           if(m.role!==receiverRole||m.kind!==kind||m.callId!==s.callId||
              m.signalId!==pending||!["signal_received","signal_accepted","signal_rejected"].includes(m.stage))return;
           const current=s.signalStates?.[kind]||"sent";
+          let duplicate=false;
           if(m.stage==="signal_received"){
-            if(current!=="sent")return;
-            s.signalStates[kind]="signal_received";
+            if(current==="sent"){
+              s.signalStates[kind]="signal_received";
+              clearOutgoingAckTimeout(s,kind);
+              armOutgoingAckTimeout(s,kind,"signal_accepted",m.callId,m.signalId);
+            }else if(current==="signal_received")duplicate=true;
+            else return;
           }else{
-            if(current!=="signal_received")return;
             if(m.stage==="signal_rejected"&&!SIGNAL_REJECT_CODES.has(m.reason))return;
-            s.signalStates[kind]=m.stage;
+            if(current==="signal_received"){
+              s.signalStates[kind]=m.stage;
+              clearOutgoingAckTimeout(s,kind);
+            }else if(current===m.stage)duplicate=true;
+            else return;
           }
-          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{
-            detail:{kind,stage:m.stage,callId:m.callId,signalId:m.signalId,
-              ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}
-          }));
-          if(m.stage==="signal_rejected")signalError("bad","SIGNAL_REMOTE_"+m.reason);
+          // The ACK sender retries until this receipt returns through the Worker.
+          try{s.ws.send(JSON.stringify({t:"signal_stage_receipt",fromRole:s.role,
+            toRole:receiverRole,kind,callId:m.callId,signalId:m.signalId,stage:m.stage}));}catch(_){}
+          if(!duplicate){
+            document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{
+              detail:{kind,stage:m.stage,callId:m.callId,signalId:m.signalId,
+                ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}
+            }));
+          }
+          if(!duplicate&&m.stage==="signal_rejected")signalError("bad","SIGNAL_REMOTE_"+m.reason);
           return;
         }
         if(m.t==="signal"){

@@ -321,22 +321,46 @@ export class SignalRoom extends DurableObject {
       if(stage==="signal_rejected"&&!SIGNAL_REJECT_CODES.has(m.reason))return;
       const current=sender[senderStatusKey]||"pending";
       const receiverCurrent=old[receiverStatusKey]||"pending";
-      let next;
+      let next="",duplicate=false;
       if(stage==="signal_received"){
-        if(current!=="pending"||receiverCurrent!=="pending")return;
-        next="signal_received";
+        if(current==="pending"&&receiverCurrent==="pending")next="signal_received";
+        else if(current==="signal_received"&&receiverCurrent==="signal_received")duplicate=true;
+        else return;
       }else{
-        if(current!=="signal_received"||receiverCurrent!=="signal_received")return;
-        next=stage;
+        if(current==="signal_received"&&receiverCurrent==="signal_received")next=stage;
+        else if(current===stage&&receiverCurrent===stage)duplicate=true;
+        else return;
       }
-      const senderNext={...sender,[senderStatusKey]:next};
-      const receiverNext={...old,[receiverStatusKey]:next};
       const outgoing={t:"signal_stage",role:old.role,kind,callId,signalId,stage,
         ...(stage==="signal_rejected"?{reason:m.reason}:{})};
+      // A duplicate exact stage is deliberately re-forwarded: WebSocket.send()
+      // can silently discard after transport loss even when it does not throw.
       if(!send(other,outgoing))return;
-      other.serializeAttachment(senderNext);ws.serializeAttachment(receiverNext);
-      console.log("ezero_signal_stage",json({stage,role:old.role,toRole,kind,
+      if(!duplicate){
+        other.serializeAttachment({...sender,[senderStatusKey]:next});
+        ws.serializeAttachment({...old,[receiverStatusKey]:next});
+      }
+      console.log("ezero_signal_stage",json({stage,role:old.role,toRole,kind,duplicate,
         ...(stage==="signal_rejected"?{reason:m.reason}:{})}));
+      return;
+    }
+    if(m.t==="signal_stage_receipt") {
+      const kind=old.role==="host"?"offer":"answer";
+      const toRole=old.role==="host"?"guest":"host";
+      const callId=old.role==="host"?old.offerCallId:old.answerCallId;
+      const signalId=old.role==="host"?old.offerSignalId:old.answerSignalId;
+      const statusKey=old.role==="host"?"offerStatus":"answerStatus";
+      const peerStatusKey=old.role==="host"?"inboundOfferStatus":"inboundAnswerStatus";
+      if(!other||m.fromRole!==old.role||m.toRole!==toRole||m.kind!==kind||
+         !SIGNAL_ID.test(m.callId||"")||!SIGNAL_ID.test(m.signalId||"")||
+         m.callId!==callId||m.signalId!==signalId||
+         !["signal_received","signal_accepted","signal_rejected"].includes(m.stage))return;
+      const peer=attachment(other);
+      if(!peer||peer.role!==toRole||peer[peerStatusKey]!==m.stage||
+         attachment(ws)?.[statusKey]!==m.stage)return;
+      if(!send(other,{t:"signal_stage_receipt",role:old.role,kind,callId,signalId,stage:m.stage}))return;
+      console.log("ezero_signal_stage",json({stage:"signal_stage_receipt",role:old.role,
+        toRole,kind,ackStage:m.stage}));
       return;
     }
     if(m.t==="decline" && old.role==="guest") {
