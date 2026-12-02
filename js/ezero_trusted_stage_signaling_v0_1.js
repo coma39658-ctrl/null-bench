@@ -365,7 +365,7 @@
           if(m.role!==receiverRole||m.kind!==kind||m.callId!==s.callId||
              m.signalId!==pending||!["signal_received","signal_accepted","signal_rejected"].includes(m.stage))return;
           const current=s.signalStates?.[kind]||"sent";
-          let duplicate=false;
+          let duplicate=false,implicitReceived=false;
           if(m.stage==="signal_received"){
             if(current==="sent"){
               s.signalStates[kind]="signal_received";
@@ -381,6 +381,7 @@
             }else if(current==="sent"&&m.received===true){
               // The Worker only emits a final stage after it has recorded
               // signal_received. Recover if that earlier relay was dropped.
+              implicitReceived=true;
               s.signalStates[kind]=m.stage;
               clearOutgoingAckTimeout(s,kind);
             }else if(current===m.stage)duplicate=true;
@@ -390,6 +391,11 @@
           try{s.ws.send(JSON.stringify({t:"signal_stage_receipt",fromRole:s.role,
             toRole:receiverRole,kind,callId:m.callId,signalId:m.signalId,stage:m.stage}));}catch(_){}
           if(!duplicate){
+            if(implicitReceived){
+              document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{
+                detail:{kind,stage:"signal_received",callId:m.callId,signalId:m.signalId,implicit:true}
+              }));
+            }
             document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{
               detail:{kind,stage:m.stage,callId:m.callId,signalId:m.signalId,
                 ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}
