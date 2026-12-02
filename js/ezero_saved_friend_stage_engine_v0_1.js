@@ -585,6 +585,26 @@
         detail:{state:p.iceConnectionState,gathering:p.iceGatheringState,counts:{...iceCounts}}
       }));
     };
+    const emitIceConnected=()=>{
+      if(peer!==p||p.__ezeroIceConnected||
+         !["connected","completed"].includes(p.iceConnectionState))return;
+      p.__ezeroIceConnected=true;
+      document.dispatchEvent(new CustomEvent("ezero:ice-connected",{
+        detail:{state:p.iceConnectionState,connectionState:p.connectionState}
+      }));
+    };
+    const emitMediaVerified=()=>{
+      if(peer!==p||p.connectionState!=="connected"||p.__ezeroMediaVerified)return;
+      const mode=window.EZERO_ACTIVE_CALL_MODE||window.EZERO_SELECTED_CALL_MODE||"audio";
+      const requiredKind=mode==="video"?"video":"audio";
+      const live=(remoteStream?.getTracks?.()||[]).some(track=>
+        track.kind===requiredKind&&track.readyState==="live");
+      if(!live)return;
+      p.__ezeroMediaVerified=true;
+      document.dispatchEvent(new CustomEvent("ezero:media-verified",{
+        detail:{kind:requiredKind,evidence:"remote-track-live",physicalOutputVerified:false}
+      }));
+    };
     p.addEventListener("icecandidate",event=>{
       if(peer!==p||!event.candidate)return;
       const candidate=event.candidate;
@@ -599,6 +619,7 @@
       if(peer!==p)return;
       if(event.streams?.[0]){$("remoteVideo").srcObject=event.streams[0];remoteStream=event.streams[0];}
       else remoteStream.addTrack(event.track);
+      emitMediaVerified();
       if(event.track?.kind==="video"){
         remoteVideoTrackReady=true;
         if(remoteVideoGuardTimer){clearTimeout(remoteVideoGuardTimer);remoteVideoGuardTimer=null;}
@@ -619,6 +640,7 @@
       if(peer!==p)return;
       emitIce();
       if(p.connectionState==="connected"){
+        emitIceConnected();emitMediaVerified();
         if(peerDisconnectGuardTimer){clearTimeout(peerDisconnectGuardTimer);peerDisconnectGuardTimer=null;}
         status("connected",p.__ezeroPeerFP?.slice(0,16));
       }else if(p.connectionState==="failed"){
@@ -640,7 +662,7 @@
     };
     p.oniceconnectionstatechange=()=>{
       if(peer!==p)return;
-      emitIce();
+      emitIce();emitIceConnected();emitMediaVerified();
       if(p.iceConnectionState==="failed")status("iceNoRoute",iceSummary(p));
       else if(p.iceConnectionState==="checking")status("iceChecking",iceSummary(p));
     };
