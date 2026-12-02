@@ -1,0 +1,35 @@
+name: E-ZERO PR266 handshake timeout experiment tests only
+
+on:
+  push:
+    branches:
+      - ezero-pr266-handshake-timeout-experiment-20261202
+    paths:
+      - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js"
+      - "tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs"
+      - ".github/workflows/ezero-pr266-handshake-timeout-tests-only.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  timeout-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated experiment branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-handshake-timeout-experiment-20261202
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check js/ezero_trusted_stage_signaling_v0_1.js
+          node --check signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+      - name: Run timeout isolation contract (no deploy)
+        run: node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
