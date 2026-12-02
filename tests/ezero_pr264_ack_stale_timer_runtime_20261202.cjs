@@ -92,6 +92,7 @@ test("runtime: current incoming ACK timer still retries its own packet", () => {
   const rt = makeRuntime();
   const current = { incomingAckRecords: Object.create(null) };
   const record = { stage: "signal_received", retries: 0, packet: { t: "signal_stage" }, sent: 0 };
+  current.incomingAckRecords.offer = record;
   const send = record.packet;
   current.ws = { send() { record.sent++; } };
   // The production callback sends through s.ws; retain that exact call shape.
