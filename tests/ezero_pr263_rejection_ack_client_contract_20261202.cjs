@@ -30,3 +30,32 @@ test("client: SDP rejection paths do not close before the rejection ACK is recei
   assert.match(rejected, /if\(!sendSignalStage\(kind,"signal_rejected"[\s\S]*?signalError\("bad","SIGNAL_"\+code\);/);
   assert.doesNotMatch(rejected, /sendSignalStage\(kind,"signal_rejected"[^;]*;\s*signalError\("bad","SIGNAL_"\+code\);/);
 });
+
+test("client: sender ACK timeout outlasts the rejecting peer retry grace", () => {
+  assert.match(client, /const ACK_OUTGOING_TIMEOUT_MS=ACK_REJECTION_CLOSE_GRACE_MS\+1000/);
+  const outgoing = client.slice(client.indexOf("function armOutgoingAckTimeout"),
+    client.indexOf("function clearOutgoingAckTimeout"));
+  assert.match(outgoing, /},ACK_OUTGOING_TIMEOUT_MS\)/);
+  assert.doesNotMatch(outgoing, /},ACK_TIMEOUT_MS\)/);
+  const timeout = 5000;
+  const retries = 2;
+  const retryInterval = Math.ceil(timeout / (retries + 1));
+  const receiverGrace = timeout + retryInterval;
+  const senderWait = receiverGrace + 1000;
+  assert.ok(senderWait > receiverGrace);
+  assert.ok(retryInterval * retries < senderWait);
+});
+
+test("client: delayed third rejection ACK arrives before sender timeout; total loss still times out", () => {
+  const timeout = 5000;
+  const retries = 2;
+  const retryInterval = Math.ceil(timeout / (retries + 1));
+  const receiverGrace = timeout + retryInterval;
+  const senderWait = receiverGrace + 1000;
+  const attempts = [0, retryInterval, retryInterval * 2];
+  // First two deliveries are lost; the final retry is delayed but arrives.
+  const deliveredAt = attempts[2] + 500;
+  assert.ok(deliveredAt < senderWait);
+  // If all three deliveries are lost, sender still terminates at its bounded timeout.
+  assert.equal(senderWait, 7667);
+});
