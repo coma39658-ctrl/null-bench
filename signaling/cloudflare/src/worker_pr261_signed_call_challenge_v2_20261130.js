@@ -171,6 +171,8 @@ export class SignalRoom extends DurableObject {
     if(!old)return ws.close(1008,"unauthorized");
     const now=Date.now();
     if(old.role==="pending"){
+      if(m.t==="hello" && (m.role==="host" || m.role==="guest"))
+        console.log("ezero_signal_stage",json({stage:"hello_received",role:m.role}));
       if(now-old.opened>=PENDING_TTL_MS || m.t!=="hello")
         return ws.close(1008,"unauthorized");
       if(m.role==="host"){
@@ -203,6 +205,7 @@ export class SignalRoom extends DurableObject {
         try { await this.scheduleAlarm(); }
         catch (_) { return; } // scheduleAlarm closes all sockets on failure.
         send(ws,{t:"ready",role:"host",expires});
+        console.log("ezero_signal_stage",json({stage:"hello_authenticated",role:"host"}));
         return;
       }
       if(m.role==="guest"){
@@ -228,6 +231,8 @@ export class SignalRoom extends DurableObject {
         catch (_) { return; } // scheduleAlarm closes all sockets on failure.
         send(ws,{t:"ready",role:"guest",expires:ha.expires});
         send(host,{t:"peer",state:"joined"});
+        console.log("ezero_signal_stage",json({stage:"hello_authenticated",role:"guest"}));
+        console.log("ezero_signal_stage",json({stage:"peer_joined_notified"}));
         return;
       }
       return ws.close(1008,"unauthorized");
@@ -236,6 +241,7 @@ export class SignalRoom extends DurableObject {
     const other=this.active(old.role==="host"?"guest":"host");
     if(m.t==="signal") {
       const expected=old.role==="host"?"offer":"answer";
+      console.log("ezero_signal_stage",json({stage:"signal_received",role:old.role,kind:expected}));
       if(old.signals!==0 || typeof m.payload!=="string" ||
          m.payload.length<100 || m.payload.length>MAX_SIGNAL) {
         send(ws,{t:"error",code:"BAD_SIGNAL"});return;
@@ -273,11 +279,21 @@ export class SignalRoom extends DurableObject {
       // A synchronous send failure restores the sender's prior allowance so
       // the same signed envelope can be retried; this is not a delivery ACK.
       if(!send(other,{t:"signal",role:old.role,payload:m.payload})) {
+        console.log("ezero_signal_stage",json({stage:"signal_relay_failed",role:old.role,kind:expected}));
         ws.serializeAttachment(old);
         send(ws,{t:"error",code:"PEER_UNAVAILABLE"});
         return;
       }
-      // The relay does not persist the SDP/signature payload, and never echoes it.
+      // A queued WebSocket send is not proof of delivery; wait for receiver ACK.
+      console.log("ezero_signal_stage",json({stage:"signal_relay_queued",role:old.role,kind:expected}));
+      return;
+    }
+    if(m.t==="signal_ack") {
+      const kind=m.kind;
+      const expectedAck=old.role==="guest"?"offer":"answer";
+      if(kind!==expectedAck || !other) return;
+      console.log("ezero_signal_stage",json({stage:"signal_ack_received",role:old.role,kind}));
+      send(other,{t:"signal_ack",role:old.role,kind});
       return;
     }
     if(m.t==="decline" && old.role==="guest") {
