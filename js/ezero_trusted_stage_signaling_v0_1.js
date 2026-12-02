@@ -15,6 +15,8 @@
   const ACK_TIMEOUT_MS=5000;
   const ACK_MAX_RETRIES=2;
   const ACK_RETRY_MS=Math.ceil(ACK_TIMEOUT_MS/(ACK_MAX_RETRIES+1));
+  // Keep the rejecting peer available through the sender's full retry window.
+  const ACK_REJECTION_CLOSE_GRACE_MS=ACK_TIMEOUT_MS+ACK_RETRY_MS;
   const ttl=10*60*1000;
   const copy={
     ur:{title:"محفوظ خودکار رابطہ — تجرباتی",start:"📞 محفوظ دعوت بنائیں",
@@ -120,6 +122,7 @@
   let localOffer="",answerSent=false;
   const active=()=>session&&session.ws?.readyState===WebSocket.OPEN;
   function clearSessionAckTimers(s){
+    if(s?.rejectCloseTimer)clearTimeout(s.rejectCloseTimer);
     for(const mapName of ["incomingAckRecords","outgoingAckTimers"]){
       const map=s?.[mapName];
       if(!map)continue;
@@ -249,7 +252,7 @@
     const oldRecord=s.incomingAckRecords[kind];
     if(oldRecord?.timer)clearTimeout(oldRecord.timer);
     s.incomingSignalStates[kind]=stage;
-    const record={stage,callId,signalId,retries:0,packet,timer:null};
+    const record={stage,callId,signalId,reason:allowedReason,retries:0,packet,timer:null};
     s.incomingAckRecords[kind]=record;
     armIncomingAckRetry(s,kind,record);
     return true;
@@ -356,6 +359,9 @@
              m.stage!==record.stage)return;
           if(record.timer)clearTimeout(record.timer);
           delete s.incomingAckRecords[kind];
+          if(record.stage==="signal_rejected"){
+            signalError("bad","SIGNAL_"+record.reason);
+          }
           return;
         }
         if(m.t==="signal_stage"){
@@ -401,7 +407,13 @@
                 ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}
             }));
           }
-          if(!duplicate&&m.stage==="signal_rejected")signalError("bad","SIGNAL_REMOTE_"+m.reason);
+          if(!duplicate&&m.stage==="signal_rejected"&&!s.rejectCloseTimer){
+            // Receipt is sent first; keep this socket alive while the peer retries
+            // the rejection if that receipt was silently dropped.
+            s.rejectCloseTimer=setTimeout(()=>{
+              if(session===s)signalError("bad","SIGNAL_REMOTE_"+m.reason);
+            },ACK_REJECTION_CLOSE_GRACE_MS);
+          }
           return;
         }
         if(m.t==="signal"){
@@ -425,15 +437,16 @@
           if(kind==="offer")chooseStun();
           const apply=window.EZERO_SIGNED_SIGNAL_CONTROL?.applyIncoming;
           if(typeof apply!=="function"){
-            sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,"INVALID_SIGNAL");
-            signalError("bad","SIGNAL_ENGINE_UNAVAILABLE");return;
+            if(!sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,"INVALID_SIGNAL"))
+              signalError("bad","SIGNAL_ENGINE_UNAVAILABLE");
+            return;
           }
           Promise.resolve().then(()=>apply(kind)).then(()=>{
             sendSignalStage(kind,"signal_accepted",m.callId,m.signalId);
           }).catch(error=>{
             const code=SIGNAL_REJECT_CODES.has(error?.code)?error.code:"INVALID_SIGNAL";
-            sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,code);
-            signalError("bad","SIGNAL_"+code);
+            if(!sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,code))
+              signalError("bad","SIGNAL_"+code);
           });
           return;
         }

@@ -556,3 +556,32 @@ test("runtime: allowlisted rejection is relayed only after received ACK", async 
   assert.equal(host.sent.at(-1).stage, "signal_rejected");
   assert.equal(host.sent.at(-1).reason, "INVALID_SIGNATURE");
 });
+
+test("runtime: rejected ACK is retried after a dropped relay and receipt returns to its sender", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "9".repeat(32);
+  const signalId = "a".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "b".repeat(64), "c".repeat(64)));
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+
+  host.dropSend = true;
+  await sendStage(room, guest, {
+    stage: "signal_rejected", callId, signalId, reason: "INVALID_SIGNATURE"
+  });
+  assert.equal(host.sent.some(x => x.t === "signal_stage" && x.stage === "signal_rejected"), false);
+
+  host.dropSend = false;
+  await sendStage(room, guest, {
+    stage: "signal_rejected", callId, signalId, reason: "INVALID_SIGNATURE"
+  });
+  assert.equal(host.sent.at(-1).stage, "signal_rejected");
+  assert.equal(host.sent.at(-1).reason, "INVALID_SIGNATURE");
+
+  await room.webSocketMessage(host, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "host", toRole: "guest",
+    kind: "offer", callId, signalId, stage: "signal_rejected"
+  }));
+  assert.equal(guest.sent.at(-1).t, "signal_stage_receipt");
+  assert.equal(guest.sent.at(-1).stage, "signal_rejected");
+});
