@@ -901,11 +901,21 @@
     return {type,sdp:s.sdp,fp:s.fp,version:1};
   }
   let busy=false;
-  async function withBusy(fn) {
-    if(busy)return;
+  function incomingSignalErrorCode(error){
+    const raw=String(error?.message||"").toUpperCase();
+    const name=String(error?.name||"").toUpperCase();
+    if(error?.ezeroSignalPhase==="remote-description")return "REMOTE_DESC_FAILED";
+    if(/REPLAY|NONCE_REUSE|CHALLENGE_ALREADY_USED/.test(raw))return "REPLAY_DETECTED";
+    if(/BAD_SIGNATURE|SIGNATURE|FINGERPRINT|FRIEND_ID|FRIEND_BLOCKED|PUBLIC_KEY/.test(raw))return "INVALID_SIGNATURE";
+    if(/NOTALLOWEDERROR|NOTFOUNDERROR|NOTREADABLEERROR|OVERCONSTRAINEDERROR/.test(name+" "+raw))return "MEDIA_PERMISSION_FAILED";
+    if(/SDP|DESCRIPTION/.test(raw))return "BAD_SDP";
+    return "INVALID_SIGNAL";
+  }
+  async function withBusy(fn,propagate=false) {
+    if(busy){if(propagate)throw Object.assign(new Error("CALL_BUSY"),{code:"CALL_BUSY"});return;}
     busy=true;
     ["createOffer","acceptOffer","applyAnswer"].forEach(id=>$(id).disabled=true);
-    try{await fn();}catch(error) {
+    try{return await fn();}catch(error) {
       const msg=String(error?.message||"").slice(0,85);
       const name=String(error?.name||"");
       const stage=msg.includes("VIDEO_TRACK_REQUIRED")?"videoTrackMissing":
@@ -913,8 +923,47 @@
         ? "micDenied" : msg.includes("OFFER_REQUIRED") ? "missingOffer" :
           msg.includes("FRIEND_ID_MISMATCH") ? "fingerprintMismatch" : "signalInvalid";
       status(stage,msg);
+      if(propagate){
+        const code=incomingSignalErrorCode(error);
+        if(!peer||peer.connectionState!=="connected")hardHangup(false);
+        throw Object.assign(new Error(code),{code});
+      }
       if(peer && peer.connectionState!=="connected") hardHangup(false);
     }finally{busy=false;["createOffer","acceptOffer","applyAnswer"].forEach(id=>$(id).disabled=false);}
+  }
+  function applyIncomingSignal(type){
+    if(type!=="offer"&&type!=="answer")
+      return Promise.reject(Object.assign(new Error("INVALID_SIGNAL"),{code:"INVALID_SIGNAL"}));
+    return withBusy(async()=>{
+      let phase="verification";
+      try{
+        if(type==="offer"){
+          const signed=await parseSignal("offer");
+          phase="media";
+          const p=await initPeer();role="answerer";p.__ezeroPeerFP=signed.fp;
+          phase="remote-description";
+          await p.setRemoteDescription({type:"offer",sdp:signed.sdp});
+          phase="answer-generation";
+          await p.setLocalDescription(await p.createAnswer());
+          const complete=await iceComplete(p);
+          $("localSignal").value=await makeSignal("answer");
+          document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"answer"}}));
+          status("answerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
+        }else{
+          if(!peer||role!=="offerer"||peer.signalingState!=="have-local-offer")throw Error("OFFER_REQUIRED");
+          const signed=await parseSignal("answer");
+          peer.__ezeroPeerFP=signed.fp;
+          phase="remote-description";
+          await peer.setRemoteDescription({type:"answer",sdp:signed.sdp});
+          status("iceChecking");
+        }
+        return true;
+      }catch(error){
+        const wrapped=new Error(String(error?.message||"INVALID_SIGNAL"));
+        wrapped.name=error?.name||"Error";wrapped.ezeroSignalPhase=phase;
+        throw wrapped;
+      }
+    },true);
   }
   $("createOffer").addEventListener("click",()=>withBusy(async()=>{
     const p=await initPeer();role="offerer";
@@ -925,23 +974,8 @@
     document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"offer"}}));
     status("offerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
   }));
-  $("acceptOffer").addEventListener("click",()=>withBusy(async()=>{
-    const signed=await parseSignal("offer");
-    const p=await initPeer();role="answerer";p.__ezeroPeerFP=signed.fp;
-    await p.setRemoteDescription({type:"offer",sdp:signed.sdp});
-    await p.setLocalDescription(await p.createAnswer());
-    const complete=await iceComplete(p);
-    $("localSignal").value=await makeSignal("answer");
-    document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"answer"}}));
-    status("answerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
-  }));
-  $("applyAnswer").addEventListener("click",()=>withBusy(async()=>{
-    if(!peer || role!=="offerer" || peer.signalingState!=="have-local-offer")throw Error("OFFER_REQUIRED");
-    const signed=await parseSignal("answer");
-    peer.__ezeroPeerFP=signed.fp;
-    await peer.setRemoteDescription({type:"answer",sdp:signed.sdp});
-    status("iceChecking");
-  }));
+  $("acceptOffer").addEventListener("click",()=>{applyIncomingSignal("offer").catch(()=>{});});
+  $("applyAnswer").addEventListener("click",()=>{applyIncomingSignal("answer").catch(()=>{});});
   async function copyValue(element) {
     const value=element.value;
     if(!value) return false;
@@ -1057,6 +1091,11 @@
     $("messageStatus").textContent=t("notConnected");
     if(show)status("idle");
   }
+  // Narrow Promise interface for the isolated signaling transport. It exposes
+  // only completion/error state; no SDP, keys, fingerprints, or media handles.
+  window.EZERO_SIGNED_SIGNAL_CONTROL=Object.freeze({
+    applyIncoming:applyIncomingSignal
+  });
   // Narrow, size-limited interface: no public SDP APIs or media-track access.
   // The voice recorder exists separately and only uses this connected DataChannel.
   // Minimal peer-profile channel, never a public photo upload endpoint.

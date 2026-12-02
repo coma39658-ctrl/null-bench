@@ -12,6 +12,11 @@ import { DurableObject } from "cloudflare:workers";
 
 const ROOM = /^[A-Za-z0-9_-]{32}$/;
 const PROOF = /^[a-f0-9]{64}$/;
+const SIGNAL_ID = /^[a-f0-9]{32}$/;
+const SIGNAL_REJECT_CODES = new Set([
+  "INVALID_SIGNATURE","REPLAY_DETECTED","BAD_SDP","REMOTE_DESC_FAILED",
+  "MEDIA_PERMISSION_FAILED","INVALID_SIGNAL","CALL_BUSY"
+]);
 const TTL_MS = 10 * 60 * 1000;
 const PENDING_TTL_MS = 20_000;
 const MAX_PENDING = 2;
@@ -240,60 +245,98 @@ export class SignalRoom extends DurableObject {
     if(old.expires<=now) {this.closeAll("expired");return;}
     const other=this.active(old.role==="host"?"guest":"host");
     if(m.t==="signal") {
-      const expected=old.role==="host"?"offer":"answer";
-      console.log("ezero_signal_stage",json({stage:"signal_received",role:old.role,kind:expected}));
-      if(old.signals!==0 || typeof m.payload!=="string" ||
-         m.payload.length<100 || m.payload.length>MAX_SIGNAL) {
+      const kind=old.role==="host"?"offer":"answer";
+      if(old.signals!==0||m.kind!==kind||!SIGNAL_ID.test(m.callId||"")||
+         !SIGNAL_ID.test(m.signalId||"")||
+         (old.role==="host"?m.inReplyToSignalId!==undefined:!SIGNAL_ID.test(m.inReplyToSignalId||""))||
+         typeof m.payload!=="string"||m.payload.length<100||m.payload.length>MAX_SIGNAL){
         send(ws,{t:"error",code:"BAD_SIGNAL"});return;
       }
       let signal;
       try{signal=JSON.parse(m.payload);}catch(_){send(ws,{t:"error",code:"BAD_SIGNAL"});return;}
-      const meta=inspectSignal(signal,expected,now);
-      if(!meta) {send(ws,{t:"error",code:"BAD_SIGNAL"});return;}
-      if(!other) {send(ws,{t:"error",code:"PEER_UNAVAILABLE"});return;}
+      const meta=inspectSignal(signal,kind,now);
+      if(!meta||(meta.version===2&&meta.callId!==m.callId)){
+        send(ws,{t:"error",code:"BAD_SIGNAL"});return;
+      }
+      if(!other){send(ws,{t:"error",code:"PEER_UNAVAILABLE"});return;}
+      const otherOld=attachment(other);
       if(old.role==="host"){
-        // Retain only bounded public challenge metadata on the live socket.
-        // The SDP/signature payload is never stored in Durable Object storage.
-        ws.serializeAttachment({...old,signals:1,offerVersion:meta.version,
-          ...(meta.version===2?{
-            offerCallId:meta.callId,offerNonce:meta.nonce,
-            offerFromFp:meta.fromFp,offerToFp:meta.toFp,
-            offerExpires:meta.expires
-          }:{})});
+        if(!otherOld||otherOld.role!=="guest")return send(ws,{t:"error",code:"PEER_UNAVAILABLE"});
+        const senderNext={...old,signals:1,offerVersion:meta.version,
+          offerCallId:m.callId,offerSignalId:m.signalId,offerStatus:"pending",
+          ...(meta.version===2?{offerNonce:meta.nonce,offerFromFp:meta.fromFp,
+            offerToFp:meta.toFp,offerExpires:meta.expires}:{})};
+        const receiverNext={...otherOld,inboundOfferCallId:m.callId,
+          inboundOfferSignalId:m.signalId,inboundOfferStatus:"pending"};
+        ws.serializeAttachment(senderNext);other.serializeAttachment(receiverNext);
+        if(!send(other,{t:"signal",role:"host",kind,callId:m.callId,
+          signalId:m.signalId,payload:m.payload})){
+          ws.serializeAttachment(old);other.serializeAttachment(otherOld);
+          console.log("ezero_signal_stage",json({stage:"signal_relay_failed",role:"host",kind}));
+          send(ws,{t:"error",code:"PEER_UNAVAILABLE"});return;
+        }
       }else{
-        const host=attachment(other);
-        if(!host||host.signals!==1||host.offerVersion!==meta.version){
+        const host=otherOld;
+        if(!host||host.role!=="host"||host.signals!==1||
+           host.offerVersion!==meta.version||host.offerCallId!==m.callId||
+           host.offerSignalId!==m.inReplyToSignalId||host.offerStatus==="signal_rejected"){
           send(ws,{t:"error",code:"BAD_SIGNAL"});return;
         }
-        if(meta.version===2&&(
-          host.offerExpires<=now||meta.callId!==host.offerCallId||
-          meta.offerNonce!==host.offerNonce||
-          meta.fromFp!==host.offerToFp||meta.toFp!==host.offerFromFp||
-          meta.nonce===host.offerNonce
-        )){
+        if(meta.version===2&&(host.offerExpires<=now||meta.callId!==host.offerCallId||
+           meta.offerNonce!==host.offerNonce||meta.fromFp!==host.offerToFp||
+           meta.toFp!==host.offerFromFp||meta.nonce===host.offerNonce)){
           send(ws,{t:"error",code:"BAD_SIGNAL"});return;
         }
-        ws.serializeAttachment({...old,signals:1});
+        const senderNext={...old,signals:1,answerCallId:m.callId,
+          answerSignalId:m.signalId,answerStatus:"pending"};
+        const receiverNext={...host,inboundAnswerCallId:m.callId,
+          inboundAnswerSignalId:m.signalId,inboundAnswerStatus:"pending"};
+        ws.serializeAttachment(senderNext);other.serializeAttachment(receiverNext);
+        if(!send(other,{t:"signal",role:"guest",kind,callId:m.callId,
+          signalId:m.signalId,inReplyToSignalId:m.inReplyToSignalId,payload:m.payload})){
+          ws.serializeAttachment(old);other.serializeAttachment(host);
+          console.log("ezero_signal_stage",json({stage:"signal_relay_failed",role:"guest",kind}));
+          send(ws,{t:"error",code:"PEER_UNAVAILABLE"});return;
+        }
       }
-      // Consume the one-shot signal only if the live peer socket accepts it.
-      // A synchronous send failure restores the sender's prior allowance so
-      // the same signed envelope can be retried; this is not a delivery ACK.
-      if(!send(other,{t:"signal",role:old.role,payload:m.payload})) {
-        console.log("ezero_signal_stage",json({stage:"signal_relay_failed",role:old.role,kind:expected}));
-        ws.serializeAttachment(old);
-        send(ws,{t:"error",code:"PEER_UNAVAILABLE"});
-        return;
-      }
-      // A queued WebSocket send is not proof of delivery; wait for receiver ACK.
-      console.log("ezero_signal_stage",json({stage:"signal_relay_queued",role:old.role,kind:expected}));
+      console.log("ezero_signal_stage",json({stage:"signal_relay_queued",role:old.role,kind}));
       return;
     }
-    if(m.t==="signal_ack") {
-      const kind=m.kind;
-      const expectedAck=old.role==="guest"?"offer":"answer";
-      if(kind!==expectedAck || !other) return;
-      console.log("ezero_signal_stage",json({stage:"signal_ack_received",role:old.role,kind}));
-      send(other,{t:"signal_ack",role:old.role,kind});
+    if(m.t==="signal_stage") {
+      const kind=old.role==="guest"?"offer":"answer";
+      const toRole=old.role==="guest"?"host":"guest";
+      const callId=old.role==="guest"?old.inboundOfferCallId:old.inboundAnswerCallId;
+      const signalId=old.role==="guest"?old.inboundOfferSignalId:old.inboundAnswerSignalId;
+      const receiverStatusKey=old.role==="guest"?"inboundOfferStatus":"inboundAnswerStatus";
+      const senderStatusKey=old.role==="guest"?"offerStatus":"answerStatus";
+      const senderCallId=old.role==="guest"?"offerCallId":"answerCallId";
+      const senderSignalId=old.role==="guest"?"offerSignalId":"answerSignalId";
+      const stage=m.stage;
+      if(!other||m.fromRole!==old.role||m.toRole!==toRole||m.kind!==kind||
+         !SIGNAL_ID.test(m.callId||"")||!SIGNAL_ID.test(m.signalId||"")||
+         m.callId!==callId||m.signalId!==signalId||
+         !["signal_received","signal_accepted","signal_rejected"].includes(stage))return;
+      const sender=attachment(other);
+      if(!sender||sender[senderCallId]!==callId||sender[senderSignalId]!==signalId)return;
+      if(stage==="signal_rejected"&&!SIGNAL_REJECT_CODES.has(m.reason))return;
+      const current=sender[senderStatusKey]||"pending";
+      const receiverCurrent=old[receiverStatusKey]||"pending";
+      let next;
+      if(stage==="signal_received"){
+        if(current!=="pending"||receiverCurrent!=="pending")return;
+        next="signal_received";
+      }else{
+        if(current!=="signal_received"||receiverCurrent!=="signal_received")return;
+        next=stage;
+      }
+      const senderNext={...sender,[senderStatusKey]:next};
+      const receiverNext={...old,[receiverStatusKey]:next};
+      const outgoing={t:"signal_stage",role:old.role,kind,callId,signalId,stage,
+        ...(stage==="signal_rejected"?{reason:m.reason}:{})};
+      if(!send(other,outgoing))return;
+      other.serializeAttachment(senderNext);ws.serializeAttachment(receiverNext);
+      console.log("ezero_signal_stage",json({stage,role:old.role,toRole,kind,
+        ...(stage==="signal_rejected"?{reason:m.reason}:{})}));
       return;
     }
     if(m.t==="decline" && old.role==="guest") {

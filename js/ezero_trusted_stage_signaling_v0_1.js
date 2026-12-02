@@ -10,6 +10,8 @@
      !/^wss:\/\/[a-z0-9.-]+(?::443)?$/i.test(cfg.websocketOrigin||"")) return;
   const ROOM=/^[A-Za-z0-9_-]{32}$/;
   const TOKEN=/^[A-Za-z0-9_-]{43}$/;
+  const SIGNAL_ID=/^[a-f0-9]{32}$/;
+  const SIGNAL_REJECT_CODES=new Set(["INVALID_SIGNATURE","REPLAY_DETECTED","BAD_SDP","REMOTE_DESC_FAILED","MEDIA_PERMISSION_FAILED","INVALID_SIGNAL","CALL_BUSY"]);
   const ttl=10*60*1000;
   const copy={
     ur:{title:"محفوظ خودکار رابطہ — تجرباتی",start:"📞 محفوظ دعوت بنائیں",
@@ -176,11 +178,52 @@
         v.expires>v.issued&&v.expires-v.issued<=90000&&answerBinding;
     }catch(_){return false;}
   }
+  function sendSignalStage(kind,stage,callId,signalId,reason=""){
+    const s=session;
+    if(!active()||!s||!["offer","answer"].includes(kind)||
+       !SIGNAL_ID.test(callId||"")||!SIGNAL_ID.test(signalId||"")||
+       !["signal_received","signal_accepted","signal_rejected"].includes(stage))return false;
+    const allowedReason=SIGNAL_REJECT_CODES.has(reason)?reason:"";
+    if(stage==="signal_rejected"&&!allowedReason)return false;
+    s.incomingSignalStates ||= Object.create(null);
+    const previous=s.incomingSignalStates[kind]||"";
+    if(stage==="signal_received"){
+      if(previous)return false;
+      s.incomingSignalStates[kind]="signal_received";
+    }else{
+      if(previous!=="signal_received")return false;
+      s.incomingSignalStates[kind]=stage;
+    }
+    const packet={t:"signal_stage",stage,kind,callId,signalId,
+      fromRole:s.role,toRole:s.role==="host"?"guest":"host",
+      ...(stage==="signal_rejected"?{reason:allowedReason}:{})};
+    try{s.ws.send(JSON.stringify(packet));return true;}
+    catch(_){s.incomingSignalStates[kind]=previous;return false;}
+  }
   function forward(payload){
-    if(!active()||!session || !secureSignal(payload,session.role==="host"?"offer":"answer"))
-      return false;
-    const toSend={t:"signal",payload};
-    try{session.ws.send(JSON.stringify(toSend));return true;}catch(_){return false;}
+    const s=session,kind=s?.role==="host"?"offer":"answer";
+    if(!active()||!s||!secureSignal(payload,kind))return false;
+    let envelope;try{envelope=JSON.parse(payload);}catch(_){return false;}
+    const signedCallId=envelope?.v===2?envelope.call_id:"";
+    const callId=signedCallId||s.callId||randomHex();
+    if(!SIGNAL_ID.test(callId)|| (s.callId&&s.callId!==callId))return false;
+    if(s.role==="guest"&&!SIGNAL_ID.test(s.offerSignalId||""))return false;
+    const signalId=randomHex();
+    const packet={t:"signal",kind,callId,signalId,
+      ...(s.role==="guest"?{inReplyToSignalId:s.offerSignalId}:{}),payload};
+    try{s.ws.send(JSON.stringify(packet));}
+    catch(_){return false;}
+    s.callId=callId;
+    s.signalIds ||= Object.create(null);
+    s.signalStates ||= Object.create(null);
+    s.signalIds[kind]=signalId;s.signalStates[kind]="sent";
+    if(kind==="offer")s.offerSignalId=signalId;
+    else s.answerSignalId=signalId;
+    return true;
+  }
+  function randomHex(){
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)),
+      b=>b.toString(16).padStart(2,"0")).join("");
   }
   function updateLanguage(){
     for(const el of document.querySelectorAll("[data-auto]"))el.textContent=tr(el.dataset.auto);
@@ -249,33 +292,60 @@
           }
           return;
         }
-        if(m.t==="signal_ack" && s.role==="host" && m.role==="guest" && m.kind==="offer"){
-          s.offerAcked=true;
-          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{detail:{kind:"offer"}}));
-          return;
-        }
-        if(m.t==="signal_ack" && s.role==="guest" && m.role==="host" && m.kind==="answer"){
-          s.answerAcked=true;
-          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{detail:{kind:"answer"}}));
+        if(m.t==="signal_stage"){
+          const kind=s.role==="host"?"offer":"answer";
+          const receiverRole=s.role==="host"?"guest":"host";
+          const pending=s.signalIds?.[kind];
+          if(m.role!==receiverRole||m.kind!==kind||m.callId!==s.callId||
+             m.signalId!==pending||!["signal_received","signal_accepted","signal_rejected"].includes(m.stage))return;
+          const current=s.signalStates?.[kind]||"sent";
+          if(m.stage==="signal_received"){
+            if(current!=="sent")return;
+            s.signalStates[kind]="signal_received";
+          }else{
+            if(current!=="signal_received")return;
+            if(m.stage==="signal_rejected"&&!SIGNAL_REJECT_CODES.has(m.reason))return;
+            s.signalStates[kind]=m.stage;
+          }
+          document.dispatchEvent(new CustomEvent("ezero:auto-signal-ack",{
+            detail:{kind,stage:m.stage,callId:m.callId,signalId:m.signalId,
+              ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}
+          }));
+          if(m.stage==="signal_rejected")signalError("bad","SIGNAL_REMOTE_"+m.reason);
           return;
         }
         if(m.t==="signal"){
-          if(s.role==="guest"&&m.role==="host"&&secureSignal(m.payload,"offer")){
-            // Only after a user explicitly chose Accept; the old signed
-            // SDP verifier and media permission gate stay unchanged.
-            $("remoteSignal").value=m.payload;
-            chooseStun();
-            $("acceptOffer").click();
-            try{s.ws.send(JSON.stringify({t:"signal_ack",kind:"offer"}));}catch(_){}
-            return;
+          const kind=s.role==="guest"?"offer":"answer";
+          const senderRole=s.role==="guest"?"host":"guest";
+          if(m.role!==senderRole||m.kind!==kind||
+             !SIGNAL_ID.test(m.callId||"")||!SIGNAL_ID.test(m.signalId||"")||
+             !secureSignal(m.payload,kind))return signalError("bad");
+          let envelope;try{envelope=JSON.parse(m.payload);}catch(_){return signalError("bad");}
+          if(envelope?.v===2&&envelope.call_id!==m.callId)return signalError("bad");
+          if(kind==="offer"){
+            if(s.callId&&s.callId!==m.callId)return signalError("bad");
+            s.callId=m.callId;s.offerSignalId=m.signalId;
+          }else{
+            if(m.callId!==s.callId||m.inReplyToSignalId!==s.offerSignalId||
+               s.answerSignalId)return signalError("bad");
+            s.answerSignalId=m.signalId;
           }
-          if(s.role==="host"&&m.role==="guest"&&secureSignal(m.payload,"answer")){
-            $("remoteSignal").value=m.payload;
-            $("applyAnswer").click();
-            try{s.ws.send(JSON.stringify({t:"signal_ack",kind:"answer"}));}catch(_){}
-            return;
+          if(!sendSignalStage(kind,"signal_received",m.callId,m.signalId))return signalError("server");
+          $("remoteSignal").value=m.payload;
+          if(kind==="offer")chooseStun();
+          const apply=window.EZERO_SIGNED_SIGNAL_CONTROL?.applyIncoming;
+          if(typeof apply!=="function"){
+            sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,"INVALID_SIGNAL");
+            signalError("bad","SIGNAL_ENGINE_UNAVAILABLE");return;
           }
-          return signalError("bad");
+          Promise.resolve().then(()=>apply(kind)).then(()=>{
+            sendSignalStage(kind,"signal_accepted",m.callId,m.signalId);
+          }).catch(error=>{
+            const code=SIGNAL_REJECT_CODES.has(error?.code)?error.code:"INVALID_SIGNAL";
+            sendSignalStage(kind,"signal_rejected",m.callId,m.signalId,code);
+            signalError("bad","SIGNAL_"+code);
+          });
+          return;
         }
         if(m.t==="declined"){signalError("rejected");return;}
         if(m.t==="closed"){signalError(m.reason==="expired"?"expired":"server");return;}
@@ -346,7 +416,9 @@
     window.EZERO_ACTIVE_CALL_MODE=mode;window.EZERO_SELECTED_CALL_MODE=mode;
     const room=random(24),hostToken=random(32),guestToken=random(32);
     if(!ROOM.test(room)||!TOKEN.test(hostToken)||!TOKEN.test(guestToken))return signalError("bad");
-    session={role:"host",room,hostToken,guestToken,mode,offerForwarded:false,peerJoined:false};
+    session={role:"host",room,hostToken,guestToken,mode,callId:null,offerSignalId:"",
+      signalIds:Object.create(null),signalStates:Object.create(null),incomingSignalStates:Object.create(null),
+      offerForwarded:false,peerJoined:false};
     // Show a pending QR immediately; it is not shareable/usable until signaling
     // is ready and the signed SDP offer has been produced.
     document.dispatchEvent(new CustomEvent("ezero:auto-invite-preview",{detail:{link:shareLink()}}));
@@ -380,7 +452,8 @@
     window.EZERO_ACTIVE_CALL_MODE=mode;window.EZERO_SELECTED_CALL_MODE=mode;
     const modeRadio=document.querySelector('input[name="mode"][value="'+mode+'"]');
     if(modeRadio){modeRadio.checked=true;modeRadio.dispatchEvent(new Event("change",{bubbles:true}));}
-    session={role:"guest",room:incoming.room,guestToken:incoming.guestToken,mode};
+    session={role:"guest",room:incoming.room,guestToken:incoming.guestToken,mode,callId:null,offerSignalId:"",
+      signalIds:Object.create(null),signalStates:Object.create(null),incomingSignalStates:Object.create(null)};
     $("ezeroAutoIncoming").hidden=true;
     set("connecting");
     try{await connectSocket(session);}
