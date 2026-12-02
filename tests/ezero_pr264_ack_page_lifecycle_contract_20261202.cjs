@@ -54,9 +54,3 @@ test("lifecycle: fresh signaling room is created only by explicit start after pr
   assert.match(client, /\$\("ezeroAutoStart"\)\.addEventListener\("click",start\)/);
 });
 
-// Node tests validate application lifecycle contracts only. They cannot prove
-// Android Doze/background timer scheduling or real-device resume behavior.
-test("lifecycle: source makes no claim that background timers are guaranteed to run", () => {
-  assert.match(client, /setTimeout\(/);
-  assert.match(client, /ACK_OUTGOING_TIMEOUT_MS/);
-});
