@@ -1,0 +1,30 @@
+name: E-ZERO PR265 room-auth gate isolation tests
+
+on:
+  push:
+    branches:
+      - ezero-pr265-room-auth-gate-isolation-tests-20261202
+    paths:
+      - signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+      - tests/ezero_pr265_room_auth_gate_isolation_runtime_20261202.cjs
+      - .github/workflows/ezero-pr265-room-auth-gate-isolation-tests-only.yml
+
+permissions:
+  contents: read
+
+jobs:
+  room-auth-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated test branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr265-room-auth-gate-isolation-tests-20261202
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check tests/ezero_pr265_room_auth_gate_isolation_runtime_20261202.cjs
+      - name: Run isolated room-auth gate tests
+        run: node --test tests/ezero_pr265_room_auth_gate_isolation_runtime_20261202.cjs
