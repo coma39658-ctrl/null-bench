@@ -400,9 +400,11 @@ test("runtime: repeated alarm execution is idempotent for expired room and pendi
 
 
 async function sendStage(room, receiver, fields) {
+  const fromRole = receiver.deserializeAttachment()?.role;
+  const toRole = fromRole === "guest" ? "host" : "guest";
+  const kind = fromRole === "guest" ? "offer" : "answer";
   await room.webSocketMessage(receiver, JSON.stringify({
-    t: "signal_stage", fromRole: "guest", toRole: "host", kind: "offer",
-    ...fields
+    t: "signal_stage", fromRole, toRole, kind, ...fields
   }));
 }
 
@@ -477,6 +479,43 @@ test("runtime: duplicate received ACK recovers a silently dropped relay and rece
   }));
   assert.equal(guest.sent.at(-1).t, "signal_stage_receipt");
   assert.equal(guest.sent.at(-1).stage, "signal_received");
+});
+
+test("runtime: final ACK carries Worker-verified received state if the earlier relay was lost", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "c".repeat(32);
+  const signalId = "d".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, signalId, "e".repeat(64), "f".repeat(64)));
+
+  host.dropSend = true;
+  await sendStage(room, guest, { stage: "signal_received", callId, signalId });
+  host.dropSend = false;
+  await sendStage(room, guest, { stage: "signal_accepted", callId, signalId });
+
+  const final = host.sent.filter(x => x.t === "signal_stage").at(-1);
+  assert.equal(final.stage, "signal_accepted");
+  assert.equal(final.received, true);
+});
+
+test("runtime: Host Answer ACK and receipt are role- and signal-bound", async () => {
+  const { room, sockets } = setup();
+  const { host, guest } = await pair(room, sockets);
+  const callId = "1".repeat(32);
+  const offerNonce = "2".repeat(32);
+  const answerNonce = "3".repeat(32);
+  await sendSignal(room, host, envelope("offer", callId, offerNonce, "4".repeat(64), "5".repeat(64)));
+  const answer = envelope("answer", callId, answerNonce, "5".repeat(64), "4".repeat(64), offerNonce);
+  await sendSignal(room, guest, answer);
+
+  await sendStage(room, host, { stage: "signal_received", callId, signalId: answerNonce });
+  assert.equal(guest.sent.at(-1).stage, "signal_received");
+  await room.webSocketMessage(guest, JSON.stringify({
+    t: "signal_stage_receipt", fromRole: "guest", toRole: "host",
+    kind: "answer", callId, signalId: answerNonce, stage: "signal_received"
+  }));
+  assert.equal(host.sent.at(-1).t, "signal_stage_receipt");
+  assert.equal(host.sent.at(-1).kind, "answer");
 });
 
 test("runtime: ACK receipt rejects mismatched call, signal, role, and stage", async () => {

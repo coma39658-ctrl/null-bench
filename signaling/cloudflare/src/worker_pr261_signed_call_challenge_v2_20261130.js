@@ -332,6 +332,7 @@ export class SignalRoom extends DurableObject {
         else return;
       }
       const outgoing={t:"signal_stage",role:old.role,kind,callId,signalId,stage,
+        ...(stage!=="signal_received"?{received:true}:{}),
         ...(stage==="signal_rejected"?{reason:m.reason}:{})};
       // A duplicate exact stage is deliberately re-forwarded: WebSocket.send()
       // can silently discard after transport loss even when it does not throw.

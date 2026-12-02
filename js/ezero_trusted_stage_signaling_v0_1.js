@@ -378,6 +378,11 @@
             if(current==="signal_received"){
               s.signalStates[kind]=m.stage;
               clearOutgoingAckTimeout(s,kind);
+            }else if(current==="sent"&&m.received===true){
+              // The Worker only emits a final stage after it has recorded
+              // signal_received. Recover if that earlier relay was dropped.
+              s.signalStates[kind]=m.stage;
+              clearOutgoingAckTimeout(s,kind);
             }else if(current===m.stage)duplicate=true;
             else return;
           }
