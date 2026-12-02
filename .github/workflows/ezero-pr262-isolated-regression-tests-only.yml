@@ -1,0 +1,47 @@
+name: E-ZERO PR262 isolated regression tests only
+on:
+  push:
+    branches:
+      - ezero-pr262-signaling-stage-ack-diagnostics-20261202
+    paths:
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
+      - 'js/ezero_trusted_stage_signaling_v0_1.js'
+      - 'js/ezero_saved_friend_stage_engine_v0_1.js'
+      - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
+      - 'tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs'
+      - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
+      - 'tests/ezero_pr262_durable_object_workerd_runtime_20261201.test.js'
+      - 'vitest.pr262.config.mjs'
+      - '.github/workflows/ezero-pr262-isolated-regression-tests-only.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ezero-pr262-regression-tests-only
+  cancel-in-progress: true
+jobs:
+  regression-tests:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Run PR262 signaling regression tests (no deploy)
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check js/ezero_trusted_stage_signaling_v0_1.js
+          node --check js/ezero_saved_friend_stage_engine_v0_1.js
+          node --check tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node --check tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs
+          node --test tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs
+          node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          node --test tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          npm init -y
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
+          npx vitest run --config vitest.pr262.config.mjs
