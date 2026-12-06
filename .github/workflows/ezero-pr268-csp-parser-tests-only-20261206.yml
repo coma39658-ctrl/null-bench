@@ -50,6 +50,10 @@ jobs:
           ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$WORKER_BASE/v1/rooms/$ROOM")
           echo "SIGNALING_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
           test "$ALLOWED_CODE" = "426"
+          PHONE_PREVIEW_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-connect-clean-preview-20261120.onrender.com" "$WORKER_BASE/v1/rooms/$ROOM")
+          echo "PR266_PHONE_PREVIEW_ORIGIN_HTTP_STATUS=$PHONE_PREVIEW_CODE"
+          test "$PHONE_PREVIEW_CODE" = "403"
+          echo "PR266_PREVIEW_ORIGIN_MISMATCH_REPRODUCED: PASS (origin is not in PR261 Worker allowlist)"
           echo "READ_ONLY_SIGNALING_WORKER_HEALTH_AND_ORIGIN_GATES: PASS"
       - name: Run synthetic two-peer WebSocket signaling relay smoke
         run: |
