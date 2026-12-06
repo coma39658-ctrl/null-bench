@@ -1,4 +1,5 @@
 name: E-ZERO PR266 isolated signaling Worker deploy
+# Manual dispatch and scoped branch push only; never deploys PR261 or production.
 
 on:
   workflow_dispatch:
