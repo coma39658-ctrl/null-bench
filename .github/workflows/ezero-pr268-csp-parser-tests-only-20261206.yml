@@ -1,0 +1,35 @@
+name: E-ZERO PR268 CSP parser tests only
+
+on:
+  push:
+    branches:
+      - ezero-pr262-csp-parser-fix-20261206
+    paths:
+      - 'tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs'
+      - '.github/workflows/ezero-pr268-csp-parser-tests-only-20261206.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr268-csp-parser-tests-only
+  cancel-in-progress: true
+
+jobs:
+  csp-parser-regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout test branch only
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr262-csp-parser-fix-20261206
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax check CSP contract
+        run: node --check tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
+      - name: Run CSP parser regression contract
+        run: node tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
