@@ -51,3 +51,8 @@ jobs:
           echo "SIGNALING_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
           test "$ALLOWED_CODE" = "426"
           echo "READ_ONLY_SIGNALING_WORKER_HEALTH_AND_ORIGIN_GATES: PASS"
+      - name: Run synthetic two-peer WebSocket signaling relay smoke
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
