@@ -2,6 +2,15 @@ name: E-ZERO PR266 isolated signaling Worker deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ezero-pr266-origin-isolation-fix-20261206
+    paths:
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
+      - 'signaling/cloudflare/wrangler.signaling-pr266-staging-20261206.jsonc'
+      - 'tests/ezero_pr266_origin_isolation_contract_20261206.cjs'
+      - 'tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs'
+      - '.github/workflows/ezero-pr266-signaling-worker-deploy-staging-20261206.yml'
 
 permissions:
   contents: read
