@@ -7,31 +7,25 @@ function parseAttributes(tag) {
   const body = tag.replace(/^<meta\b/i, "").replace(/\/?\s*>$/, "");
   const re = /([^\s=/>]+)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/g;
   let match;
-  while ((match = re.exec(body))) {
-    attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
-  }
+  while ((match = re.exec(body))) attrs[match[1].toLowerCase()] = match[2] ?? match[3] ?? match[4] ?? "";
   return attrs;
 }
-
 function extractConnectSrc(html) {
   const tags = html.match(/<meta\b[^>]*>/gi) || [];
   for (const tag of tags) {
     const attrs = parseAttributes(tag);
     if ((attrs["http-equiv"] || "").trim().toLowerCase() !== "content-security-policy") continue;
-    const directives = (attrs.content || "").split(";").map((item) => item.trim()).filter(Boolean);
-    return directives.find((item) => /^connect-src\s+/i.test(item)) || null;
+    const directives = (attrs.content || "").split(";").map((x) => x.trim()).filter(Boolean);
+    return directives.find((x) => /^connect-src\s+/i.test(x)) || null;
   }
   return null;
 }
-
-function assertWorkerAllowed(html, configuredWorker) {
-  assert.ok(configuredWorker, "Configured signaling worker websocketOrigin must exist");
-  const connectSrc = extractConnectSrc(html);
-  assert.ok(connectSrc, "CSP must contain a connect-src directive");
-  assert.ok(
-    connectSrc.split(/\s+/).slice(1).includes(configuredWorker),
-    "Configured signaling worker " + configuredWorker + " must be allowed by CSP connect-src"
-  );
+function assertWorkerAllowed(html, worker) {
+  assert.ok(worker, "Configured signaling worker websocketOrigin must exist");
+  const directive = extractConnectSrc(html);
+  assert.ok(directive, "CSP must contain a connect-src directive");
+  assert.ok(directive.split(/\s+/).slice(1).includes(worker),
+    "Configured signaling worker " + worker + " must be allowed by CSP connect-src");
 }
 
 const html = fs.readFileSync("ezero_trusted_friends_staging_20261106.html", "utf8");
@@ -39,10 +33,10 @@ const config = fs.readFileSync("js/ezero_auto_signaling_config_pr261_staging_202
 const configuredWorker = config.match(/websocketOrigin\s*:\s*["']([^"']+)["']/);
 assertWorkerAllowed(html, configuredWorker && configuredWorker[1]);
 
-// Regression fixtures cover attribute order, casing, and quote style.
+// Attribute order, case, and either quote style are accepted.
 const worker = "wss://signaling.example.workers.dev";
 assertWorkerAllowed(
-  '<META content="default-src \\'none\\'; connect-src \\'self\\' ' + worker + '; object-src \\'none\\'" http-equiv="Content-Security-Policy">',
+  "<META content=\"default-src 'none'; connect-src 'self' " + worker + "; object-src 'none'\" http-equiv=\"Content-Security-Policy\">",
   worker
 );
 assertWorkerAllowed(
@@ -50,9 +44,8 @@ assertWorkerAllowed(
   worker
 );
 assert.equal(
-  extractConnectSrc("<meta http-equiv=\\"Content-Security-Policy\\" content=\\"default-src 'none'; img-src 'self'\\">"),
+  extractConnectSrc("<meta http-equiv='Content-Security-Policy' content='default-src &#39;none&#39;; img-src &#39;self&#39;'>"),
   null,
   "A policy without connect-src must fail closed"
 );
-
 console.log("PR262_SIGNALING_CSP_WORKER_ORIGIN_CONTRACT: PASS");
