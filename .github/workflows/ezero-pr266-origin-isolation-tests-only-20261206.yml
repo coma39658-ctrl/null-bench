@@ -1,0 +1,40 @@
+name: E-ZERO PR266 origin isolation tests only
+
+on:
+  push:
+    branches:
+      - ezero-pr266-origin-isolation-fix-20261206
+    paths:
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'signaling/cloudflare/wrangler.signaling-pr266-staging-20261206.jsonc'
+      - 'tests/ezero_pr266_origin_isolation_contract_20261206.cjs'
+      - '.github/workflows/ezero-pr266-origin-isolation-tests-only-20261206.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-origin-isolation-tests-only
+  cancel-in-progress: true
+
+jobs:
+  origin-isolation-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated PR266 fix branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-origin-isolation-fix-20261206
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax check app signaling config and contract
+        run: |
+          node --check js/ezero_auto_signaling_config_pr261_staging_20261129.js
+          node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+      - name: Verify PR266 origin, CSP, and isolated Durable Object namespace
+        run: node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
