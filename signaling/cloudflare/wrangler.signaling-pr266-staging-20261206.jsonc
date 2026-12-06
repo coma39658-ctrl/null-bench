@@ -1,6 +1,5 @@
 {
   "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
-  // Dedicated PR266 staging deployment; PR261 namespace remains separate.
   "name": "ezero-browser-signaling-pr266-staging-20261206",
   "main": "src/worker_pr261_signed_call_challenge_v2_20261130.js",
   "compatibility_date": "2026-11-05",
