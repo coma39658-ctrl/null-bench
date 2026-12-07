@@ -29,17 +29,19 @@
     "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN",
     "no_deploy_workflow_file_verified": true,
     "no_deploy_workflow_run": {
-      "id": 47880299688,
-      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47880299688",
+      "id": 47880427814,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47880427814",
       "result": "PASS"
     },
     "safe_worktree_router_script": "scripts/ezero_safe_worktree_router_20261207.sh",
-    "safe_worktree_router_static_contract": "PASS"
+    "safe_worktree_router_static_contract": "PASS",
+    "read_only_resume_inspector_script": "scripts/ezero_readonly_resume_inspector_20261207.sh",
+    "read_only_resume_inspector_static_contract": "ADDED_VALIDATION_PENDING"
   },
   "next_steps": [
-    "Treat router script as source-only local helper; it has not been run on the user's Termux device",
-    "At next local session, inspect current folder and git worktree list before sourcing the router",
-    "Continue no-deploy automation and add a safe resume/read-only inspection helper",
+    "Run the no-deploy CI validation for the read-only resume inspector and record its exact result",
+    "At local Termux session, inspect current folder and git worktree list before sourcing the separate safe router",
+    "Keep live Worker relay UNVERIFIED and real two-phone audio/video UNKNOWN_NOT_PROVEN",
     "Do not merge, deploy, alter Cloudflare/Render, or modify device/browser identity state without separate explicit approval"
   ]
 }
