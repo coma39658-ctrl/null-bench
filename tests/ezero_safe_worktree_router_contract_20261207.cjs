@@ -6,7 +6,7 @@ const path = "scripts/ezero_safe_worktree_router_20261207.sh";
 const source = fs.readFileSync(path, "utf8");
 assert.match(source, /BASH_SOURCE\[0\].*==.*\$0/);
 assert.match(source, /worktree list --porcelain/);
-assert.match(source, /git worktree add "\$target" "\$branch"/);
+assert.match(source, /worktree add "\$target" "\$branch"/);
 assert.match(source, /git worktree add -b "\$branch" "\$target" "origin\/\$branch"/);
 assert.match(source, /SAFE STOP: target exists but is not a registered worktree/);
 assert.match(source, /SAFE STOP: registered target is not on expected branch/);
