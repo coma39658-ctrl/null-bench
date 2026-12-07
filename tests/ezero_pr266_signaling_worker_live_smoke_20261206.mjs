@@ -30,13 +30,13 @@ async function connect(role){
  if(role==="host"){hello.hostProof=hash(hostToken);hello.guestProof=hash(guestToken);}else hello.guestProof=hash(guestToken);
  ws.send(JSON.stringify(hello));await ready;return ws;
 }
-const callId=randomBytes(16).toString("hex"),hostFp="a".repeat(64),guestFp="b".repeat(64),offerNonce=randomBytes(16).toString("hex");
+const callId=randomBytes(16).toString("hex"),offerSignalId=randomBytes(16).toString("hex"),answerSignalId=randomBytes(16).toString("hex"),hostFp="a".repeat(64),guestFp="b".repeat(64),offerNonce=randomBytes(16).toString("hex");
 const testSdp="v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\na=fingerprint:sha-256 "+"AA:".repeat(30)+"AA\r\n";
 const signal=type=>{const issued=Date.now();return JSON.stringify({v:2,alg:"ECDSA-P256-SHA256",type,call_id:callId,issued,expires:issued+90000,nonce:type==="offer"?offerNonce:randomBytes(16).toString("hex"),from_fp:type==="offer"?hostFp:guestFp,to_fp:type==="offer"?guestFp:hostFp,pub:randomBytes(91).toString("base64url"),sdp_hash:randomBytes(32).toString("hex"),sdp:testSdp,sig:randomBytes(64).toString("base64url"),...(type==="answer"?{offer_nonce:offerNonce}:{})});};
 try{
  const health=await fetch(BASE.replace(/^wss:/,"https:")+"/v1/health");assert.equal(health.status,200);const h=await health.json();assert.equal(h.status,"ok");assert.equal(h.purpose,"signaling-only");
  const host=await connect("host"),joined=waitFor(host,m=>m.t==="peer"&&m.state==="joined","PEER_JOIN"),guest=await connect("guest");await joined;
- const gotOffer=waitFor(guest,m=>m.t==="signal"&&m.role==="host","OFFER_RELAY");host.send(JSON.stringify({t:"signal",payload:signal("offer")}));assert.equal(JSON.parse((await gotOffer).payload).type,"offer");
- const gotAnswer=waitFor(host,m=>m.t==="signal"&&m.role==="guest","ANSWER_RELAY");guest.send(JSON.stringify({t:"signal",payload:signal("answer")}));assert.equal(JSON.parse((await gotAnswer).payload).type,"answer");
+ const gotOffer=waitFor(guest,m=>m.t==="signal"&&m.role==="host","OFFER_RELAY");host.send(JSON.stringify({t:"signal",kind:"offer",callId,signalId:offerSignalId,payload:signal("offer")}));assert.equal(JSON.parse((await gotOffer).payload).type,"offer");
+ const gotAnswer=waitFor(host,m=>m.t==="signal"&&m.role==="guest","ANSWER_RELAY");guest.send(JSON.stringify({t:"signal",kind:"answer",callId,signalId:answerSignalId,inReplyToSignalId:offerSignalId,payload:signal("answer")}));assert.equal(JSON.parse((await gotAnswer).payload).type,"answer");
  console.log("PR266_WORKER_HEALTH: PASS");console.log("PR266_TWO_SYNTHETIC_PEER_AUTH: PASS");console.log("PR266_SYNTHETIC_OFFER_ANSWER_RELAY: PASS (no cryptographic/media proof)");
 }catch(e){console.error(e);process.exitCode=1;}finally{for(const ws of sockets){try{ws.close(1000,"smoke-test-finished");}catch{}}}
