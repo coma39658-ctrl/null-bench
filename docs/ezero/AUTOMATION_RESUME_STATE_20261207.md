@@ -50,3 +50,13 @@ The current PR266 synthetic relay smoke sends `{t:"signal", payload:...}` only. 
 - Worker live relay: UNVERIFIED.
 - Real two-phone audio/video: UNKNOWN / NOT PROVEN.
 - Merge/deploy/Cloudflare/Render changes: NOT AUTHORIZED.
+
+ 
+## 2026-12-07 automation update
+- Synthetic PR266 smoke envelope was corrected against the inspected Worker source.
+- No-deploy workflow run **47880299688** completed **successfully** on commit `f7f5498a085ead6a16f1347f754a977c7e428a4d`.
+- Passed: Node syntax checks, PR266 origin-isolation contract, signal-envelope contract, Bash syntax, and safe worktree-router static contract.
+- Added `scripts/ezero_safe_worktree_router_20261207.sh`. It is designed to be sourced in Bash/Termux; it selects an already registered branch worktree or adds a separate worktree only if the destination is absent. It does not move/delete/reset/clean existing worktrees.
+- The router has not been executed on the user's Android device. Local folder switching remains unverified until user runs it locally.
+- Live Worker relay remains UNVERIFIED; physical two-phone audio/video remains UNKNOWN / NOT PROVEN.
+- No merge, deploy, Cloudflare/Render mutation, or device/browser identity change was performed.

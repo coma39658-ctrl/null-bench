@@ -3,7 +3,7 @@
   "project": "E-ZERO",
   "repository": "coma39658-ctrl/null-bench",
   "automation_branch": "ezero-automation-verification-20261207",
-  "last_recorded_commit": "c81b1e5d714c71deabcda9ebf1cd15fbb94c0484",
+  "last_recorded_commit": "f7f5498a085ead6a16f1347f754a977c7e428a4d",
   "resume_policy": {
     "fetch_latest_branch_and_checkpoint_before_work": true,
     "preserve_prior_work_and_device_state": true,
@@ -28,12 +28,18 @@
     "live_worker_relay": "UNVERIFIED",
     "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN",
     "no_deploy_workflow_file_verified": true,
-    "no_deploy_workflow_run": "NOT_OBSERVED"
+    "no_deploy_workflow_run": {
+      "id": 47880299688,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47880299688",
+      "result": "PASS"
+    },
+    "safe_worktree_router_script": "scripts/ezero_safe_worktree_router_20261207.sh",
+    "safe_worktree_router_static_contract": "PASS"
   },
   "next_steps": [
-    "Check GitHub Actions repository settings and branch event delivery; do not manually dispatch or invoke deploy workflows",
-    "Once push-triggered no-deploy validation runs, record its exact run ID and result",
-    "Add safe non-destructive worktree routing helper after reviewing repository conventions",
-    "Continue to keep live Worker relay UNVERIFIED and physical two-phone call UNKNOWN_NOT_PROVEN"
+    "Treat router script as source-only local helper; it has not been run on the user's Termux device",
+    "At next local session, inspect current folder and git worktree list before sourcing the router",
+    "Continue no-deploy automation and add a safe resume/read-only inspection helper",
+    "Do not merge, deploy, alter Cloudflare/Render, or modify device/browser identity state without separate explicit approval"
   ]
 }
