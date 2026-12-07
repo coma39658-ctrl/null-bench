@@ -29,8 +29,8 @@
     "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN",
     "no_deploy_workflow_file_verified": true,
     "no_deploy_workflow_run": {
-      "id": 47882426319,
-      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882426319",
+      "id": 47882581314,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882581314",
       "result": "PASS"
     },
     "safe_worktree_router_script": "scripts/ezero_safe_worktree_router_20261207.sh",
@@ -38,10 +38,12 @@
     "read_only_resume_inspector_script": "scripts/ezero_readonly_resume_inspector_20261207.sh",
     "read_only_resume_inspector_static_contract": "PASS",
     "read_only_resume_inspector_ci_run": {
-      "id": 47882426319,
-      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882426319",
+      "id": 47882581314,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882581314",
       "result": "PASS"
-    }
+    },
+    "latest_verified_code_commit": "3f78e24c04a7e4b13a324e2c5c11dcbe8727bfbe",
+    "latest_checkpoint_and_ledger_commit": "04d6b9229229f9e758c7c4568fb10d1720484727"
   },
   "next_steps": [
     "Run the read-only resume inspector locally in Termux to verify its output against the user's actual local worktree and checkpoint",
