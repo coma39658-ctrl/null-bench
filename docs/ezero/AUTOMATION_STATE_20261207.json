@@ -3,7 +3,7 @@
   "project": "E-ZERO",
   "repository": "coma39658-ctrl/null-bench",
   "automation_branch": "ezero-automation-verification-20261207",
-  "last_recorded_commit": "ac8428b1d4d8eb72ee45922d8b3976e2475c8372",
+  "last_recorded_commit": "c81b1e5d714c71deabcda9ebf1cd15fbb94c0484",
   "resume_policy": {
     "fetch_latest_branch_and_checkpoint_before_work": true,
     "preserve_prior_work_and_device_state": true,
@@ -13,18 +13,27 @@
   },
   "evidence": {
     "worker_source_path": "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js",
-    "worker_envelope_contract": ["kind", "callId", "signalId", "payload"],
-    "answer_requires": ["inReplyToSignalId matching host offer signalId"],
+    "worker_envelope_contract": [
+      "kind",
+      "callId",
+      "signalId",
+      "payload"
+    ],
+    "answer_requires": [
+      "inReplyToSignalId matching host offer signalId"
+    ],
     "smoke_envelope_source_updated": true,
     "static_contract_added": true,
     "no_deploy_validation_workflow_added": true,
     "live_worker_relay": "UNVERIFIED",
-    "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN"
+    "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN",
+    "no_deploy_workflow_file_verified": true,
+    "no_deploy_workflow_run": "NOT_OBSERVED"
   },
   "next_steps": [
-    "Verify current branch head and all newly committed files",
-    "Run only no-deploy static validation through push-triggered workflow",
-    "Record exact workflow run and commit in append-only evidence ledger",
-    "Add safe non-destructive worktree routing helper after reviewing repository conventions"
+    "Check GitHub Actions repository settings and branch event delivery; do not manually dispatch or invoke deploy workflows",
+    "Once push-triggered no-deploy validation runs, record its exact run ID and result",
+    "Add safe non-destructive worktree routing helper after reviewing repository conventions",
+    "Continue to keep live Worker relay UNVERIFIED and physical two-phone call UNKNOWN_NOT_PROVEN"
   ]
 }
