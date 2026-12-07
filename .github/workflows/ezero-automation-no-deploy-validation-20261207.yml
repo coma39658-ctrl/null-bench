@@ -11,6 +11,7 @@ on:
       - 'tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs'
       - 'tests/ezero_pr266_signal_envelope_static_contract_20261207.cjs'
       - '.github/workflows/ezero-automation-no-deploy-validation-20261207.yml'
+      - 'docs/ezero/AUTOMATION_EVIDENCE_LEDGER.md'
 
 permissions:
   contents: read
