@@ -10,6 +10,8 @@ on:
       - 'tests/ezero_pr266_origin_isolation_contract_20261206.cjs'
       - 'tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs'
       - 'tests/ezero_pr266_signal_envelope_static_contract_20261207.cjs'
+      - 'scripts/ezero_safe_worktree_router_20261207.sh'
+      - 'tests/ezero_safe_worktree_router_contract_20261207.cjs'
       - '.github/workflows/ezero-automation-no-deploy-validation-20261207.yml'
       - 'docs/ezero/AUTOMATION_EVIDENCE_LEDGER.md'
 
@@ -40,7 +42,11 @@ jobs:
           node --check tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
           node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
           node --check tests/ezero_pr266_signal_envelope_static_contract_20261207.cjs
+          node --check tests/ezero_safe_worktree_router_contract_20261207.cjs
+          bash -n scripts/ezero_safe_worktree_router_20261207.sh
       - name: Verify PR266 origin isolation contract
         run: node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
       - name: Verify synthetic signal envelope matches Worker contract
         run: node tests/ezero_pr266_signal_envelope_static_contract_20261207.cjs
+      - name: Verify safe non-destructive worktree router
+        run: node tests/ezero_safe_worktree_router_contract_20261207.cjs
