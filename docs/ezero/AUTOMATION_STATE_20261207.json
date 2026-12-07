@@ -3,7 +3,7 @@
   "project": "E-ZERO",
   "repository": "coma39658-ctrl/null-bench",
   "automation_branch": "ezero-automation-verification-20261207",
-  "last_recorded_commit": "f7f5498a085ead6a16f1347f754a977c7e428a4d",
+  "last_recorded_commit": "04d6b9229229f9e758c7c4568fb10d1720484727",
   "resume_policy": {
     "fetch_latest_branch_and_checkpoint_before_work": true,
     "preserve_prior_work_and_device_state": true,
@@ -29,18 +29,23 @@
     "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN",
     "no_deploy_workflow_file_verified": true,
     "no_deploy_workflow_run": {
-      "id": 47880427814,
-      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47880427814",
+      "id": 47882426319,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882426319",
       "result": "PASS"
     },
     "safe_worktree_router_script": "scripts/ezero_safe_worktree_router_20261207.sh",
     "safe_worktree_router_static_contract": "PASS",
     "read_only_resume_inspector_script": "scripts/ezero_readonly_resume_inspector_20261207.sh",
-    "read_only_resume_inspector_static_contract": "ADDED_VALIDATION_PENDING"
+    "read_only_resume_inspector_static_contract": "PASS",
+    "read_only_resume_inspector_ci_run": {
+      "id": 47882426319,
+      "url": "https://github.com/coma39658-ctrl/null-bench/actions/runs/47882426319",
+      "result": "PASS"
+    }
   },
   "next_steps": [
-    "Run the no-deploy CI validation for the read-only resume inspector and record its exact result",
-    "At local Termux session, inspect current folder and git worktree list before sourcing the separate safe router",
+    "Run the read-only resume inspector locally in Termux to verify its output against the user's actual local worktree and checkpoint",
+    "Only after read-only inspection, consider the separate safe worktree router; local folder routing remains unverified until observed on-device",
     "Keep live Worker relay UNVERIFIED and real two-phone audio/video UNKNOWN_NOT_PROVEN",
     "Do not merge, deploy, alter Cloudflare/Render, or modify device/browser identity state without separate explicit approval"
   ]
