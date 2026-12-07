@@ -1,0 +1,30 @@
+{
+  "schema_version": 1,
+  "project": "E-ZERO",
+  "repository": "coma39658-ctrl/null-bench",
+  "automation_branch": "ezero-automation-verification-20261207",
+  "last_recorded_commit": "ac8428b1d4d8eb72ee45922d8b3976e2475c8372",
+  "resume_policy": {
+    "fetch_latest_branch_and_checkpoint_before_work": true,
+    "preserve_prior_work_and_device_state": true,
+    "never_delete_or_move_existing_worktrees": true,
+    "no_merge_or_deploy_without_separate_explicit_approval": true,
+    "no_cloudflare_render_or_environment_mutation_without_separate_explicit_approval": true
+  },
+  "evidence": {
+    "worker_source_path": "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js",
+    "worker_envelope_contract": ["kind", "callId", "signalId", "payload"],
+    "answer_requires": ["inReplyToSignalId matching host offer signalId"],
+    "smoke_envelope_source_updated": true,
+    "static_contract_added": true,
+    "no_deploy_validation_workflow_added": true,
+    "live_worker_relay": "UNVERIFIED",
+    "real_two_phone_audio_video": "UNKNOWN_NOT_PROVEN"
+  },
+  "next_steps": [
+    "Verify current branch head and all newly committed files",
+    "Run only no-deploy static validation through push-triggered workflow",
+    "Record exact workflow run and commit in append-only evidence ledger",
+    "Add safe non-destructive worktree routing helper after reviewing repository conventions"
+  ]
+}
