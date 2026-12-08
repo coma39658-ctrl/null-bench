@@ -19,7 +19,8 @@ const MAX_FRIENDS=50, MAX_CLIENTS=8;
 const HELLO_MS=20000, COOLDOWN_MS=30000, REPLAY_MS=600000;
 const ROUTE=/^\/v1\/trusted\/([a-f0-9]{64})$/;
 const ALLOWED_ORIGINS = new Set([
-  "https://ezero-saved-friend-inbox-pr261-staging.onrender.com"
+  "https://ezero-saved-friend-inbox-pr261-staging.onrender.com",
+  "https://ezero-connect-clean-preview-20261120.onrender.com"
 ]);
 const originAllowed = origin => typeof origin === "string" && ALLOWED_ORIGINS.has(origin);
 const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html";
