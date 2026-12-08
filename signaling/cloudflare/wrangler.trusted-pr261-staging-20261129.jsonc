@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-trusted-inbox-pr261-staging-20261129",
+  "main": "src/trusted_inbox_pr261_staging_v1.js",
+  "compatibility_date": "2026-11-06",
+  "workers_dev": true,
+  "vars": {
+    "PUBLIC_ORIGIN": "https://ezero-saved-friend-inbox-pr261-staging.onrender.com"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "TRUSTED_INBOXES", "class_name": "TrustedInbox" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["TrustedInbox"] }
+  ]
+}

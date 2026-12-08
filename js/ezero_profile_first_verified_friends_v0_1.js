@@ -178,15 +178,40 @@ window.addEventListener("storage",e=>{
  if(e.key===PROFILE){paint();void verifyProfile();}
 });
 const validFriendName=v=>cleanName(v).length>0;
-function persistFriend(fp,peer){
+async function fingerprintForSpki(value){
+ if(typeof value!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(value))return "";
+ try{
+   const base64=value.replace(/-/g,"+").replace(/_/g,"/");
+   const binary=atob(base64+"=".repeat((4-base64.length%4)%4));
+   const bytes=Uint8Array.from(binary,ch=>ch.charCodeAt(0));
+   if(bytes.length<50||bytes.length>140)return "";
+   const digest=await crypto.subtle.digest("SHA-256",bytes);
+   return Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+ }catch(_){return "";}
+}
+async function persistFriend(fp,peer){
  if(!pairApproved()||!FP.test(fp)||
     window.EZERO_FRIEND_ACCESS?.isBlocked?.(fp)===true)return false;
  const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
  const verifiedLive=transport?.connected()===true&&transport.peerFingerprint()===fp;
  if(!verifiedLive&&proofFingerprint!==fp)return false;
  let items=[];
- try{const v=JSON.parse(localStorage.getItem(FRIENDS)||"[]");
-   if(Array.isArray(v))items=v.filter(row=>row&&FP.test(row.fp)&&validFriendName(row.name));
+ try{
+   const raw=localStorage.getItem(FRIENDS);
+   if(raw!==null){
+     const v=JSON.parse(raw);
+     if(!Array.isArray(v)||v.length>50)throw Error("BAD_FRIEND_STORE");
+     const seen=new Set();
+     for(const row of v){
+       if(!row||typeof row!=="object"||Array.isArray(row)||
+          !FP.test(row.fp)||typeof row.name!=="string"||
+          !validFriendName(row.name)||row.name.length>40||seen.has(row.fp)||
+          (row.spki!==undefined&&
+           (typeof row.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(row.spki))))
+         throw Error("BAD_FRIEND_STORE");
+       seen.add(row.fp);items.push(row);
+     }
+   }
  }catch(_){return false;}
  const existing=items.find(row=>row.fp===fp);
  const receivedName=cleanName(peer?.name);
@@ -203,15 +228,17 @@ function persistFriend(fp,peer){
  const avatar=typeof peer?.avatar==="string"&&peer.avatar.length<=12000&&
    (peer.avatar===""||PHOTO.test(peer.avatar))?peer.avatar:
    (typeof existing?.avatar==="string"?existing.avatar:"");
- const identitySpki=typeof existing?.spki==="string"&&
-   /^[A-Za-z0-9_-]{50,240}$/.test(existing.spki)?existing.spki:"";
+ const incomingSpki=typeof peer?.spki==="string"?peer.spki:"";
+ const identitySpki=incomingSpki||(typeof existing?.spki==="string"?existing.spki:"");
+ if(!identitySpki||await fingerprintForSpki(identitySpki)!==fp)return false;
+ if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)return false;
  if(lastAutoPeer===fp&&existing?.name===newName&&
     (existing?.profileName||"")===profileName&&
     existing?.nickname===explicitAlias&&
     (existing?.avatar||"")===(avatar||""))return true;
  const next=items.filter(row=>row.fp!==fp);
- next.unshift({fp,name:newName,profileName,nickname:explicitAlias,
-   ...(identitySpki?{spki:identitySpki,identityVersion:2}:{}),
+ next.unshift({...existing,fp,name:newName,profileName,nickname:explicitAlias,
+   spki:identitySpki,identityVersion:existing?.identityVersion??2,
    ...(avatar?{avatar}:{})});
  if(next.length>50)next.length=50;
  try{localStorage.setItem(FRIENDS,JSON.stringify(next));}
@@ -230,23 +257,23 @@ document.addEventListener("ezero:peer-signed-verified",e=>{
  if((pairIntent.role==="sender"&&d.signalType!=="answer")||
     (pairIntent.role==="recipient"&&d.signalType!=="offer"))return;
  proofFingerprint=d.peerFingerprint;
- persistFriend(d.peerFingerprint,null);
+ void persistFriend(d.peerFingerprint,{spki:d.peerSpki});
 });
-function afterConnected(){
+async function afterConnected(){
  if(!pairApproved())return;
  const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
  if(transport?.connected()!==true)return;
  const fp=transport.peerFingerprint();
- if(FP.test(fp))persistFriend(fp,
+ if(FP.test(fp))await persistFriend(fp,
    pendingPeerProfile?.peerFingerprint===fp?pendingPeerProfile:null);
 }
 document.addEventListener("ezero:channel-state",e=>{
- if(e.detail?.connected)afterConnected();
+ if(e.detail?.connected)void afterConnected();
  else{lastAutoPeer="";pairIntent=null;
    proofFingerprint=null;pendingPeerProfile=null;}
 });
 document.addEventListener("ezero:call-status",e=>{
- if(e.detail?.stage==="connected")afterConnected();
+ if(e.detail?.stage==="connected")void afterConnected();
  else if(["idle","micDenied","iceNoRoute","signalInvalid",
           "fingerprintMismatch","failed"].includes(e.detail?.stage))
    {pairIntent=null;proofFingerprint=null;pendingPeerProfile=null;}
@@ -265,7 +292,7 @@ document.addEventListener("ezero:profile-received",e=>{
    name:cleanName(d.name),avatar:d.avatar};
  if(transport?.connected()===true&&
     transport.peerFingerprint()===d.peerFingerprint)
-   persistFriend(d.peerFingerprint,pendingPeerProfile);
+   void persistFriend(d.peerFingerprint,pendingPeerProfile);
 });
 $("language")?.addEventListener("change",paint);
 paint();void verifyProfile();

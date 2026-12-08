@@ -1,9 +1,11 @@
-/* E-ZERO saved-device identity v0.1 (isolated branch).
+/* E-ZERO saved-device identity v0.2 (isolated branch).
  * An opt-in, non-extractable P-256 private CryptoKey is persisted only in
  * browser-origin IndexedDB. Never place private keys in localStorage, URLs,
  * signaling payloads, QR codes or server data.
  *
  * This is a local trusted-device prerequisite, NOT a remote call inbox.
+ * Existing identities are immutable: saves are idempotent for the same key
+ * and fail closed if a different or unverifiable record already exists.
  */
 (() => {
   "use strict";
@@ -64,25 +66,95 @@
     r.keys.publicKey.usages?.includes("verify")&&
     (r.permanentProof===undefined||
       (typeof r.permanentProof==="string"&&/^[A-Za-z0-9_-]{80,120}$/.test(r.permanentProof)));
+  async function saveOnlyIfEmptyOrSame(row){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      let failure=null,settled=false;
+      const finish=(ok,value)=>{
+        if(settled)return;
+        settled=true;
+        try{db.close();}catch(_){}
+        ok?resolve(value):reject(value);
+      };
+      try{
+        const tx=db.transaction(STORE_NAME,"readwrite");
+        const store=tx.objectStore(STORE_NAME);
+        const request=store.get(KEY);
+        request.onerror=()=>{failure=Error("STORAGE_TRANSACTION_FAILED");};
+        request.onsuccess=()=>{
+          const current=request.result;
+          if(current!==undefined){
+            if(!validRecord(current)){
+              failure=Error("EXISTING_IDENTITY_UNVERIFIED");
+              try{tx.abort();}catch(_){}
+              return;
+            }
+            if(current.spki!==row.spki||current.fingerprint!==row.fingerprint){
+              failure=Error("IDENTITY_ALREADY_EXISTS");
+              try{tx.abort();}catch(_){}
+              return;
+            }
+            // Same identity: preserve the exact saved key and permanent proof.
+            return;
+          }
+          try{store.put(row,KEY);}catch(_){
+            failure=Error("STORAGE_TRANSACTION_FAILED");
+            try{tx.abort();}catch(__){}
+          }
+        };
+        tx.oncomplete=()=>finish(true,true);
+        tx.onerror=()=>finish(false,failure||Error("STORAGE_TRANSACTION_FAILED"));
+        tx.onabort=()=>finish(false,failure||Error("STORAGE_TRANSACTION_FAILED"));
+      }catch(_){finish(false,Error("STORAGE_TRANSACTION_FAILED"));}
+    });
+  }
+  async function saveProofAtomically(proof){
+    const db=await openDb();
+    return new Promise((resolve,reject)=>{
+      let failure=null,settled=false;
+      const finish=(ok,value)=>{
+        if(settled)return;
+        settled=true;
+        try{db.close();}catch(_){}
+        ok?resolve(value):reject(value);
+      };
+      try{
+        const tx=db.transaction(STORE_NAME,"readwrite");
+        const store=tx.objectStore(STORE_NAME);
+        const request=store.get(KEY);
+        request.onerror=()=>{failure=Error("STORAGE_TRANSACTION_FAILED");};
+        request.onsuccess=()=>{
+          const current=request.result;
+          if(!validRecord(current)){
+            failure=Error("DEVICE_IDENTITY_NOT_SAVED");
+            try{tx.abort();}catch(_){}
+            return;
+          }
+          try{store.put({...current,permanentProof:proof},KEY);}
+          catch(_){failure=Error("STORAGE_TRANSACTION_FAILED");try{tx.abort();}catch(__){}}
+        };
+        tx.oncomplete=()=>finish(true,true);
+        tx.onerror=()=>finish(false,failure||Error("STORAGE_TRANSACTION_FAILED"));
+        tx.onabort=()=>finish(false,failure||Error("STORAGE_TRANSACTION_FAILED"));
+      }catch(_){finish(false,Error("STORAGE_TRANSACTION_FAILED"));}
+    });
+  }
   window.EZERO_DEVICE_IDENTITY_STORE=Object.freeze({
     async read(){
       const row=await transaction("readonly","get");
-      return validRecord(row)?row:null;
+      if(row===null)return null;
+      if(!validRecord(row))throw Error("SAVED_DEVICE_IDENTITY_INVALID");
+      return row;
     },
     async save(keys,spki,fingerprint){
-      const current=await transaction("readonly","get");
-      const sameIdentity=current?.spki===spki&&current?.fingerprint===fingerprint;
-      const row={v:1,keys,spki,fingerprint,
-        ...(sameIdentity&&current?.permanentProof?{permanentProof:current.permanentProof}:{})};
+      const row={v:1,keys,spki,fingerprint};
       if(!validRecord(row))throw Error("INVALID_DEVICE_IDENTITY");
-      return transaction("readwrite","put",row);
+      return saveOnlyIfEmptyOrSame(row);
     },
     async savePermanentProof(proof){
       if(typeof proof!=="string"||!/^[A-Za-z0-9_-]{80,120}$/.test(proof))
         throw Error("INVALID_PERMANENT_PROOF");
-      const current=await transaction("readonly","get");
-      if(!validRecord(current))throw Error("DEVICE_IDENTITY_NOT_SAVED");
-      return transaction("readwrite","put",{...current,permanentProof:proof});
+      return saveProofAtomically(proof);
     },
     async forget(){return transaction("readwrite","delete");}
   });

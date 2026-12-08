@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0b3426">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' wss://ezero-browser-signaling-pilot.coma39658.workers.dev wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<meta name="ezero-build-id" content="source-pr262-v1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self' wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev wss://ezero-browser-signaling-pilot.coma39658.workers.dev wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
 <title>E-ZERO Secure Connect — Unified Public Beta</title>
 <meta name="robots" content="noindex,nofollow">
 <meta name="description" content="E-ZERO Secure Connect — one green page for QR call invitations, one accept, and experimental WebRTC audio/video.">
@@ -18,6 +19,7 @@
 <meta name="apple-mobile-web-app-title" content="E-ZERO Test">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./secure-connect-staging.webmanifest">
+<link rel="stylesheet" href="./css/ezero_safe_update_pr262_staging_20261130.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_live_p2p_v0_1.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_one_tap_qr_v0_1.css">
 <link rel="stylesheet" href="./css/ezero_secure_connect_modern_communications_v0_3.css?v=20261105forest1">
@@ -32,6 +34,7 @@
 <script defer src="./js/vendor/jsQR-1.4.0.LICENSE.js"></script>
 <script defer src="./js/vendor/jsQR-1.4.0.js"></script>
 <script defer src="./js/ezero_secure_connect_device_identity_v0_1.js?v=20261106stage1"></script>
+<script defer src="./js/ezero_signed_call_challenge_v2_staging_20261130.js?v=20261130v2challenge1"></script>
 <script defer src="./js/ezero_saved_friend_stage_engine_v0_1.js?v=20261106stage1"></script>
 <script defer src="./js/ezero_secure_connect_simple_near_far_v0_1.js"></script>
 <script defer src="./js/ezero_secure_connect_contacts_staging_v0_1.js"></script>
@@ -41,12 +44,12 @@
 <script defer src="./js/ezero_secure_connect_peer_profile_staging_v0_1.js?v=20261106profile3"></script>
 <script defer src="./js/ezero_profile_first_verified_friends_v0_1.js?v=20261116profilegate1"></script>
 <script defer src="./js/ezero_saved_friend_stage_people_v0_1.js?v=20261116savefriend1"></script>
-<script defer src="./js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js"></script>
-<script defer src="./js/ezero_trusted_stage_signaling_v0_1.js?v=20261116pendingqr1"></script>
+<script defer src="./js/ezero_auto_signaling_config_pr261_staging_20261129.js"></script>
+<script defer src="./js/ezero_trusted_stage_signaling_v0_1.js?v=20261201wsdiag2"></script>
 <script defer src="./js/ezero_trusted_stage_one_request_v0_1.js?v=20261116pendingqr1"></script>
 <script defer src="./js/ezero_trusted_inbox_stage_config_20261106.js?v=20261106stage1"></script>
 <script defer src="./js/ezero_trusted_friend_foreground_client_candidate_v0_1.js?v=20261106stage1"></script>
-<script defer src="./js/ezero_trusted_friends_controls_candidate_v0_1.js?v=20261118inboxactive1"></script>
+<script defer src="./js/ezero_trusted_friends_controls_candidate_v0_1.js?v=20261201errcode1"></script>
 <script defer src="./js/ezero_signed_media_evidence_v0_1.js?v=20261106proof1"></script>
 <script defer src="./js/ezero_evidence_recording_controls_v0_1.js?v=20261106proof1"></script>
 <script defer src="./js/ezero_secure_connect_quick_nav_stage_v0_1.js?v=20261106profile3"></script>
@@ -56,6 +59,7 @@
 <script defer src="./js/ezero_language_preference_staging_20261118.js?v=20261118lang1"></script>
 <script defer src="./js/ezero_simple_home_staging_20261113.js?v=20261118cleanhome1"></script>
 <script defer src="./js/ezero_permanent_identity_qr_staging_20261118.js?v=20261118qr1"></script>
+<script defer src="./js/ezero_safe_update_pr262_staging_20261130.js"></script>
 </head>
 <body class="communication-page ezero-one-lab">
 <div class="shell">
@@ -74,6 +78,10 @@
     <option value="ur">اردو</option><option value="en">English</option><option value="ar">العربية</option>
   </select></label>
 </header>
+<section class="ezero-safe-update-wrap" aria-label="E-ZERO safe update">
+  <button type="button" id="ezeroSafeUpdateButton" class="ezero-safe-update-button">محفوظ اپڈیٹ چیک کریں</button>
+  <p id="ezeroSafeUpdateStatus" class="ezero-safe-update-status" role="status" aria-live="polite">اپڈیٹ سے پہلے شناخت اور محفوظ دوستوں کی جانچ ہوگی۔</p>
+</section>
 <main>
 <section id="ezeroUnifiedCard" class="ezero-unified-card" aria-labelledby="ezeroUnifiedHeading">
   <div class="ezero-unified-heading"><span class="ezero-unified-label">E-ZERO · SECURE CONNECT</span>
