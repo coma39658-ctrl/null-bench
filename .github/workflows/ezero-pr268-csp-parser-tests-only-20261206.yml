@@ -1,0 +1,62 @@
+name: E-ZERO PR268 CSP parser tests only
+
+on:
+  push:
+    branches:
+      - ezero-pr262-csp-parser-fix-20261206
+    paths:
+      - 'tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs'
+      - '.github/workflows/ezero-pr268-csp-parser-tests-only-20261206.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr268-csp-parser-tests-only
+  cancel-in-progress: true
+
+jobs:
+  csp-parser-regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout test branch only
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr262-csp-parser-fix-20261206
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Syntax check CSP contract
+        run: node --check tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
+      - name: Run CSP parser regression contract
+        run: node tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
+      - name: Read-only signaling Worker health and Origin gates
+        env:
+          WORKER_BASE: https://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev
+          ALLOWED_ORIGIN: https://ezero-saved-friend-inbox-pr261-staging.onrender.com
+        run: |
+          set -euo pipefail
+          ROOM=$(printf 'A%.0s' {1..32})
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/ezero-worker-health.json --write-out "%{http_code}" "$WORKER_BASE/v1/health")
+          echo "SIGNALING_HEALTH_HTTP_STATUS=$HEALTH_CODE"
+          test "$HEALTH_CODE" = "200"
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/ezero-worker-health.json","utf8")); if(x.status!=="ok" || x.purpose!=="signaling-only") process.exit(1); console.log("SIGNALING_HEALTH_JSON: PASS")'
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$WORKER_BASE/v1/rooms/$ROOM")
+          echo "SIGNALING_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
+          test "$INVALID_CODE" = "403"
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$WORKER_BASE/v1/rooms/$ROOM")
+          echo "SIGNALING_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
+          test "$ALLOWED_CODE" = "426"
+          PHONE_PREVIEW_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-connect-clean-preview-20261120.onrender.com" "$WORKER_BASE/v1/rooms/$ROOM")
+          echo "PR266_PHONE_PREVIEW_ORIGIN_HTTP_STATUS=$PHONE_PREVIEW_CODE"
+          test "$PHONE_PREVIEW_CODE" = "403"
+          echo "PR266_PREVIEW_ORIGIN_MISMATCH_REPRODUCED: PASS (origin is not in PR261 Worker allowlist)"
+          echo "READ_ONLY_SIGNALING_WORKER_HEALTH_AND_ORIGIN_GATES: PASS"
+      - name: Run synthetic two-peer WebSocket signaling relay smoke
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
