@@ -1,0 +1,84 @@
+name: E-ZERO PR266 isolated signaling Worker deploy
+# Manual dispatch only. No push-triggered Cloudflare deployments; never deploys PR261 or production.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-signaling-worker-deploy
+  cancel-in-progress: false
+
+jobs:
+  static-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-origin-isolation-fix-20261206
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate PR266 isolated Worker contract
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node --check tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
+  deploy-pr266-worker:
+    needs: static-contract
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-origin-isolation-fix-20261206
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify Cloudflare credentials exist without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only PR266 isolated signaling Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.signaling-pr266-staging-20261206.jsonc
+      - name: Verify PR266 Worker health and strict Origin gates
+        env:
+          BASE: https://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev
+          ALLOWED_ORIGIN: https://ezero-connect-clean-preview-20261120.onrender.com
+        run: |
+          set -euo pipefail
+          ROOM=$(printf 'B%.0s' {1..32})
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/health.json --write-out "%{http_code}" "$BASE/v1/health")
+          echo "PR266_HEALTH_HTTP_STATUS=$HEALTH_CODE"
+          test "$HEALTH_CODE" = "200"
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="signaling-only")process.exit(1);console.log("PR266_HEALTH_JSON_PASS")'
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
+          echo "PR266_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
+          test "$INVALID_CODE" = "403"
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/rooms/$ROOM")
+          echo "PR266_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
+          test "$ALLOWED_CODE" = "426"
+      - name: Run synthetic two-peer signaling relay smoke
+        env:
+          EZERO_PR266_ORIGIN: https://ezero-connect-clean-preview-20261120.onrender.com
+          EZERO_PR266_WS_BASE: wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs

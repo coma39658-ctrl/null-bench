@@ -1,7 +1,7 @@
-/* PR261 isolated Render preview WebRTC signaling only. Production remains disabled. */
+/* PR266 isolated Render preview WebRTC signaling only. Production remains disabled. */
 window.EZERO_AUTO_SIGNALING_CONFIG=Object.freeze({
   enabled:true,
-  websocketOrigin:"wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev",
-  version:"pr261-isolated-signaling-20261129",
+  websocketOrigin:"wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev",
+  version:"pr266-origin-isolated-signaling-20261206",
   maximumRoomMinutes:10
 });
