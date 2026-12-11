@@ -138,7 +138,7 @@ linked_documents(privacy_html, PRIVACY)
 # Keep strict Origin isolation. Replace ONLY this copy's CSP allowlist,
 # never relax the existing production GitHub Pages signaling policy.
 old_ws = "wss://ezero-browser-signaling-pilot.coma39658.workers.dev"
-new_ws = "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+new_ws = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"
 pr156_ws = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
 if call_html.count(old_ws) != 1 or call_html.count(pr156_ws) != 1:
     raise RuntimeError("Unexpected PR261 signaling CSP: fail closed")
@@ -266,20 +266,20 @@ if not (OUT / "secure-connect-staging.webmanifest").is_file():
 if "enabled:true" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("Isolated PR261 staging inbox must remain enabled")
 signaling_config = OUT / "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
-signaling_endpoint = "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+signaling_endpoint = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"
 pr156_signaling_endpoint = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
 if not signaling_config.is_file() or signaling_endpoint not in signaling_config.read_text():
-    raise RuntimeError("Dedicated PR261 signaling Worker not bound in browser config")
+    raise RuntimeError("Dedicated PR266 signaling Worker not bound in browser config")
 if pr156_signaling_endpoint in (OUT / CALL).read_text():
     raise RuntimeError("PR156 signaling endpoint must not be published in PR261 preview")
 if signaling_endpoint not in (OUT / CALL).read_text():
-    raise RuntimeError("Dedicated PR261 signaling WSS missing from browser CSP")
+    raise RuntimeError("Dedicated PR266 signaling WSS missing from browser CSP")
 if "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / CALL).read_text():
     raise RuntimeError("PR261 signed inbox WSS missing from browser CSP")
 if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" in (OUT / CALL).read_text():
     raise RuntimeError("Legacy PR156 inbox fallback must not be published in PR261 preview")
 if "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("PR261 signed inbox WSS missing from browser config")
-if "wss://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev" not in (OUT / CALL).read_text():
-    raise RuntimeError("Dedicated PR261 signaling WSS missing from preview Content Security Policy")
+if "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev" not in (OUT / CALL).read_text():
+    raise RuntimeError("Dedicated PR266 signaling WSS missing from preview Content Security Policy")
 print(f"STAGING_STATIC_BUNDLE_PASS files={len(result_files)} commit={short}")

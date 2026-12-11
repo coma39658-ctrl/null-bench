@@ -36,11 +36,18 @@ assert.equal(signalingConfig.main,"src/worker_pr261_signed_call_challenge_v2_202
 assert.equal(signalingConfig.vars.PUBLIC_ORIGIN,origin);
 assert.equal(signalingConfig.durable_objects.bindings[0].name,"ROOMS");
 assert.equal(signalingConfig.durable_objects.bindings[0].class_name,"SignalRoom");
-assert.ok(signalingWorkerConfig.includes('websocketOrigin:"'+signalingEndpoint+'"'));
+const pr266SignalingEndpoint="wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev";
+const previewOrigin="https://ezero-connect-clean-preview-20261120.onrender.com";
+const pr266Config=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.signaling-pr266-staging-20261206.jsonc","utf8"));
+assert.equal(pr266Config.name,"ezero-browser-signaling-pr266-staging-20261206");
+assert.equal(pr266Config.vars.PUBLIC_ORIGIN,previewOrigin);
+assert.ok(signalingWorkerConfig.includes('websocketOrigin:"'+pr266SignalingEndpoint+'"'));
+assert.ok(!signalingWorkerConfig.includes(signalingEndpoint),"page config must no longer target the PR261 signaling Worker");
+assert.ok(page.includes(pr266SignalingEndpoint),"CSP must allow the PR266 signaling Worker");
 assert.ok(page.includes("./js/ezero_auto_signaling_config_pr261_staging_20261129.js"));
 assert.ok(!page.includes("./js/ezero_auto_signaling_config_pr156_preview_v2_20261116.js"));
 assert.ok(page.includes(pr156Signaling),"Source CSP retains PR156 endpoint for controlled source rollback");
-assert.ok(builder.includes('new_ws = "'+signalingEndpoint+'"'));
+assert.ok(builder.includes('new_ws = "'+pr266SignalingEndpoint+'"'));
 assert.ok(builder.includes('pr156_ws = "'+pr156Signaling+'"'));
 assert.ok(builder.includes("call_html = call_html.replace(pr156_ws, \"\", 1)"));
 assert.ok(!builder.includes("tests/ezero_pr156_preview_trusted_inbox_origin_contract_20261118.cjs"),
