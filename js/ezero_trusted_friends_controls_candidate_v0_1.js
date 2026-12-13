@@ -27,7 +27,7 @@
        firstQr:"پہلے دو موبائلوں پر QR سے ایک کامیاب کال کریں اور دونوں طرف دوست محفوظ کریں؛ پھر یہ بٹن دبائیں۔",
        missingIdentity:"اس فون کی محفوظ شناخت دستیاب نہیں۔ QR سے دوبارہ تصدیق کرکے دوست محفوظ کریں۔",
       ownerOn:"✓ یہ صفحہ محفوظ دوستوں کی کال وصول کرنے کے لیے تیار ہے (پس منظر میں نہیں)۔",
-      trusted:"دوست کی کال کی اجازت محفوظ کرنے کی درخواست بھیجی گئی۔",
+      trusted:"✓ سرور نے دوست کی کال کی اجازت محفوظ کردی۔",
       untrusted:"دوست کی کال کی اجازت واپس لینے کی درخواست بھیجی گئی۔",
       preparing:"نئی محفوظ دعوت تیار کی جارہی ہے۔",
       sent:"درخواست سرور کو بھیجی؛ دوست کے فون پر پہنچنے کی تصدیق باقی ہے۔",
@@ -44,7 +44,7 @@
        firstQr:"First complete one QR call on both phones and save each other as friends; then enable incoming calls.",
        missingIdentity:"Saved device identity unavailable. Verify again with QR and save the friend.",
       ownerOn:"✓ This foreground page can receive trusted invitations.",
-      trusted:"Trust registration request sent.",untrusted:"Revocation request sent.",
+      trusted:"✓ Server confirmed call permission.",untrusted:"Revocation request sent.",
       preparing:"Preparing a fresh signed invitation.",
       sent:"Request sent; delivery to recipient not confirmed.",
       delivered:"✓ Delivered to recipient's open page, not accepted or connected.",
@@ -59,7 +59,7 @@
        firstQr:"أجرِ مكالمة QR ناجحة أولاً واحفظ الصديق على الجهازين، ثم فعّل استقبال المكالمات.",
        missingIdentity:"هوية الجهاز المحفوظة غير متاحة؛ أعد التحقق عبر QR واحفظ الصديق.",
        ownerOn:"✓ يمكن لهذه الصفحة المفتوحة استقبال دعوات موثوقة.",
-      trusted:"أُرسل طلب تسجيل الثقة.",untrusted:"أُرسل طلب الإلغاء.",
+      trusted:"✓ أكد الخادم حفظ إذن الاتصال.",untrusted:"أُرسل طلب الإلغاء.",
       preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
       failed:"لم تصل الدعوة. استخدم QR أو رابط المشاركة.",
@@ -105,6 +105,7 @@
       // This is an EXPLICIT user click and only opens the existing
       // validated invitation. The next page still requires Accept.
       if(api.safeInvite(selected.invite,selected.kind)){
+        document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:selected.from}}));
         if(window.EZERO_AUTO_CALL?.openInvite(selected.invite)!==true)
           status("failed",true);
       }
@@ -120,6 +121,7 @@
     const item=contacts().find(x=>x.fp===fp);
     if(!item)return false;
     pending={fp:item.fp,kind};
+    document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:item.fp}}));
     pendingTimer=setTimeout(()=>{
       if(pending){clearPending();status("failed",true);}
     },30000);

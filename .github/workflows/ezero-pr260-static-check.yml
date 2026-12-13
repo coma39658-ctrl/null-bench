@@ -1,0 +1,35 @@
+name: E-ZERO PR260 Permanent QR Static Gate
+on:
+  push:
+    branches:
+      - ezero-pr156-permanent-qr-consent-5symbol-staging-20261129
+  pull_request:
+    branches:
+      - ezero-pr156-render-preview-20261116
+jobs:
+  permanent-qr-static:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax
+        run: node --check js/ezero_permanent_identity_qr_staging_20261118.js
+      - name: Consent and pairing contract
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const s = fs.readFileSync('js/ezero_permanent_identity_qr_staging_20261118.js','utf8');
+          const save = s.slice(s.indexOf('async function saveFriend('), s.indexOf('document.addEventListener("ezero:friend-verification"'));
+          const checks = {
+            save_does_not_auto_grant_calls: !save.includes('setFriendTrust('),
+            explicit_call_permission_handler: s.includes('allowCallsButton.addEventListener("click"'),
+            symmetric_fingerprint_sort: s.includes('[local.fingerprint,peerFingerprint].sort()'),
+            camera_scan_displays_pair_code: s.includes('pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);pairCode.hidden=false;allowCallsButton.hidden=true;'),
+            ezero2_signature_verification: s.includes('await verifyProof(row,parts[3])'),
+            local_friend_saved_event: s.includes('ezero:friend-local-saved')
+          };
+          for (const [name,ok] of Object.entries(checks)) console.log((ok?'PASS ':'FAIL ')+name);
+          if (Object.values(checks).some(x=>!x)) process.exit(1);
+          NODE

@@ -80,6 +80,8 @@
     if(!["audio","video"].includes(button.dataset.modernSelect))continue;
     button.addEventListener("click",()=>{
       callIntent=button.dataset.modernSelect;
+      const modeRadio=document.querySelector('input[name="mode"][value="'+callIntent+'"]');
+      if(modeRadio){modeRadio.checked=true;modeRadio.dispatchEvent(new Event("change",{bubbles:true}));}
       resetSelection();
       const auto=$("ezeroAutoPilot");
       if(auto?.hidden===false && $("ezeroAutoIncoming").hidden &&
