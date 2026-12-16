@@ -202,7 +202,7 @@ export class TrustedInbox extends DurableObject {
           return c?.role==="caller"&&c.fp===msg.from&&
             c.target===a.fp&&c.pendingAck===msg.callId;
         });
-        if(!caller){diag("receipt_rejected","owner","UNKNOWN_RECEIPT");return send(ws,{t:"error",code:"UNKNOWN_RECEIPT");}
+        if(!caller){diag("receipt_rejected","owner","UNKNOWN_RECEIPT");return send(ws,{t:"error",code:"UNKNOWN_RECEIPT"});}
         const callerState=attach(caller);
         caller.serializeAttachment({...callerState,pendingAck:null});
         send(caller,{t:"delivered-to-active-tab",callId:msg.callId});
@@ -264,6 +264,7 @@ export class TrustedInbox extends DurableObject {
       send(ws,{t:"error",code:"DELIVERY_FAILED"});
       return;
     }
+    diag("invite_forwarded","caller");
     // A WebSocket frame being queued is not an application receipt.
     // Await one owner-browser 'received' message for this exact callId.
 
