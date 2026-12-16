@@ -40,23 +40,40 @@ jobs:
           fi
           node - <<'NODE'
           const fs=require("node:fs");
-          const allowedStages=new Set(["origin_rejected","challenge_sent","hello_rejected","owner_authenticated","caller_authenticated","caller_not_trusted","trust_updated","invite_received","invite_rejected","invite_forward_failed","invite_forwarded","receipt_rejected","delivery_ack_sent","socket_closed","socket_error"]);
+          const allowedStages=new Set([
+            "origin_rejected","challenge_sent","hello_rejected","protocol_rejected",
+            "owner_authenticated","caller_authenticated","caller_not_trusted",
+            "trust_updated","invite_received","invite_rejected","invite_forward_failed",
+            "invite_forwarded","receipt_rejected","delivery_ack_sent","socket_closed","socket_error"
+          ]);
           const allowedRoles=new Set(["pending","owner","caller","unknown"]);
-          const allowedCodes=new Set(["BAD_ORIGIN","BAD_HELLO","BAD_PROOF","NOT_TRUSTED","RECIPIENT_OFFLINE","BAD_INVITE","DELIVERY_FAILED","REPLAY","COOLDOWN","BAD_RECEIPT","SOCKET_ERROR"]);
+          const allowedCodes=new Set([
+            "BAD_SIZE","BAD_JSON","BAD_RECEIPT","UNKNOWN_RECEIPT","BAD_FRIEND",
+            "FRIENDS_LIMIT","UNSUPPORTED","BAD_INVITE","ONE_CALL_PER_SOCKET",
+            "RECIPIENT_OFFLINE","REPLAY","COOLDOWN","DELIVERY_FAILED","REVOKED","AUTH_REJECTED"
+          ]);
           let count=0, malformed=0;
-          for(const line of fs.readFileSync("/tmp/pr261-tail.jsonl","utf8").split(/\r?\n/)){
+          function candidates(value){
+            if(Array.isArray(value)) return value.flatMap(candidates);
+            if(typeof value==="string"){
+              try{return candidates(JSON.parse(value));}catch{return [];}
+            }
+            return value&&typeof value==="object"?[value]:[];
+          }
+          for(const line of fs.readFileSync("/tmp/pr261-tail.jsonl","utf8").split(/\\r?\\n/)){
             if(!line.trim()) continue;
             let x; try{x=JSON.parse(line)}catch{malformed++;continue}
-            const m=x?.logs?.[0]?.message ?? x?.message ?? x;
-            let e=m;
-            if(typeof m==="string"){try{e=JSON.parse(m)}catch{continue}}
-            if(e?.event!=="PR261_INBOX_DIAG") continue;
-            if(!allowedStages.has(e.stage)) continue;
-            const out={event:"PR261_INBOX_DIAG",stage:e.stage};
-            if(allowedRoles.has(e.role)) out.role=e.role;
-            if(allowedCodes.has(e.code)) out.code=e.code;
-            process.stdout.write(JSON.stringify(out)+"\n");
-            count++;
+            const messages=[];
+            for(const log of (Array.isArray(x?.logs)?x.logs:[])) messages.push(log?.message);
+            if(x?.message!==undefined) messages.push(x.message);
+            for(const e of messages.flatMap(candidates)){
+              if(e?.event!=="PR261_INBOX_DIAG"||!allowedStages.has(e.stage)) continue;
+              const out={event:"PR261_INBOX_DIAG",stage:e.stage};
+              if(allowedRoles.has(e.role)) out.role=e.role;
+              if(allowedCodes.has(e.code)) out.code=e.code;
+              process.stdout.write(JSON.stringify(out)+"\\n");
+              count++;
+            }
           }
           console.log("PR261_DIAGNOSTIC_EVENT_COUNT="+count);
           console.log("PR261_TAIL_MALFORMED_LINE_COUNT="+malformed);
