@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b3426">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
+<title>E-ZERO — مستقل شناختی QR عارضی ٹیسٹ</title>
+<script defer src="/null-bench/js/vendor/ezero-qrcode-generator-mit.js"></script>
+<script defer src="/null-bench/js/ezero_secure_connect_device_identity_v0_1.js"></script>
+<script defer src="/null-bench/js/ezero_permanent_identity_qr_v0_1.js"></script>
+</head>
+<body>
+<main>
+<header>
+<p><strong>E-ZERO محفوظ دوست</strong></p>
+<h1>مستقل ذاتی شناختی QR — عارضی ٹیسٹ</h1>
+<p>یہ الگ ٹیسٹ صفحہ ہے۔ موجودہ ہوم پیج اور کال کا صفحہ تبدیل نہیں کیا گیا۔</p>
+</header>
+<section id="ezeroPermanentQrPanel" aria-labelledby="ezeroPermanentQrTitle">
+<h2 id="ezeroPermanentQrTitle">میرا مستقل E-ZERO شناختی QR</h2>
+<p>یہ QR صرف اسی فون میں پہلے سے محفوظ مستقل شناخت سے بنے گا۔ اگر شناخت موجود یا درست نہ ہو تو کوئی نئی چابی نہیں بنائی جائے گی۔</p>
+<button type="button" id="ezeroPermanentQrGenerate">میرا مستقل QR تیار کریں</button>
+<div id="ezeroPermanentQrCode" aria-live="polite"></div>
+<textarea id="ezeroPermanentQrToken" rows="4" readonly spellcheck="false" aria-label="Permanent E-ZERO identity token" placeholder="مستقل شناختی کوڈ یہاں ظاہر ہوگا"></textarea>
+<button type="button" id="ezeroPermanentQrCopy" disabled>شناختی کوڈ کاپی کریں</button>
+<p id="ezeroPermanentQrStatus" role="status" aria-live="polite">QR بنانے کے لیے بٹن دبائیں۔</p>
+</section>
+<p><a href="/null-bench/">واپس E-ZERO مرکزی صفحہ</a></p>
+<p>حفاظتی حد: یہ شناختی QR ہے، کال QR نہیں۔ یہ صفحہ محفوظ شناخت کو صرف پڑھتا ہے؛ اسے بناتا، بدلتا یا حذف نہیں کرتا۔</p>
+</main>
+</body>
+</html>
