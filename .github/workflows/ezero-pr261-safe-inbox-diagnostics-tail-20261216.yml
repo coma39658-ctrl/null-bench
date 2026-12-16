@@ -55,9 +55,7 @@ jobs:
           ]);
           const roots=[];
           let malformed=0;
-          // Wrangler JSON output is normally one structured object per event.
-          // Also accept pretty-printed/multiline JSON records without printing raw data.
-          for(const line of raw.split(/\\r?\\n/)){
+          for(const line of raw.split(/\r?\n/)){
             if(!line.trim()) continue;
             try{roots.push(JSON.parse(line));}catch{}
           }
@@ -67,12 +65,12 @@ jobs:
               const c=raw[i];
               if(start<0){
                 if(c==="{"||c==="["){start=i;depth=1;}
-                else if(!/\\s/.test(c)) malformed++;
+                else if(!/\s/.test(c)) malformed++;
                 continue;
               }
               if(inString){
                 if(escape) escape=false;
-                else if(c==="\\\\") escape=true;
+                else if(c==="\\") escape=true;
                 else if(c==='"') inString=false;
                 continue;
               }
@@ -81,7 +79,7 @@ jobs:
               else if(c==="}"||c==="]"){
                 depth--;
                 if(depth===0){
-                  try{roots.push(JSON.parse(raw.slice(start,i+1));}catch{malformed++;}
+                  try{roots.push(JSON.parse(raw.slice(start,i+1)));}catch{malformed++;}
                   start=-1;
                 }
               }
@@ -107,7 +105,7 @@ jobs:
                 const out={event:"PR261_INBOX_DIAG",stage:e.stage};
                 if(allowedRoles.has(e.role)) out.role=e.role;
                 if(allowedCodes.has(e.code)) out.code=e.code;
-                process.stdout.write(JSON.stringify(out)+"\\n");
+                process.stdout.write(JSON.stringify(out)+"\n");
                 count++;
               }
             }
