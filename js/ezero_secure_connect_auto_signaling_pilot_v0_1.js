@@ -77,6 +77,8 @@
     let raw="";for(const b of bytes)raw+=String.fromCharCode(b);
     return btoa(raw).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
   };
+  const randomHex16=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),
+    v=>v.toString(16).padStart(2,"0")).join("");
   const sha=async token=>{
     const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
     return Array.from(new Uint8Array(b),v=>v.toString(16).padStart(2,"0")).join("");
@@ -117,9 +119,15 @@
     }catch(_){return false;}
   }
   function forward(payload){
-    if(!active()||!session || !secureSignal(payload,session.role==="host"?"offer":"answer"))
-      return false;
-    const toSend={t:"signal",payload};
+    const kind=session?.role==="host"?"offer":"answer";
+    if(!active()||!session||!secureSignal(payload,kind)||
+       !/^[a-f0-9]{32}$/.test(session.callId||""))return false;
+    if(kind==="host"&&!/^[a-f0-9]{32}$/.test(session.offerSignalId||""))return false;
+    if(kind==="answer"&&!/^[a-f0-9]{32}$/.test(session.offerSignalId||""))return false;
+    if(kind==="answer"&&!session.answerSignalId)session.answerSignalId=randomHex16();
+    const toSend={t:"signal",kind,callId:session.callId,
+      signalId:kind==="offer"?session.offerSignalId:session.answerSignalId,
+      ...(kind==="answer"?{inReplyToSignalId:session.offerSignalId}:{}),payload};
     try{session.ws.send(JSON.stringify(toSend));return true;}catch(_){return false;}
   }
   function updateLanguage(){
@@ -178,7 +186,10 @@
           return;
         }
         if(m.t==="signal"){
-          if(s.role==="guest"&&m.role==="host"&&secureSignal(m.payload,"offer")){
+          if(s.role==="guest"&&m.role==="host"&&m.kind==="offer"&&
+             /^[a-f0-9]{32}$/.test(m.callId||"")&&
+             /^[a-f0-9]{32}$/.test(m.signalId||"")&&secureSignal(m.payload,"offer")){
+            s.callId=m.callId;s.offerSignalId=m.signalId;
             // Only after a user explicitly chose Accept; the old signed
             // SDP verifier and media permission gate stay unchanged.
             $("guidedIncoming").value=m.payload;
@@ -186,7 +197,9 @@
             $("guidedContinue").click();
             return;
           }
-          if(s.role==="host"&&m.role==="guest"&&secureSignal(m.payload,"answer")){
+          if(s.role==="host"&&m.role==="guest"&&m.kind==="answer"&&
+             m.callId===s.callId&&m.inReplyToSignalId===s.offerSignalId&&
+             /^[a-f0-9]{32}$/.test(m.signalId||"")&&secureSignal(m.payload,"answer")){
             $("guidedIncoming").value=m.payload;
             $("guidedContinue").click();
             return;
@@ -247,7 +260,8 @@
     document.dispatchEvent(new CustomEvent("ezero:auto-call-starting"));
     const room=random(24),hostToken=random(32),guestToken=random(32);
     if(!ROOM.test(room)||!TOKEN.test(hostToken)||!TOKEN.test(guestToken))return signalError("bad");
-    session={role:"host",room,hostToken,guestToken,offerForwarded:false,peerJoined:false};
+    session={role:"host",room,hostToken,guestToken,callId:randomHex16(),
+      offerSignalId:randomHex16(),offerForwarded:false,peerJoined:false};
     set("connecting");
     try{
       await connectSocket(session);
