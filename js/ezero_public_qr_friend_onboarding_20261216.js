@@ -28,6 +28,7 @@
   let stream = null;
   let scanTimer = null;
   let generation = 0;
+  let verificationGeneration = 0;
 
   function stopCamera() {
     generation++;
@@ -103,24 +104,35 @@
     panel.hidden = !panel.hidden;
     open.setAttribute("aria-expanded", String(!panel.hidden));
     if (!panel.hidden) tokenInput.focus();
+    else {
+      stopCamera();
+      say("دوست شامل کرنے کا پینل بند ہوگیا؛ QR کیمرہ بھی بند کردیا گیا۔");
+    }
   });
 
   tokenInput.addEventListener("input", () => {
+    verificationGeneration++;
     resetCandidate();
     say("کوڈ درج ہوا ہے؛ پہلے دستخطی تصدیق کریں۔");
   });
 
   verify.addEventListener("click", async () => {
+    const requestGeneration = ++verificationGeneration;
+    const requestedToken = tokenInput.value.trim();
     resetCandidate();
     verify.disabled = true;
     try {
-      candidate = await verifyToken(tokenInput.value);
+      const verifiedCandidate = await verifyToken(requestedToken);
+      if (requestGeneration !== verificationGeneration || tokenInput.value.trim() !== requestedToken) return;
       const rows = await readExisting();
-      if (rows.some((row) => row.fp === candidate.fp)) throw new Error("ALREADY_SAVED");
+      if (requestGeneration !== verificationGeneration || tokenInput.value.trim() !== requestedToken) return;
+      if (rows.some((row) => row.fp === verifiedCandidate.fp)) throw new Error("ALREADY_SAVED");
       if (rows.length >= LIMIT) throw new Error("FRIEND_LIMIT");
+      candidate = verifiedCandidate;
       say("✓ مستقل QR کا دستخط درست ہے۔ اب دوست کا نام درج کرکے محفوظ کریں۔ حقیقی شخص کی شناخت الگ سے یقینی بنائیں۔");
       save.disabled = !cleanName(nameInput.value);
     } catch (error) {
+      if (requestGeneration !== verificationGeneration || tokenInput.value.trim() !== requestedToken) return;
       candidate = null;
       const messages = {
         BAD_QR_FORMAT: "یہ مکمل مستقل E-ZERO QR نہیں؛ EZERO2 کوڈ دوبارہ اسکین یا پیسٹ کریں۔",
@@ -133,7 +145,9 @@
         BAD_FRIEND_STORE: "موجودہ دوستوں کا ڈیٹا درست نہیں؛ اسے تبدیل نہیں کیا۔"
       };
       say(messages[error.message] || "QR کی تصدیق نہیں ہوسکی؛ کوئی دوست محفوظ نہیں ہوا۔");
-    } finally { verify.disabled = false; }
+    } finally {
+      if (requestGeneration === verificationGeneration) verify.disabled = false;
+    }
   });
 
   nameInput.addEventListener("input", () => {
@@ -142,18 +156,26 @@
 
   save.addEventListener("click", async () => {
     if (!candidate) { say("پہلے QR کی دستخطی تصدیق کریں۔"); return; }
+    const selected = candidate;
+    const tokenAtSave = tokenInput.value.trim();
     const name = cleanName(nameInput.value);
     if (!name) { say("دوست کا نام درج کریں۔"); return; }
     save.disabled = true;
+    verify.disabled = true;
+    tokenInput.disabled = true;
+    nameInput.disabled = true;
     try {
       const rows = await readExisting();
-      if (rows.some((row) => row.fp === candidate.fp)) throw new Error("ALREADY_SAVED");
+      if (candidate !== selected || tokenInput.value.trim() !== tokenAtSave || cleanName(nameInput.value) !== name) {
+        throw new Error("SAVE_SELECTION_CHANGED");
+      }
+      if (rows.some((row) => row.fp === selected.fp)) throw new Error("ALREADY_SAVED");
       if (rows.length >= LIMIT) throw new Error("FRIEND_LIMIT");
-      const next = [{ fp: candidate.fp, spki: candidate.spki, name }, ...rows];
+      const next = [{ fp: selected.fp, spki: selected.spki, name }, ...rows];
       window.localStorage.setItem(KEY, JSON.stringify(next));
       const check = await readExisting();
-      if (!check.some((row) => row.fp === candidate.fp && row.name === name &&
-          row.spki === candidate.spki)) throw new Error("SAVE_READBACK_FAILED");
+      if (!check.some((row) => row.fp === selected.fp && row.name === name &&
+          row.spki === selected.spki)) throw new Error("SAVE_READBACK_FAILED");
       candidate = null;
       tokenInput.value = "";
       nameInput.value = "";
@@ -164,10 +186,16 @@
         ALREADY_SAVED: "یہ دوست پہلے سے محفوظ ہے؛ موجودہ نام تبدیل نہیں کیا۔",
         FRIEND_LIMIT: "دوستوں کی حد پوری ہے؛ کوئی ریکارڈ تبدیل نہیں کیا۔",
         STORAGE_UNAVAILABLE: "مقامی ذخیرہ دستیاب نہیں؛ دوست محفوظ نہیں ہوا۔",
-        BAD_FRIEND_STORE: "موجودہ فہرست درست نہیں؛ اسے تبدیل نہیں کیا۔"
+        BAD_FRIEND_STORE: "موجودہ فہرست درست نہیں؛ اسے تبدیل نہیں کیا۔",
+        SAVE_SELECTION_CHANGED: "QR یا نام بدل گیا؛ حفاظت کے لیے کچھ محفوظ نہیں کیا۔ دوبارہ تصدیق کریں۔"
       };
       say(messages[error.message] || "محفوظ کرنے کی تصدیق نہیں ہوئی؛ براہِ کرم فہرست دوبارہ دیکھیں۔");
-    } finally { save.disabled = !candidate || !cleanName(nameInput.value); }
+    } finally {
+      tokenInput.disabled = false;
+      nameInput.disabled = false;
+      verify.disabled = false;
+      save.disabled = !candidate || !cleanName(nameInput.value);
+    }
   });
 
   scan.addEventListener("click", async () => {
