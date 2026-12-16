@@ -1,0 +1,82 @@
+name: E-ZERO PR261 read-only inbox Worker tail
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ezero-pr266-origin-isolation-fix-20261206
+    paths:
+      - .github/workflows/ezero-pr261-readonly-inbox-tail-20261216.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr261-readonly-inbox-tail
+  cancel-in-progress: false
+
+jobs:
+  read-only-worker-tail:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 4
+    steps:
+      - name: Checkout diagnostics branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-origin-isolation-fix-20261206
+          persist-credentials: false
+
+      - name: Observe PR261 Worker exceptions only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Cloudflare API token secret is unavailable"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Cloudflare account ID secret is unavailable"; exit 1; }
+
+          set +e
+          timeout --signal=INT --kill-after=10s 90s \
+            npx --yes wrangler@4 tail ezero-trusted-inbox-pr261-staging-20261129 \
+              --format json 2>/dev/null |
+            node --input-type=module -e '
+              import readline from "node:readline";
+              const safe = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","unknown"]);
+              const counts = new Map();
+              let events = 0;
+              const rl = readline.createInterface({ input: process.stdin });
+              rl.on("line", line => {
+                try {
+                  const entry = JSON.parse(line);
+                  const exceptions = Array.isArray(entry.exceptions) ? entry.exceptions : [];
+                  for (const ex of exceptions) {
+                    const raw = String(ex?.name || "unknown");
+                    const name = safe.has(raw) ? raw : "unknown";
+                    counts.set(name, (counts.get(name) || 0) + 1);
+                    events++;
+                  }
+                  if (entry.outcome === "exception") {
+                    counts.set("outcome_exception", (counts.get("outcome_exception") || 0) + 1);
+                    events++;
+                  }
+                } catch {}
+              });
+              rl.on("close", () => {
+                console.log("PR261_EXCEPTION_EVENT_COUNT=" + events);
+                for (const [name, count] of counts) console.log("PR261_EXCEPTION " + name + "=" + count);
+                if (events === 0) console.log("NO_WORKER_EXCEPTION_OBSERVED_DURING_TAIL_WINDOW");
+                console.log("NOTE: PR261 source currently has no structured invite/receipt console diagnostics; this tail can detect runtime exceptions, not prove normal invite delivery.");
+              });
+            '
+          statuses=( "${PIPESTATUS[@]}" )
+          tail_status="${statuses[0]:-1}"
+          parser_status="${statuses[1]:-1}"
+          set -e
+          test "$parser_status" = "0"
+          if [ "$tail_status" = "124" ] || [ "$tail_status" = "130" ] || [ "$tail_status" = "0" ]; then
+            echo "PR261_READ_ONLY_TAIL_FINISHED"
+          else
+            echo "PR261_READ_ONLY_TAIL_FAILED_WITH_STATUS=$tail_status"
+            exit "$tail_status"
+          fi
