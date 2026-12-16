@@ -6,6 +6,7 @@ on:
     paths:
       - ezero_public_home_prototype_20261216.html
       - js/ezero_public_saved_friends_readonly_20261216.js
+      - js/ezero_public_qr_friend_onboarding_20261216.js
       - tests/ezero_public_home_prototype_contract_20261216.cjs
       - .github/workflows/ezero-public-ui-prototype-contract.yml
   pull_request:
@@ -14,6 +15,7 @@ on:
     paths:
       - ezero_public_home_prototype_20261216.html
       - js/ezero_public_saved_friends_readonly_20261216.js
+      - js/ezero_public_qr_friend_onboarding_20261216.js
       - tests/ezero_public_home_prototype_contract_20261216.cjs
       - .github/workflows/ezero-public-ui-prototype-contract.yml
 permissions:
