@@ -1,0 +1,28 @@
+name: E-ZERO Public UI Prototype Contract
+on:
+  push:
+    branches:
+      - ezero-public-ui-foundation-20261216
+    paths:
+      - ezero_public_home_prototype_20261216.html
+      - tests/ezero_public_home_prototype_contract_20261216.cjs
+      - .github/workflows/ezero-public-ui-prototype-contract.yml
+  pull_request:
+    branches:
+      - main
+    paths:
+      - ezero_public_home_prototype_20261216.html
+      - tests/ezero_public_home_prototype_contract_20261216.cjs
+      - .github/workflows/ezero-public-ui-prototype-contract.yml
+permissions:
+  contents: read
+jobs:
+  public-ui-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Run isolated Public UI contract
+        run: node tests/ezero_public_home_prototype_contract_20261216.cjs
