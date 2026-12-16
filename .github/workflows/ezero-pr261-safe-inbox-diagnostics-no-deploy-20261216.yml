@@ -1,0 +1,35 @@
+name: E-ZERO PR261 safe inbox diagnostics — no deploy
+
+on:
+  push:
+    branches:
+      - ezero-pr261-safe-inbox-diagnostics-20261216
+    paths:
+      - signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+      - signaling/cloudflare/tests/ezero_pr261_safe_inbox_diagnostics_contract_20261216.cjs
+      - .github/workflows/ezero-pr261-safe-inbox-diagnostics-no-deploy-20261216.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-only:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout diagnostics branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr261-safe-inbox-diagnostics-20261216
+          persist-credentials: false
+      - name: Syntax check Worker source
+        run: node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+      - name: Run safe diagnostics contract
+        run: node signaling/cloudflare/tests/ezero_pr261_safe_inbox_diagnostics_contract_20261216.cjs
+      - name: Confirm no deployment tools were invoked
+        run: |
+          if grep -E 'wrangler[[:space:]]+deploy|cloudflare.*deploy' .github/workflows/ezero-pr261-safe-inbox-diagnostics-no-deploy-20261216.yml; then
+            echo "Unexpected deploy command found"
+            exit 1
+          fi
+          echo "PR261_DIAGNOSTICS_NO_DEPLOY_PASS"
