@@ -121,9 +121,12 @@ function seed(storage){
   assert.equal(app.reloads(),0,"Cancel does not reload");
 }
 
-assert.ok(html.includes('id="resetSavedFriends"')&&
+const dockAt=html.indexOf('id="ezeroContactFirstDock"');
+const resetAt=html.indexOf('id="resetSavedFriends"');
+const contactsCardAt=html.indexOf('<section class="card contacts-card"');
+assert.ok(dockAt>=0&&resetAt>dockAt&&resetAt<contactsCardAt&&
   html.includes('id="resetSavedFriendsStatus"'),
-  "The user-facing reset button and status are present in the app");
+  "The reset control is placed in the visible friend picker, not buried in advanced identity details");
 assert.ok(html.includes("ezero_saved_friends_reset_staging_v0_1.js"),
   "The reset controller is loaded by the current app page");
 assert.ok(qr.includes('const contactKey="ezero_secure_connect_staging_fingerprints_v0_1"')&&
