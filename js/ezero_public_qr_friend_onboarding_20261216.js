@@ -123,6 +123,13 @@
       if (actualFingerprint !== row.fp) {
         throw friendStoreError("BAD_FRIEND_STORE_FP_MISMATCH", record);
       }
+      try {
+        await crypto.subtle.importKey(
+          "spki", publicBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+        );
+      } catch (_) {
+        throw friendStoreError("BAD_FRIEND_STORE_SPKI_INVALID", record);
+      }
       seen.add(row.fp);
     }
     return rows;
