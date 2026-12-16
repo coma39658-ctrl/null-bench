@@ -6,8 +6,11 @@ on:
       - ezero-pr266-handshake-timeout-experiment-20261202
     paths:
       - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "js/ezero_secure_connect_auto_signaling_pilot_v0_1.js"
       - "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js"
       - "tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs"
+      - "tests/ezero_pr266_origin_isolation_contract_20261206.cjs"
+      - "tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs"
       - ".github/workflows/ezero-pr266-handshake-timeout-tests-only.yml"
   workflow_dispatch:
 
@@ -29,7 +32,12 @@ jobs:
       - name: Syntax checks
         run: |
           node --check js/ezero_trusted_stage_signaling_v0_1.js
+          node --check js/ezero_secure_connect_auto_signaling_pilot_v0_1.js
           node --check signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node --check tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
       - name: Run timeout isolation contract (no deploy)
         run: node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+      - name: Run PR266 client envelope contract (no deploy)
+        run: node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
