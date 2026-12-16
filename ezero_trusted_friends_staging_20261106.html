@@ -60,6 +60,7 @@
 <script defer src="./js/ezero_simple_home_staging_20261113.js?v=20261118cleanhome1"></script>
 <script defer src="./js/ezero_permanent_identity_qr_staging_20261118.js?v=20261118qr1"></script>
 <script defer src="./js/ezero_safe_update_pr262_staging_20261130.js"></script>
+<script defer src="./js/ezero_saved_friends_reset_staging_v0_1.js?v=20261216friendreset1"></script>
 </head>
 <body class="communication-page ezero-one-lab">
 <div class="shell">
@@ -463,6 +464,10 @@
     </label>
     <div id="friendsList" class="friends-list" aria-live="polite"></div>
     <p id="friendsStatus" class="scan-result" role="status" aria-live="polite" data-contacts-i18n="friendsEmpty">ابھی کوئی دوست شامل نہیں۔ پہلے درست QR یا دستخط شدہ شناخت کی تصدیق کریں۔</p>
+    <div class="buttonrow">
+      <button type="button" id="resetSavedFriends" class="outline danger">🧹 محفوظ دوست ری سیٹ کریں</button>
+    </div>
+    <p id="resetSavedFriendsStatus" class="small" role="status" aria-live="polite">یہ عمل صرف اس فون کی محفوظ دوستوں کی فہرست صاف کرے گا۔</p>
   </section>
     <details id="callSetup" class="call-setup">
     <summary data-i18n="callSetupSummary">📞 شناخت ملانے کے بعد: آڈیو / ویڈیو کال آزمائیں</summary>
