@@ -29,6 +29,8 @@ jobs:
           node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
           node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node --check tests/ezero_pr266_worker_disconnect_diagnostics_contract_20261216.cjs
+          node tests/ezero_pr266_worker_disconnect_diagnostics_contract_20261216.cjs
           node --check tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
   deploy-pr266-worker:
     needs: static-contract
