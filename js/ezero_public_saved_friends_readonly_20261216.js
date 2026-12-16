@@ -46,7 +46,7 @@
         throw new Error("INVALID_FRIEND_DATA");
       }
       seen.add(entry.fp);
-      return { name: entry.name.trim().replace(/\\s+/g, " "), fp: entry.fp };
+      return { name: entry.name.trim().replace(/\s+/g, " "), fp: entry.fp };
     });
   }
 
