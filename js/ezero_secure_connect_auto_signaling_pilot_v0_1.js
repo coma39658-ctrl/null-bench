@@ -122,7 +122,7 @@
     const kind=session?.role==="host"?"offer":"answer";
     if(!active()||!session||!secureSignal(payload,kind)||
        !/^[a-f0-9]{32}$/.test(session.callId||""))return false;
-    if(kind==="host"&&!/^[a-f0-9]{32}$/.test(session.offerSignalId||""))return false;
+    if(kind==="offer"&&!/^[a-f0-9]{32}$/.test(session.offerSignalId||""))return false;
     if(kind==="answer"&&!/^[a-f0-9]{32}$/.test(session.offerSignalId||""))return false;
     if(kind==="answer"&&!session.answerSignalId)session.answerSignalId=randomHex16();
     const toSend={t:"signal",kind,callId:session.callId,
