@@ -26,6 +26,7 @@ assert.match(renderer, /localStorage\.getItem/, 'friend renderer must read local
 assert.doesNotMatch(renderer, /localStorage\.(?:setItem|removeItem|clear)\s*\(/, 'friend renderer must never write or delete local data');
 assert.doesNotMatch(renderer, /indexedDB|EZERO_PEER_PROFILE_TRANSPORT|RTCPeerConnection|getUserMedia|WebSocket|fetch\s*\(/i, 'friend renderer must not access identity, calls, media or network');
 assert.match(renderer, /crypto\.subtle\.digest/, 'friend renderer must re-check SPKI fingerprints');
+assert.doesNotMatch(renderer, /IndexedDB/i, 'renderer must not access the device identity database');
 assert.match(renderer, /textContent/, 'untrusted friend names must be rendered as text');
 assert.ok(renderer.includes('replace(/' + String.fromCharCode(92) + 's+/g, " ")'), 'friend names must normalize repeated whitespace');
 assert.doesNotMatch(renderer, /innerHTML|insertAdjacentHTML/, 'untrusted friend data must not enter HTML parsing');
