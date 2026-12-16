@@ -80,21 +80,49 @@
     return { fp: fingerprint, spki };
   }
 
+  function friendStoreError(code, index) {
+    const error = new Error(code);
+    if (Number.isInteger(index)) error.recordIndex = index;
+    return error;
+  }
+
   async function readExisting() {
     let raw;
     try { raw = window.localStorage.getItem(KEY); }
     catch (_) { throw new Error("STORAGE_UNAVAILABLE"); }
     if (raw === null) return [];
     let rows;
-    try { rows = JSON.parse(raw); } catch (_) { throw new Error("BAD_FRIEND_STORE"); }
-    if (!Array.isArray(rows) || rows.length > LIMIT) throw new Error("BAD_FRIEND_STORE");
+    try { rows = JSON.parse(raw); }
+    catch (_) { throw friendStoreError("BAD_FRIEND_STORE_JSON"); }
+    if (!Array.isArray(rows) || rows.length > LIMIT) {
+      throw friendStoreError("BAD_FRIEND_STORE_SHAPE");
+    }
     const seen = new Set();
-    for (const row of rows) {
-      if (!row || typeof row !== "object" || Array.isArray(row) ||
-          typeof row.fp !== "string" || !/^[a-f0-9]{64}$/.test(row.fp) ||
-          typeof row.name !== "string" || !cleanName(row.name) || row.name.length > 40 ||
-          typeof row.spki !== "string" || !/^[A-Za-z0-9_-]{50,240}$/.test(row.spki) ||
-          seen.has(row.fp)) throw new Error("BAD_FRIEND_STORE");
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const record = i + 1;
+      if (!row || typeof row !== "object" || Array.isArray(row)) {
+        throw friendStoreError("BAD_FRIEND_STORE_ENTRY", record);
+      }
+      if (typeof row.fp !== "string" || !/^[a-f0-9]{64}$/.test(row.fp)) {
+        throw friendStoreError("BAD_FRIEND_STORE_FP_FORMAT", record);
+      }
+      if (typeof row.name !== "string" || !cleanName(row.name) || row.name.length > 40) {
+        throw friendStoreError("BAD_FRIEND_STORE_NAME", record);
+      }
+      if (typeof row.spki !== "string" || !/^[A-Za-z0-9_-]{50,240}$/.test(row.spki)) {
+        throw friendStoreError("BAD_FRIEND_STORE_SPKI_FORMAT", record);
+      }
+      if (seen.has(row.fp)) throw friendStoreError("BAD_FRIEND_STORE_DUPLICATE", record);
+      let publicBytes;
+      try { publicBytes = fromBase64Url(row.spki); }
+      catch (_) { throw friendStoreError("BAD_FRIEND_STORE_SPKI_FORMAT", record); }
+      let actualFingerprint;
+      try { actualFingerprint = toHex(await crypto.subtle.digest("SHA-256", publicBytes)); }
+      catch (_) { throw friendStoreError("BAD_FRIEND_STORE_SPKI_INVALID", record); }
+      if (actualFingerprint !== row.fp) {
+        throw friendStoreError("BAD_FRIEND_STORE_FP_MISMATCH", record);
+      }
       seen.add(row.fp);
     }
     return rows;
@@ -143,9 +171,19 @@
         ALREADY_SAVED: "یہ دوست اس Public براؤزر میں پہلے سے محفوظ ہے۔",
         FRIEND_LIMIT: "زیادہ سے زیادہ 50 دوست محفوظ کیے جاسکتے ہیں۔",
         STORAGE_UNAVAILABLE: "اس براؤزر کا مقامی ذخیرہ دستیاب نہیں؛ کچھ محفوظ نہیں کیا۔",
-        BAD_FRIEND_STORE: "موجودہ دوستوں کا ڈیٹا درست نہیں؛ اسے تبدیل نہیں کیا۔"
+        BAD_FRIEND_STORE_JSON: "محفوظ دوستوں کی فہرست کا JSON خراب ہے؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_SHAPE: "محفوظ دوستوں کی فہرست کی ساخت یا تعداد درست نہیں؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_ENTRY: "دوستوں کی فہرست میں ایک ریکارڈ کی ساخت درست نہیں؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_FP_FORMAT: "دوستوں کی فہرست میں فنگرپرنٹ کی شکل درست نہیں؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_NAME: "دوستوں کی فہرست میں نام خالی یا حد سے بڑا ہے؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_SPKI_FORMAT: "دوستوں کی فہرست میں عوامی چابی کی شکل درست نہیں؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_SPKI_INVALID: "دوستوں کی فہرست میں عوامی چابی پڑھی نہیں جاسکی؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_DUPLICATE: "دوستوں کی فہرست میں ایک ہی فنگرپرنٹ دوبارہ موجود ہے؛ کوئی ڈیٹا تبدیل نہیں کیا۔",
+        BAD_FRIEND_STORE_FP_MISMATCH: "محفوظ دوست کے فنگرپرنٹ اور عوامی چابی میں فرق ہے؛ کوئی ڈیٹا تبدیل نہیں کیا۔"
       };
-      say(messages[error.message] || "QR کی تصدیق نہیں ہوسکی؛ کوئی دوست محفوظ نہیں ہوا۔");
+      const recordHint = Number.isInteger(error.recordIndex)
+        ? " (ریکارڈ نمبر " + error.recordIndex + ")" : "";
+      say((messages[error.message] || "QR کی تصدیق نہیں ہوسکی؛ کوئی دوست محفوظ نہیں ہوا۔") + recordHint);
     } finally {
       if (requestGeneration === verificationGeneration) verify.disabled = false;
     }
