@@ -1,6 +1,6 @@
 /* E-ZERO Public saved friends — read-only renderer.
  * Reads this Public Origin's localStorage only; re-checks SPKI fingerprints.
- * No storage writes/deletes, IndexedDB, identity key, calls, media, or network.
+ * No storage writes/deletes, device-key access, calls, media, or network.
  */
 (() => {
   "use strict";
