@@ -64,7 +64,7 @@
     if (!match) throw new Error("BAD_QR_FORMAT");
     const [, spki, fingerprint, proof] = match;
     const publicBytes = fromBase64Url(spki);
-    const actualFingerprint = toHex(await crypto.subtle.digest("SHA-256", publicBytes));
+    const actualFingerprint = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", publicBytes)));
     if (actualFingerprint !== fingerprint) throw new Error("FINGERPRINT_MISMATCH");
     const publicKey = await crypto.subtle.importKey(
       "spki", publicBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
@@ -118,7 +118,7 @@
       try { publicBytes = fromBase64Url(row.spki); }
       catch (_) { throw friendStoreError("BAD_FRIEND_STORE_SPKI_FORMAT", record); }
       let actualFingerprint;
-      try { actualFingerprint = toHex(await crypto.subtle.digest("SHA-256", publicBytes)); }
+      try { actualFingerprint = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", publicBytes))); }
       catch (_) { throw friendStoreError("BAD_FRIEND_STORE_SPKI_INVALID", record); }
       if (actualFingerprint !== row.fp) {
         throw friendStoreError("BAD_FRIEND_STORE_FP_MISMATCH", record);
