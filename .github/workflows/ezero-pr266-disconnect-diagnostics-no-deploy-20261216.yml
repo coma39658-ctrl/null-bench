@@ -2,6 +2,13 @@ name: E-ZERO PR266 disconnect diagnostics — no deploy
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - ezero-pr266-origin-isolation-fix-20261206
+    paths:
+      - signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+      - tests/ezero_pr266_worker_disconnect_diagnostics_contract_20261216.cjs
+      - .github/workflows/ezero-pr266-disconnect-diagnostics-no-deploy-20261216.yml
 
 permissions:
   contents: read
