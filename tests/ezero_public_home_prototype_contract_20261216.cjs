@@ -40,6 +40,13 @@ assert.match(onboarding, /localStorage\.setItem/, 'friend is stored only after e
 assert.match(onboarding, /ezero:public-friends-updated/, 'saved friend must refresh the visible list');
 assert.doesNotMatch(onboarding, /indexedDB|EZERO_DEVICE_IDENTITY|RTCPeerConnection|WebSocket|fetch\s*\(/i, 'Public onboarding must not touch device identity, calls or network');
 assert.doesNotMatch(onboarding, /localStorage\.(?:removeItem|clear)\s*\(/, 'Public onboarding must not delete friend data');
+assert.match(onboarding, /else\s*\{\s*stopCamera\(\);/, 'closing the add-friend panel must stop the camera immediately');
+assert.match(onboarding, /verificationGeneration\+\+/, 'editing the token must invalidate pending verification');
+assert.match(onboarding, /requestGeneration !== verificationGeneration/, 'stale asynchronous QR verification must be ignored');
+assert.match(onboarding, /tokenInput\.value\.trim\(\) !== requestedToken/, 'verification must remain bound to the exact token that was checked');
+assert.match(onboarding, /const selected = candidate/, 'save must snapshot the verified QR candidate');
+assert.match(onboarding, /candidate !== selected/, 'save must reject a changed QR candidate before writing');
+assert.match(onboarding, /tokenInput\.disabled = true/, 'token edits must be locked while a save is in progress');
 assert.match(onboarding, /scan\.addEventListener\("click"/, 'camera may start only from explicit scan action');
 assert.match(onboarding, /getUserMedia/, 'camera scan must be available after explicit action');
 assert.match(onboarding, /audio:\s*false/, 'QR scanning must never request microphone access');
