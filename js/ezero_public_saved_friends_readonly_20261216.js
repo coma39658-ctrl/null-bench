@@ -45,6 +45,9 @@
       const publicBytes = fromBase64Url(entry.spki);
       const actual = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", publicBytes)));
       if (actual !== entry.fp) throw new Error("INVALID_FRIEND_DATA");
+      await crypto.subtle.importKey(
+        "spki", publicBytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+      );
       seen.add(entry.fp);
       friends.push({ name: entry.name.trim().replace(/\s+/g, " "), fp: entry.fp });
     }
