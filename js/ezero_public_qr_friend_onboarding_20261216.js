@@ -112,6 +112,7 @@
 
   tokenInput.addEventListener("input", () => {
     verificationGeneration++;
+    verify.disabled = false;
     resetCandidate();
     say("کوڈ درج ہوا ہے؛ پہلے دستخطی تصدیق کریں۔");
   });
