@@ -101,6 +101,7 @@
 
   open.addEventListener("click", () => {
     panel.hidden = !panel.hidden;
+    open.setAttribute("aria-expanded", String(!panel.hidden));
     if (!panel.hidden) tokenInput.focus();
   });
 
