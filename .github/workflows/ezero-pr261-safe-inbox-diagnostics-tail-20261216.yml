@@ -60,7 +60,7 @@ jobs:
             }
             return value&&typeof value==="object"?[value]:[];
           }
-          for(const line of fs.readFileSync("/tmp/pr261-tail.jsonl","utf8").split(/\\r?\\n/)){
+          for(const line of fs.readFileSync("/tmp/pr261-tail.jsonl","utf8").split(/\r?\n/)){
             if(!line.trim()) continue;
             let x; try{x=JSON.parse(line)}catch{malformed++;continue}
             const messages=[];
@@ -71,7 +71,7 @@ jobs:
               const out={event:"PR261_INBOX_DIAG",stage:e.stage};
               if(allowedRoles.has(e.role)) out.role=e.role;
               if(allowedCodes.has(e.code)) out.code=e.code;
-              process.stdout.write(JSON.stringify(out)+"\\n");
+              process.stdout.write(JSON.stringify(out)+"\n");
               count++;
             }
           }
