@@ -1,4 +1,5 @@
 name: E-ZERO PR266 one-time health retry verification
+# One-time isolated staging verification; removes the immediate post-deploy health race.
 on:
   push:
     branches:
