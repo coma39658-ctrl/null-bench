@@ -16,7 +16,7 @@ assert.match(html, /id="ezero-public-friends-list"/, 'friend renderer mount poin
 assert.match(html, /type="button" disabled/, 'non-functional call and QR controls must remain disabled');
 assert.match(html, /<script type="module" src="\.\/js\/ezero_public_saved_friends_readonly_20261216\.js"><\/script>/, 'only the local read-only friend module may load');
 assert.doesNotMatch(html, /https?:\/\//i, 'prototype must not call external services or preview endpoints');
-assert.doesNotMatch(html, /getUserMedia|RTCPeerConnection|WebSocket|fetch\\s*\\(/i, 'prototype must not touch media, WebRTC or network');
+assert.doesNotMatch(html, /getUserMedia|RTCPeerConnection|WebSocket|fetch/i, 'prototype must not touch media, WebRTC or network');
 assert.match(js, /ezero_secure_connect_staging_fingerprints_v0_1/, 'must read the established friend-list key');
 assert.match(js, /localStorage\.getItem/, 'friend data must be read locally');
 assert.doesNotMatch(js, /localStorage\.(?:setItem|removeItem|clear)\s*\(/, 'friend renderer must never write or delete local data');
