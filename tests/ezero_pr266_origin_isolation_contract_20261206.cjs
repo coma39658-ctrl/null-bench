@@ -30,4 +30,14 @@ assert.ok(wrangler.migrations.some(x => x.tag === "v1" && x.new_sqlite_classes.i
   "PR266 must create its own SQLite Durable Object namespace");
 assert.ok(fs.existsSync("signaling/cloudflare/" + wrangler.main), "Worker entrypoint must exist");
 
+const pilot = fs.readFileSync("js/ezero_secure_connect_auto_signaling_pilot_v0_1.js", "utf8");
+assert.match(pilot, /const toSend=\{t:"signal",kind,callId:session\.callId/,
+  "Client must send the Worker-required signal envelope");
+assert.match(pilot, /inReplyToSignalId:session\.offerSignalId/,
+  "Answer must reference the relayed Offer signal ID");
+assert.match(pilot, /s\.callId=m\.callId;s\.offerSignalId=m\.signalId/,
+  "Guest must retain the Offer correlation identifiers");
+assert.match(pilot, /m\.callId===s\.callId&&m\.inReplyToSignalId===s\.offerSignalId/,
+  "Host must reject an Answer for a different Offer");
+
 console.log("PR266_ORIGIN_ISOLATION_CONTRACT: PASS");
