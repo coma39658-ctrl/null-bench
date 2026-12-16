@@ -482,11 +482,11 @@
     if(!session||session.role!=="host")return "";
     // When the user explicitly opens the opt-in lab, its one-request
     // invite uses the existing concise E-ZERO c.html public entry point.
-    const isLab=cfg.version==="0.1-lab" &&
-      location.pathname.endsWith("/ezero_trusted_friends_staging_20261106.html");
-    // Staging caller and callee must share the same permanent-device identity
-    // and inbox script: do not route this trial through the production c.html.
-    const u=new URL(isLab?"./ezero_trusted_friends_staging_20261106.html":location.href,location.href);
+    // Keep the invite on this exact staging page, but discard page-only query
+    // parameters (for example stageBuild/lang). The trusted inbox protocol
+    // accepts exactly one query key: mode. Carrying page metadata here makes
+    // safeInvite() reject the invite before the caller ever opens its socket.
+    const u=new URL("./ezero_trusted_friends_staging_20261106.html",location.href);
     u.hash="room="+session.room+"."+session.guestToken;
     const mode=session.mode||"audio";
     u.searchParams.set("mode",mode);
