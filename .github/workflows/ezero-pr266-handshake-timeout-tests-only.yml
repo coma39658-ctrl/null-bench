@@ -10,6 +10,7 @@ on:
       - "signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js"
       - "tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs"
       - "tests/ezero_pr266_origin_isolation_contract_20261206.cjs"
+      - "tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs"
       - "tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs"
       - ".github/workflows/ezero-pr266-handshake-timeout-tests-only.yml"
   workflow_dispatch:
@@ -36,8 +37,11 @@ jobs:
           node --check signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
           node --check tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node --check tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
           node --check tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
       - name: Run timeout isolation contract (no deploy)
         run: node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
       - name: Run PR266 client envelope contract (no deploy)
         run: node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+      - name: Run saved-friend invite URL contract (no deploy)
+        run: node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
