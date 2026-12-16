@@ -43,7 +43,7 @@
           typeof entry.name !== "string" || !entry.name.trim() ||
           entry.name.length > 40 || seen.has(entry.fp)) throw new Error("INVALID_FRIEND_DATA");
       const publicBytes = fromBase64Url(entry.spki);
-      const actual = toHex(await crypto.subtle.digest("SHA-256", publicBytes));
+      const actual = toHex(new Uint8Array(await crypto.subtle.digest("SHA-256", publicBytes)));
       if (actual !== entry.fp) throw new Error("INVALID_FRIEND_DATA");
       seen.add(entry.fp);
       friends.push({ name: entry.name.trim().replace(/\s+/g, " "), fp: entry.fp });
