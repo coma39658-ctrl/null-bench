@@ -20,7 +20,7 @@
     .section{margin-top:22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}.section h2{font-size:18px;margin:0}.hint{font-size:12px;color:var(--muted)}
     .friend{display:flex;align-items:center;gap:12px;padding:15px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
     .avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#eef1f7;color:#46536b;font-weight:700}
-    .friend strong{display:block}.friend small{display:block;color:var(--muted);font-size:12px}
+    .friend strong{display:block}.friend small{display:block;color:var(--muted);font-size:12px}.friend-empty{margin:0;padding:15px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted);font-size:14px}
     .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
     .action{display:flex;flex-direction:column;align-items:flex-start;text-align:right;gap:7px;min-height:132px;padding:17px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);font:inherit}
     .action-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:var(--blue-soft);color:var(--blue);font-size:21px}
@@ -55,9 +55,8 @@
 
     <section class="section" aria-labelledby="friends-title">
       <div class="section-head"><h2 id="friends-title">محفوظ دوست</h2><span class="hint">آپ کی فہرست</span></div>
-      <div class="friend">
-        <div class="avatar" aria-hidden="true">؟</div>
-        <div><strong>ابھی کوئی دوست شامل نہیں</strong><small>نیا دوست شامل کرنے کے لیے نیچے والا بٹن استعمال کریں۔</small></div>
+      <div id="ezero-public-friends-list" aria-live="polite">
+        <div class="friend"><div class="avatar" aria-hidden="true">؟</div><div><strong>ابھی کوئی دوست شامل نہیں</strong><small>Public صفحے پر دوست شامل کرنے کا عمل ابھی فعال نہیں۔</small></div></div>
       </div>
     </section>
 
@@ -80,11 +79,12 @@
       </button>
     </section>
 
-    <p class="prototype-note" id="prototype-status" role="status">یہ صرف ڈیزائن کا نمونہ ہے۔ کال، QR، پروفائل اور زبان کی تبدیلی ابھی اس صفحے میں فعال نہیں۔</p>
+    <p class="prototype-note" id="ezero-public-status" role="status">یہ صرف ڈیزائن کا نمونہ ہے۔ کال، QR، پروفائل اور زبان کی تبدیلی ابھی اس صفحے میں فعال نہیں۔</p>
 
     <nav class="nav" aria-label="مرکزی حصے">
       <span aria-current="page">دوست</span><span>کالز</span><span>پروفائل</span><span>مزید</span>
     </nav>
   </main>
+  <script type="module" src="./js/ezero_public_saved_friends_readonly_20261216.js"></script>
 </body>
 </html>
