@@ -22,6 +22,13 @@ const PENDING_TTL_MS = 20_000;
 const MAX_PENDING = 2;
 const MAX_SIGNAL = 145000;
 const MAX_MESSAGE = MAX_SIGNAL + 300;
+const CLOSE_REASON_ALLOWLIST = new Set([
+  "alarm-unavailable","invalid","unauthorized","storage-unavailable",
+  "expired","declined","left","host-left","peer-left","hello-timeout"
+]);
+const safeCloseReason = reason => reason === ""
+  ? "empty"
+  : CLOSE_REASON_ALLOWLIST.has(reason) ? reason : "other";
 const json = (data) => JSON.stringify(data);
 const send = (ws, data) => {
   try {
@@ -375,8 +382,15 @@ export class SignalRoom extends DurableObject {
     }
     if(m.t==="ping")send(ws,{t:"pong"});
   }
-  async webSocketClose(ws) {
+  async webSocketClose(ws, code, reason, wasClean) {
     const a=attachment(ws);
+    console.log("ezero_signal_disconnect",json({
+      stage:"websocket_close",
+      role:a?.role==="host"||a?.role==="guest"||a?.role==="pending"?a.role:"unknown",
+      closeCode:Number.isInteger(code)&&code>=0&&code<=4999?code:null,
+      closeReason:typeof reason==="string"?safeCloseReason(reason):"unknown",
+      wasClean:typeof wasClean==="boolean"?wasClean:null
+    }));
     if(a?.role==="host") {
       // Host disconnect also terminally invalidates the one-shot room.
       // A later call must use a fresh room and fresh signed Offer.
@@ -414,7 +428,13 @@ export class SignalRoom extends DurableObject {
     try { await this.scheduleAlarm(); }
     catch (_) { /* scheduleAlarm closes all remaining sockets on failure. */ }
   }
-  async webSocketError(ws) {
+  async webSocketError(ws, error) {
+    const a=attachment(ws);
+    console.error("ezero_signal_disconnect",json({
+      stage:"websocket_error",
+      role:a?.role==="host"||a?.role==="guest"||a?.role==="pending"?a.role:"unknown",
+      errorType:error instanceof Error?"Error":typeof error
+    }));
     await this.webSocketClose(ws);
   }
   async alarm() {
