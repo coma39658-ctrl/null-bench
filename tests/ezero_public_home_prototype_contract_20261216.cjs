@@ -1,0 +1,18 @@
+'use strict';
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const html = fs.readFileSync('ezero_public_home_prototype_20261216.html','utf8');
+assert.match(html, /<html lang="ur" dir="rtl">/, 'Urdu RTL document metadata required');
+assert.match(html, /name="viewport"/, 'mobile viewport required');
+assert.match(html, /محفوظ دوست/, 'saved-friends first information architecture required');
+assert.match(html, /آڈیو کال/, 'audio call entry must be visible');
+assert.match(html, /ویڈیو کال/, 'video call entry must be visible');
+assert.match(html, /نیا دوست شامل کریں/, 'add-friend entry must be visible');
+assert.match(html, /prefers-reduced-motion:reduce/, 'reduced-motion support required');
+assert.match(html, /:focus-visible/, 'keyboard focus visibility required');
+assert.match(html, /role="status"/, 'prototype status must be announced accessibly');
+assert.match(html, /type="button" disabled/, 'non-functional prototype controls must not pretend to work');
+assert.doesNotMatch(html, /https?:\/\//i, 'prototype must not call external services or preview endpoints');
+assert.doesNotMatch(html, /<script\b/i, 'prototype must remain presentation-only');
+assert.doesNotMatch(html, /getUserMedia|RTCPeerConnection|WebSocket|fetch\s*\(/i, 'prototype must not touch microphone, camera, WebRTC or network');
+console.log('PASS: Public UI prototype safety and accessibility contract');
