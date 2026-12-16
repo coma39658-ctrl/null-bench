@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f8fc">
+  <meta name="description" content="E-ZERO محفوظ دوست — سادہ عوامی ڈیزائن کا غیر فعال نمونہ">
+  <title>E-ZERO محفوظ دوست — Public UI Prototype</title>
+  <style>
+    :root{color-scheme:light;--ink:#172033;--muted:#667085;--line:#e5eaf2;--paper:#fff;--canvas:#f6f8fc;--blue:#2457d6;--blue-soft:#edf3ff;--green:#087e62;--radius:20px;font-family:system-ui,-apple-system,"Noto Sans Arabic","Noto Sans",sans-serif}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--canvas);color:var(--ink);font-size:16px;line-height:1.6}
+    .shell{width:min(100% - 28px,760px);margin:0 auto;padding:22px 0 40px}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:22px}
+    .brand{display:flex;align-items:center;gap:11px}.mark{display:grid;place-items:center;width:44px;height:44px;border-radius:15px;background:var(--blue);color:#fff;font-weight:800;font-size:20px}
+    .brand-name{font-weight:800;font-size:19px;letter-spacing:.02em}.brand-sub{font-size:12px;color:var(--muted)}
+    .lang{border:1px solid var(--line);background:#fff;border-radius:999px;padding:7px 12px;color:var(--ink);font:inherit;font-size:13px}
+    .hero{padding:24px;border-radius:26px;background:linear-gradient(135deg,#fff 0%,#f0f5ff 100%);border:1px solid var(--line);margin-bottom:18px}
+    .eyebrow{color:var(--blue);font-size:12px;font-weight:700;margin:0 0 6px}.hero h1{font-size:clamp(24px,5vw,34px);line-height:1.25;margin:0 0 8px}.hero p{margin:0;color:var(--muted);max-width:48ch}
+    .section{margin-top:22px}.section-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:11px}.section h2{font-size:18px;margin:0}.hint{font-size:12px;color:var(--muted)}
+    .friend{display:flex;align-items:center;gap:12px;padding:15px;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius)}
+    .avatar{width:46px;height:46px;border-radius:50%;display:grid;place-items:center;background:#eef1f7;color:#46536b;font-weight:700}
+    .friend strong{display:block}.friend small{display:block;color:var(--muted);font-size:12px}.friend-empty{margin:0;padding:15px;background:#fff;border:1px solid var(--line);border-radius:var(--radius);color:var(--muted);font-size:14px}
+    .qr-panel{margin-top:12px;padding:16px;background:#fff;border:1px solid var(--line);border-radius:var(--radius)}.qr-panel[hidden]{display:none}.qr-panel p{margin:0 0 10px;color:var(--muted);font-size:13px}.qr-panel button{min-height:44px;padding:10px 14px;border:1px solid #cbd8f6;border-radius:12px;background:var(--blue-soft);color:var(--ink);font:inherit}.qr-panel button:disabled{opacity:.55}.qr-panel textarea,.qr-panel input{display:block;width:100%;margin:6px 0 12px;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;direction:ltr;text-align:left}.qr-panel video{width:100%;max-width:420px;max-height:48vh;object-fit:contain;background:#111;border-radius:12px;margin:12px auto}.qr-panel label{display:block;font-size:14px;font-weight:650;margin-top:12px}.qr-panel .qr-actions{display:flex;flex-wrap:wrap;gap:8px}.qr-panel .qr-status{margin-top:12px;padding:10px;background:#f6f8fc;border-radius:10px;color:var(--ink)}
+    .actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .action{display:flex;flex-direction:column;align-items:flex-start;text-align:right;gap:7px;min-height:132px;padding:17px;border:1px solid var(--line);border-radius:var(--radius);background:#fff;color:var(--ink);font:inherit}
+    .action-icon{display:grid;place-items:center;width:40px;height:40px;border-radius:13px;background:var(--blue-soft);color:var(--blue);font-size:21px}
+    .action strong{font-size:16px}.action small{color:var(--muted);font-size:12px}
+    .add{display:flex;align-items:center;gap:13px;width:100%;padding:16px;border:1px solid #cbd8f6;border-radius:var(--radius);background:var(--blue-soft);color:var(--ink);text-align:right;font:inherit}
+    .add-icon{font-size:24px;color:var(--blue)}.add strong{display:block}.add small{display:block;color:var(--muted);font-size:12px}
+    button:disabled{cursor:not-allowed;opacity:.78}
+    .prototype-note{margin-top:20px;padding:12px 14px;border:1px dashed #b8c4d8;border-radius:14px;color:#536078;background:#fff;font-size:12px}
+    .nav{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:22px;padding:9px;background:#fff;border:1px solid var(--line);border-radius:18px}
+    .nav span{text-align:center;color:var(--muted);font-size:12px;padding:5px 2px}
+    :focus-visible{outline:3px solid #86a8ff;outline-offset:3px}
+    @media(min-width:600px){.shell{padding-top:32px}.hero{padding:32px}.action{min-height:145px}}
+    @media(max-width:360px){.shell{width:min(100% - 20px,760px)}.hero{padding:19px}.action{padding:13px;min-height:125px}}
+    @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+  </style>
+</head>
+<body>
+  <main class="shell" data-public-ui-contract="qr-onboarding-v1">
+    <header class="top">
+      <div class="brand" aria-label="E-ZERO محفوظ دوست">
+        <div class="mark" aria-hidden="true">E</div>
+        <div><div class="brand-name">E-ZERO</div><div class="brand-sub">محفوظ دوست</div></div>
+      </div>
+      <span class="lang" aria-label="منتخب زبان: اردو">اردو ⌄</span>
+    </header>
+
+    <section class="hero" aria-labelledby="welcome">
+      <p class="eyebrow">سادہ، نجی اور محفوظ رابطہ</p>
+      <h1 id="welcome">اپنے دوستوں سے آسانی سے جڑیں</h1>
+      <p>دوست منتخب کریں، پھر آڈیو یا ویڈیو کال شروع کریں۔ آپ کی اجازت کے بغیر مائیک یا کیمرہ استعمال نہیں ہوگا۔</p>
+    </section>
+
+    <section class="section" aria-labelledby="friends-title">
+      <div class="section-head"><h2 id="friends-title">محفوظ دوست</h2><span class="hint">آپ کی فہرست</span></div>
+      <div id="ezero-public-friends-list" aria-live="polite">
+        <div class="friend"><div class="avatar" aria-hidden="true">؟</div><div><strong>ابھی کوئی دوست شامل نہیں</strong><small>Public صفحے پر دوست شامل کرنے کا عمل ابھی فعال نہیں۔</small></div></div>
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="call-title">
+      <div class="section-head"><h2 id="call-title">رابطے کا طریقہ</h2><span class="hint">دو آسان انتخاب</span></div>
+      <div class="actions">
+        <button class="action" type="button" disabled aria-describedby="ezero-public-status">
+          <span class="action-icon" aria-hidden="true">☎</span><strong>آڈیو کال</strong><small>صرف آواز کے ذریعے بات کریں</small>
+        </button>
+        <button class="action" type="button" disabled aria-describedby="ezero-public-status">
+          <span class="action-icon" aria-hidden="true">▣</span><strong>ویڈیو کال</strong><small>آواز اور تصویر کے ساتھ بات کریں</small>
+        </button>
+      </div>
+    </section>
+
+    <section class="section" aria-label="نیا دوست شامل کریں">
+      <button class="add" id="ezero-public-add-friend" type="button" aria-expanded="false" aria-controls="ezero-public-add-friend-panel">
+        <span class="add-icon" aria-hidden="true">▦</span>
+        <span><strong>نیا دوست شامل کریں</strong><small>QR کوڈ اسکین کرکے شناخت کی تصدیق کریں</small></span>
+      </button>
+    </section>
+      <section class="qr-panel" id="ezero-public-add-friend-panel" hidden aria-labelledby="ezero-public-add-heading">
+        <h2 id="ezero-public-add-heading">دوست کا مستقل QR شامل کریں</h2>
+        <p>دوست کا مستقل E-ZERO QR اسکین کریں یا مکمل EZERO2 شناختی کوڈ پیسٹ کریں۔ پہلے دستخط اور SHA-256 فنگرپرنٹ کی تصدیق ہوگی؛ پھر آپ نام لکھ کر اپنی اجازت سے محفوظ کریں گے۔</p>
+        <div class="qr-actions">
+          <button type="button" id="ezero-public-scan-qr">کیمرے سے QR اسکین کریں</button>
+          <button type="button" id="ezero-public-stop-scan" hidden>اسکین بند کریں</button>
+        </div>
+        <video id="ezero-public-scan-video" playsinline muted hidden aria-label="دوست کا QR اسکین کرنے کا کیمرہ"></video>
+        <label for="ezero-public-friend-token">مکمل مستقل EZERO2 شناختی کوڈ</label>
+        <textarea id="ezero-public-friend-token" rows="3" spellcheck="false" autocomplete="off" placeholder="EZERO2.…"></textarea>
+        <button type="button" id="ezero-public-verify-friend">QR کی تصدیق کریں</button>
+        <label for="ezero-public-friend-name">دوست کا نام (صرف اس فون پر)</label>
+        <input id="ezero-public-friend-name" type="text" maxlength="40" autocomplete="off" placeholder="دوست کا نام">
+        <button type="button" id="ezero-public-save-friend" disabled>✓ تصدیق شدہ دوست محفوظ کریں</button>
+        <p class="qr-status" id="ezero-public-onboarding-status" role="status" aria-live="polite">کیمرہ صرف اسکین بٹن دبانے پر کھلے گا۔ آپ کوڈ پیسٹ بھی کرسکتے ہیں۔</p>
+      </section>
+
+    <p class="prototype-note" id="ezero-public-status" role="status">QR سے دوست شامل کرنا فعال ہے؛ آڈیو/ویڈیو کال، پروفائل اور زبان کی تبدیلی ابھی بند ہیں۔</p>
+
+    <nav class="nav" aria-label="مرکزی حصے">
+      <span aria-current="page">دوست</span><span>کالز</span><span>پروفائل</span><span>مزید</span>
+    </nav>
+  </main>
+  <script type="module" src="./js/ezero_public_saved_friends_readonly_20261216.js"></script>
+  <script type="module" src="./js/ezero_public_qr_friend_onboarding_20261216.js"></script>
+</body>
+</html>
