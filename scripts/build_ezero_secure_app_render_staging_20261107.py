@@ -2,7 +2,6 @@
 """Build an isolated, local-only E-ZERO Public QR onboarding test preview."""
 from pathlib import Path
 import os
-import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,7 +23,7 @@ if "https://coma39658-ctrl.github.io" not in (ROOT / ASSETS[1]).read_text(encodi
     raise SystemExit("Canonical identity origin binding missing")
 page = page.replace(
     '<meta name="viewport"',
-    '<meta name="robots" content="noindex,nofollow">\\n  <meta name="viewport"',
+    '<meta name="robots" content="noindex,nofollow">\n  <meta name="viewport"',
     1,
 )
 banner = (
@@ -34,7 +33,7 @@ banner = (
     '🧪 عارضی QR ٹیسٹ — عوامی ریلیز نہیں۔ کال، Worker اور فون کی مستقل شناخت اس ٹیسٹ میں شامل نہیں۔'
     '</aside>'
 )
-page = page.replace("<body>", "<body>\\n" + banner, 1)
+page = page.replace("<body>", "<body>\n" + banner, 1)
 (OUT / "index.html").write_text(page, encoding="utf-8")
 for asset in ASSETS:
     source = ROOT / asset
@@ -43,7 +42,7 @@ for asset in ASSETS:
     target = OUT / asset
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(source, target)
-(OUT / "robots.txt").write_text("User-agent: *\\nDisallow: /\\n", encoding="utf-8")
+(OUT / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
 files = [p for p in OUT.rglob("*") if p.is_file()]
 if len(files) != 4:
     raise SystemExit("Unexpected published file set: " + str(len(files)))
