@@ -1,0 +1,77 @@
+name: E-ZERO PR261 safe inbox diagnostics staging deploy (isolated)
+
+on:
+  push:
+    branches:
+      - ezero-pr261-safe-inbox-diagnostics-20261216
+    paths:
+      - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'signaling/cloudflare/tests/ezero_pr261_safe_inbox_diagnostics_contract_20261216.cjs'
+      - '.github/workflows/ezero-pr261-safe-inbox-diagnostics-deploy-20261216.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr261-trusted-inbox-worker-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-safe-inbox-diagnostics-20261216
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate diagnostic Worker and exact staging target
+        run: |
+          set -euo pipefail
+          node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+          node --check signaling/cloudflare/tests/ezero_pr261_safe_inbox_diagnostics_contract_20261216.cjs
+          node signaling/cloudflare/tests/ezero_pr261_safe_inbox_diagnostics_contract_20261216.cjs
+          node -e 'const fs=require("fs"); const c=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc","utf8")); if(c.name!=="ezero-trusted-inbox-pr261-staging-20261129" || c.main!=="src/trusted_inbox_pr261_staging_v1.js" || c.durable_objects.bindings?.[0]?.name!=="TRUSTED_INBOXES" || c.durable_objects.bindings?.[0]?.class_name!=="TrustedInbox") process.exit(1); console.log("PR261_DIAGNOSTIC_TARGET_PREFLIGHT_PASS")'
+      - name: Verify Cloudflare credentials are configured without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN"
+          test -n "$CF_ACCOUNT"
+
+  deploy-and-health-check:
+    needs: preflight
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-safe-inbox-diagnostics-20261216
+      - name: Deploy only PR261 staging Trusted Inbox Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.trusted-pr261-staging-20261129.jsonc
+      - name: Verify health and strict Origin gates
+        run: |
+          set -euo pipefail
+          BASE="https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
+          FP=$(printf 'a%.0s' {1..64})
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/pr261-health.json --write-out "%{http_code}" "$BASE/health")
+          test "$HEALTH_CODE" = "200"
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/pr261-health.json","utf8")); if(x.status!=="ok" || x.purpose!=="trusted-inbox-staging") process.exit(1); console.log("PR261_DIAGNOSTIC_WORKER_HEALTH_PASS")'
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
+          test "$INVALID_CODE" = "403"
+          echo "PR261_INVALID_ORIGIN_GATE_PASS"
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/trusted/$FP")
+          test "$ALLOWED_CODE" = "426"
+          echo "PR261_ALLOWED_ORIGIN_TRANSPORT_GATE_PASS"
