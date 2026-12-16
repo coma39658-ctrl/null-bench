@@ -33,6 +33,7 @@ subprocess.run(["node", "tests/ezero_pr262_saved_peer_fingerprint_display_contra
 subprocess.run(["node", "tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_peer_fingerprint_reset_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_saved_friends_reset_staging_20261216.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr261_signaling_worker_contract_20261129.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr156_preview_signaling_origin_contract_20261118.cjs"], cwd=ROOT, check=True)
 OUT = ROOT / "dist_ezero_secure_app_two_phone_staging"
