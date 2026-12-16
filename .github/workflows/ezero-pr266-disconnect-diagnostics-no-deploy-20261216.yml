@@ -1,0 +1,33 @@
+name: E-ZERO PR266 disconnect diagnostics — no deploy
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-disconnect-diagnostics-no-deploy
+  cancel-in-progress: false
+
+jobs:
+  diagnostics-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout PR266 diagnostics branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-pr266-origin-isolation-fix-20261206
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Check Worker syntax
+        run: node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+      - name: Run disconnect diagnostics contract only
+        run: |
+          set -euo pipefail
+          node --check tests/ezero_pr266_worker_disconnect_diagnostics_contract_20261216.cjs
+          node tests/ezero_pr266_worker_disconnect_diagnostics_contract_20261216.cjs
