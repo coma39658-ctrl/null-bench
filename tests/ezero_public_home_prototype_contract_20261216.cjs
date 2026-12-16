@@ -22,6 +22,7 @@ assert.match(js, /localStorage\.getItem/, 'friend data must be read locally');
 assert.doesNotMatch(js, /localStorage\.(?:setItem|removeItem|clear)\s*\(/, 'friend renderer must never write or delete local data');
 assert.doesNotMatch(js, /indexedDB|EZERO_PEER_PROFILE_TRANSPORT|RTCPeerConnection|getUserMedia|WebSocket|fetch\s*\(/i, 'friend renderer must not access identity, calls, media or network');
 assert.match(js, /textContent/, 'untrusted friend names must be rendered as text');
+assert.ok(js.includes('replace(/' + String.fromCharCode(92) + 's+/g, " ")'), 'friend names must normalize repeated whitespace');
 assert.doesNotMatch(js, /innerHTML|insertAdjacentHTML/, 'untrusted friend data must not enter HTML parsing');
 assert.match(js, /friends\.length > LIMIT|data\.length > LIMIT/, 'friend list must enforce a bounded size');
 console.log('PASS: Public UI read-only friend renderer and safety contract');
