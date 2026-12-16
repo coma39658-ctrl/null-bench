@@ -1,4 +1,5 @@
 name: E-ZERO Public UI Prototype Contract
+# Public-only static and QR onboarding safety checks.
 on:
   push:
     branches:
