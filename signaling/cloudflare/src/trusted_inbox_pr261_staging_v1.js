@@ -25,6 +25,20 @@ const ALLOWED_ORIGINS = new Set([
 const originAllowed = origin => typeof origin === "string" && ALLOWED_ORIGINS.has(origin);
 const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html";
 const encoder=new TextEncoder();
+const DIAG_ROLES=new Set(["pending","owner","caller","unknown"]);
+const DIAG_CODES=new Set([
+  "BAD_SIZE","BAD_JSON","BAD_RECEIPT","UNKNOWN_RECEIPT","BAD_FRIEND",
+  "FRIENDS_LIMIT","UNSUPPORTED","BAD_INVITE","ONE_CALL_PER_SOCKET",
+  "RECIPIENT_OFFLINE","REPLAY","COOLDOWN","DELIVERY_FAILED","REVOKED",
+  "AUTH_REJECTED"
+]);
+function diag(stage,role="unknown",code=""){
+  const entry={event:"PR261_INBOX_DIAG",stage};
+  entry.role=DIAG_ROLES.has(role)?role:"unknown";
+  if(DIAG_CODES.has(code))entry.code=code;
+  console.log(JSON.stringify(entry));
+}
+
 
 function base64url(bytes){
   let raw="";
@@ -92,8 +106,8 @@ export default {
           ...(originAllowed(origin)?{"Access-Control-Allow-Origin":origin}: {})}});
     if(!m||u.search||request.method!=="GET")
       return new Response("Not Found",{status:404,headers});
-    if(!originAllowed(origin))
-      return new Response("Forbidden",{status:403,headers});
+    if(!originAllowed(origin)){diag("origin_rejected");
+      return new Response("Forbidden",{status:403,headers});}
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
       return new Response("WebSocket required",{status:426,headers});
     if(!env.TRUSTED_INBOXES?.getByName)
@@ -137,22 +151,24 @@ export class TrustedInbox extends DurableObject {
     const opened=Date.now();
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({role:"pending",opened,nonce,target:m[1],origin});
+    diag("challenge_sent","pending");
     send(server,{t:"challenge",nonce,target:m[1],opened,expires:opened+HELLO_MS});
     return new Response(null,{status:101,webSocket:client});
   }
   async webSocketMessage(ws,raw){
     if(typeof raw!=="string"||raw.length>1800){
+      diag("protocol_rejected",attach(ws)?.role,"BAD_SIZE");
       send(ws,{t:"error",code:"BAD_SIZE"});
       try{ws.close(1008,"invalid");}catch(_){}
       return;
     }
     let msg;
-    try{msg=JSON.parse(raw);}catch(_){return send(ws,{t:"error",code:"BAD_JSON"});}
+    try{msg=JSON.parse(raw);}catch(_){diag("protocol_rejected",attach(ws)?.role,"BAD_JSON");return send(ws,{t:"error",code:"BAD_JSON"});}
     const a=attach(ws);
     if(!a)return ws.close(1008,"unauthorized");
     if(a.role==="pending"){
       const person=await verifyHello(a,msg,a.target);
-      if(!person)return ws.close(1008,"unauthorized");
+      if(!person){diag("hello_rejected","pending","AUTH_REJECTED");return ws.close(1008,"unauthorized");}
       if(person.role==="owner"){
         // The owner identity is already bound to this Durable Object target
         // and verifyHello() has verified its ECDSA proof. A freshly
@@ -166,9 +182,10 @@ export class TrustedInbox extends DurableObject {
       }
       if(person.role==="caller"){
         const trust=await this.trusted();
-        if(!trust.includes(person.fp))return ws.close(1008,"not-trusted");
+        if(!trust.includes(person.fp)){diag("caller_not_trusted","caller","REVOKED");return ws.close(1008,"not-trusted");}
       }
       ws.serializeAttachment({...person,target:a.target,origin:a.origin});
+      diag(person.role==="owner"?"owner_authenticated":"caller_authenticated",person.role);
       send(ws,{t:"ready",role:person.role});
       return;
     }
@@ -176,17 +193,20 @@ export class TrustedInbox extends DurableObject {
       if(msg?.t==="received"){
         // Delivery is acknowledged only after the authenticated owner's
         // browser parses, validates and surfaces this exact invitation.
-        if(!CALL_ID.test(msg.callId||"")||!FP.test(msg.from||""))
+        if(!CALL_ID.test(msg.callId||"")||!FP.test(msg.from||"")){
+          diag("receipt_rejected","owner","BAD_RECEIPT");
           return send(ws,{t:"error",code:"BAD_RECEIPT"});
+        }
         const caller=this.members().find(client=>{
           const c=attach(client);
           return c?.role==="caller"&&c.fp===msg.from&&
             c.target===a.fp&&c.pendingAck===msg.callId;
         });
-        if(!caller)return send(ws,{t:"error",code:"UNKNOWN_RECEIPT"});
+        if(!caller){diag("receipt_rejected","owner","UNKNOWN_RECEIPT");return send(ws,{t:"error",code:"UNKNOWN_RECEIPT");}
         const callerState=attach(caller);
         caller.serializeAttachment({...callerState,pendingAck:null});
         send(caller,{t:"delivered-to-active-tab",callId:msg.callId});
+        diag("delivery_ack_sent","owner");
         return;
       }
       if(["trust","untrust"].includes(msg?.t)){
@@ -206,6 +226,7 @@ export class TrustedInbox extends DurableObject {
           }
         }
         send(ws,{t:"trust-updated",fp:msg.fp,trusted:msg.t==="trust"});
+        diag("trust_updated","owner");
         return;
       }
       return send(ws,{t:"error",code:"UNSUPPORTED"});
@@ -213,20 +234,21 @@ export class TrustedInbox extends DurableObject {
     if(a.role!=="caller")return ws.close(1008,"unauthorized");
     if(msg?.t!=="call")return send(ws,{t:"error",code:"UNSUPPORTED"});
     if(!CALL_ID.test(msg.callId||"")||!["audio","video"].includes(msg.kind)||
-       !validInvite(msg.invite,msg.kind,a.origin))
+       !validInvite(msg.invite,msg.kind,a.origin)){
+      diag("invite_rejected","caller","BAD_INVITE");
       return send(ws,{t:"error",code:"BAD_INVITE"});
-    if(a.called)return send(ws,{t:"error",code:"ONE_CALL_PER_SOCKET"});
+    }
+    diag("invite_received","caller");
+    if(a.called){diag("invite_rejected","caller","ONE_CALL_PER_SOCKET");return send(ws,{t:"error",code:"ONE_CALL_PER_SOCKET"});}
     const owner=this.owner();
-    if(!owner)return send(ws,{t:"error",code:"RECIPIENT_OFFLINE"});
+    if(!owner){diag("invite_rejected","caller","RECIPIENT_OFFLINE");return send(ws,{t:"error",code:"RECIPIENT_OFFLINE"});}
     const current=await this.trusted();
     if(!current.includes(a.fp))return ws.close(1008,"revoked");
     const now=Date.now();
     const id="recent:"+a.fp;
     const prior=await this.ctx.storage.get(id);
-    if(prior?.callId===msg.callId&&prior.expires>now)
-      return send(ws,{t:"error",code:"REPLAY"});
-    if(prior?.nextAt>now)
-      return send(ws,{t:"error",code:"COOLDOWN"});
+    if(prior?.callId===msg.callId&&prior.expires>now){diag("invite_rejected","caller","REPLAY");return send(ws,{t:"error",code:"REPLAY"});}
+    if(prior?.nextAt>now){diag("invite_rejected","caller","COOLDOWN");return send(ws,{t:"error",code:"COOLDOWN"});}
     await this.ctx.storage.put(id,{
       callId:msg.callId,nextAt:now+COOLDOWN_MS,expires:now+REPLAY_MS
     });
@@ -235,6 +257,7 @@ export class TrustedInbox extends DurableObject {
     const forwarded=send(owner,{t:"incoming",from:a.fp,callId:msg.callId,
       kind:msg.kind,invite:msg.invite});
     if(!forwarded){
+      diag("invite_forward_failed","caller","DELIVERY_FAILED");
       // The fresh attempt is still consumed by the existing abuse cooldown.
       // Do not claim delivery if the owner's live socket rejects the send.
       ws.serializeAttachment({...attach(ws),pendingAck:null});
@@ -245,8 +268,12 @@ export class TrustedInbox extends DurableObject {
     // Await one owner-browser 'received' message for this exact callId.
 
   }
-  async webSocketClose(){}
+  async webSocketClose(ws,code){
+    const role=attach(ws)?.role;
+    diag("socket_closed",role);
+  }
   async webSocketError(ws){
+    diag("socket_error",attach(ws)?.role);
     try{ws.close(1011,"error");}catch(_){}
   }
 }
