@@ -3,6 +3,9 @@ const fs=require("node:fs");
 const vm=require("node:vm");
 
 const source=fs.readFileSync("js/ezero_saved_friends_reset_staging_v0_1.js","utf8");
+const html=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
+const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
+const legacyModule=fs.readFileSync("js/ezero_secure_connect_contacts_staging_v0_1.js","utf8");
 const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const LEGACY="ezero_secure_connect_staging_identity_contacts_v0_1";
 const protectedKeys=[
@@ -117,5 +120,17 @@ function seed(storage){
   assert.equal(storage.getItem(LEGACY)!==null,true,"Cancel preserves legacy saved contacts");
   assert.equal(app.reloads(),0,"Cancel does not reload");
 }
+
+assert.ok(html.includes('id="resetSavedFriends"')&&
+  html.includes('id="resetSavedFriendsStatus"'),
+  "The user-facing reset button and status are present in the app");
+assert.ok(html.includes("ezero_saved_friends_reset_staging_v0_1.js"),
+  "The reset controller is loaded by the current app page");
+assert.ok(qr.includes('const contactKey="ezero_secure_connect_staging_fingerprints_v0_1"')&&
+  qr.includes("localStorage.setItem(contactKey,JSON.stringify(next))"),
+  "The existing signed permanent-QR save flow still writes fresh friends to the cleared store");
+assert.ok(legacyModule.includes('const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"')&&
+  legacyModule.includes("localStorage.setItem(STORAGE_KEY"),
+  "The existing verified QR contact-save flow still writes to the cleared legacy store");
 
 console.log("EZERO_SAVED_FRIENDS_RESET_SCOPE_ROLLBACK_IDEMPOTENCE_UI: PASS");
