@@ -1,10 +1,9 @@
-name: E-ZERO current two-phone test Workers read-only diagnostics tail (420s)
+name: E-ZERO public Pages Workers read-only diagnostics tail (420s)
 
 on:
-  workflow_dispatch:
   push:
     branches:
-      - main
+      - ezero-public-workers-readonly-tail-420s-20261217
     paths:
       - .github/workflows/ezero-public-workers-readonly-tail-420s-20261217.yml
 
@@ -12,15 +11,15 @@ permissions:
   contents: read
 
 concurrency:
-  group: ezero-current-two-phone-test-workers-readonly-tail-420s
+  group: ezero-public-pages-workers-readonly-tail-420s
   cancel-in-progress: false
 
 jobs:
-  current-test-workers-tail:
+  public-workers-tail:
     runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
-      - name: Observe the exact Workers configured by test build a05c50053189 (read-only, 420 seconds)
+      - name: Observe only the exact public Pages Workers (read-only, 420 seconds)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -78,16 +77,16 @@ jobs:
             fi
           }
 
-          observe_worker "ezero-browser-signaling-pr266-staging-20261206" "TEST_PR266_SIGNALING" &
+          observe_worker "ezero-browser-signaling-public-pages-20261217" "PUBLIC_SIGNALING" &
           signaling_pid=$!
-          observe_worker "ezero-trusted-inbox-pr261-staging-20261129" "TEST_PR261_TRUSTED_INBOX" &
+          observe_worker "ezero-trusted-inbox-public-pages-20261217" "PUBLIC_TRUSTED_INBOX" &
           inbox_pid=$!
           signaling_status=0
           inbox_status=0
           wait "$signaling_pid" || signaling_status=$?
           wait "$inbox_pid" || inbox_status=$?
-          echo "TEST_PR266_SIGNALING_TAIL_STATUS=$signaling_status"
-          echo "TEST_PR261_TRUSTED_INBOX_TAIL_STATUS=$inbox_status"
+          echo "PUBLIC_SIGNALING_TAIL_STATUS=$signaling_status"
+          echo "PUBLIC_TRUSTED_INBOX_TAIL_STATUS=$inbox_status"
           test "$signaling_status" = "0"
           test "$inbox_status" = "0"
-          echo "EZERO_A05_CURRENT_TWO_PHONE_TEST_WORKERS_420S_READ_ONLY_TAIL_COMPLETE"
+          echo "EZERO_PUBLIC_PAGES_WORKERS_420S_READ_ONLY_TAIL_COMPLETE"
