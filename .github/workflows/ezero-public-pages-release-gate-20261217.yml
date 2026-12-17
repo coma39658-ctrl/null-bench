@@ -48,10 +48,8 @@ jobs:
         run: node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
       - name: Preserve the successful invite URL correction
         run: node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
-      - name: Preserve PR266 signaling isolation contracts
-        run: |
-          node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
-          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+      - name: Preserve PR266 handshake timeout contract
+        run: node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
       - name: Preserve friend storage, safe update and ringtone contracts
         run: |
           node tests/ezero_saved_friends_reset_staging_20261216.cjs
