@@ -82,14 +82,20 @@ jobs:
           ALLOWED_ORIGIN: https://coma39658-ctrl.github.io
         run: |
           set -euo pipefail
-          HEALTH=$(curl --silent --show-error --output /tmp/health.json --write-out "%{http_code}" "$BASE/v1/health")
-          test "$HEALTH" = "200"
-          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="signaling-only")process.exit(1)'
+          HEALTH=$(curl --silent --show-error --max-time 20 --output /tmp/health.json --write-out "%{http_code}" "$BASE/v1/health") || { echo "SIGNALING_HEALTH_CURL_FAILED"; cat /tmp/health.json 2>/dev/null || true; exit 1; }
+          echo "SIGNALING_HEALTH_HTTP=$HEALTH"
+          cat /tmp/health.json
+          test "$HEALTH" = "200" || { echo "SIGNALING_HEALTH_STATUS_MISMATCH"; exit 1; }
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="signaling-only"){console.error("SIGNALING_HEALTH_JSON_MISMATCH",x);process.exit(1)}'
           ROOM=$(printf 'B%.0s' {1..32})
-          INVALID=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
-          test "$INVALID" = "403"
-          ALLOWED=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/rooms/$ROOM")
-          test "$ALLOWED" = "426"
+          INVALID=$(curl --silent --show-error --max-time 20 --output /tmp/invalid-origin.txt --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM") || { echo "SIGNALING_INVALID_ORIGIN_CURL_FAILED"; cat /tmp/invalid-origin.txt 2>/dev/null || true; exit 1; }
+          echo "SIGNALING_INVALID_ORIGIN_HTTP=$INVALID"
+          cat /tmp/invalid-origin.txt
+          test "$INVALID" = "403" || { echo "SIGNALING_INVALID_ORIGIN_STATUS_MISMATCH"; exit 1; }
+          ALLOWED=$(curl --silent --show-error --max-time 20 --output /tmp/allowed-origin.txt --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/rooms/$ROOM") || { echo "SIGNALING_ALLOWED_ORIGIN_CURL_FAILED"; cat /tmp/allowed-origin.txt 2>/dev/null || true; exit 1; }
+          echo "SIGNALING_ALLOWED_ORIGIN_HTTP=$ALLOWED"
+          cat /tmp/allowed-origin.txt
+          test "$ALLOWED" = "426" || { echo "SIGNALING_ALLOWED_ORIGIN_STATUS_MISMATCH"; exit 1; }
           echo "PUBLIC_SIGNALING_ORIGIN_GATES_PASS"
       - name: Run synthetic signaling relay smoke
         env:
@@ -133,14 +139,20 @@ jobs:
           ALLOWED_ORIGIN: https://coma39658-ctrl.github.io
         run: |
           set -euo pipefail
-          HEALTH=$(curl --silent --show-error --output /tmp/health.json --write-out "%{http_code}" "$BASE/health")
-          test "$HEALTH" = "200"
-          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="trusted-inbox-public-pages")process.exit(1)'
+          HEALTH=$(curl --silent --show-error --max-time 20 --output /tmp/health.json --write-out "%{http_code}" "$BASE/health") || { echo "TRUSTED_INBOX_HEALTH_CURL_FAILED"; cat /tmp/health.json 2>/dev/null || true; exit 1; }
+          echo "TRUSTED_INBOX_HEALTH_HTTP=$HEALTH"
+          cat /tmp/health.json
+          test "$HEALTH" = "200" || { echo "TRUSTED_INBOX_HEALTH_STATUS_MISMATCH"; exit 1; }
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="trusted-inbox-public-pages"){console.error("TRUSTED_INBOX_HEALTH_JSON_MISMATCH",x);process.exit(1)}'
           FP=$(printf 'a%.0s' {1..64})
-          INVALID=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
-          test "$INVALID" = "403"
-          ALLOWED=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/trusted/$FP")
-          test "$ALLOWED" = "426"
+          INVALID=$(curl --silent --show-error --max-time 20 --output /tmp/invalid-origin.txt --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP") || { echo "TRUSTED_INBOX_INVALID_ORIGIN_CURL_FAILED"; cat /tmp/invalid-origin.txt 2>/dev/null || true; exit 1; }
+          echo "TRUSTED_INBOX_INVALID_ORIGIN_HTTP=$INVALID"
+          cat /tmp/invalid-origin.txt
+          test "$INVALID" = "403" || { echo "TRUSTED_INBOX_INVALID_ORIGIN_STATUS_MISMATCH"; exit 1; }
+          ALLOWED=$(curl --silent --show-error --max-time 20 --output /tmp/allowed-origin.txt --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/trusted/$FP") || { echo "TRUSTED_INBOX_ALLOWED_ORIGIN_CURL_FAILED"; cat /tmp/allowed-origin.txt 2>/dev/null || true; exit 1; }
+          echo "TRUSTED_INBOX_ALLOWED_ORIGIN_HTTP=$ALLOWED"
+          cat /tmp/allowed-origin.txt
+          test "$ALLOWED" = "426" || { echo "TRUSTED_INBOX_ALLOWED_ORIGIN_STATUS_MISMATCH"; exit 1; }
           echo "PUBLIC_TRUSTED_INBOX_ORIGIN_GATES_PASS"
       - name: Run synthetic signed Trusted Inbox lifecycle smoke
         env:
