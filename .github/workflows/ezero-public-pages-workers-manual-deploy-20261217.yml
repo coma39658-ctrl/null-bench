@@ -135,3 +135,56 @@ jobs:
           set -euo pipefail
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund ws@8
           node tests/ezero_public_pages_trusted_inbox_live_smoke_20261217.mjs
+
+  deploy-github-pages:
+    needs:
+      - deploy-public-signaling
+      - deploy-public-trusted-inbox
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Re-run release safety contracts and build the minimal Pages artifact
+        run: |
+          set -euo pipefail
+          node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+          python3 -m py_compile scripts/build_ezero_public_pages_release_20261217.py
+          python3 scripts/build_ezero_public_pages_release_20261217.py
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload only the minimal E-ZERO public artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist_ezero_public_pages
+      - name: Publish GitHub Pages release candidate
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published page content
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          TARGET="${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 "$TARGET" -o /tmp/ezero-public-page.html
+          grep -q 'name="robots" content="index,follow"' /tmp/ezero-public-page.html
+          grep -q 'ezero-browser-signaling-public-pages-20261217' /tmp/ezero-public-page.html
+          grep -q 'ezero-trusted-inbox-public-pages-20261217' /tmp/ezero-public-page.html
+          echo "PUBLIC_PAGES_HTTP_CONTENT_VERIFIED=$TARGET"
