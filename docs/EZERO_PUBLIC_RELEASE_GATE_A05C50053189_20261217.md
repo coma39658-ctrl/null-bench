@@ -1,0 +1,80 @@
+# E-ZERO Public Release Gate — Frozen Baseline a05c50053189
+
+Record date: 2026-12-17  
+Repository: `coma39658-ctrl/null-bench`  
+Release branch: `ezero-public-release-a05c50053189-20261217`  
+Frozen source baseline: `a05c500531893b5f1b1d94ba4a81d397d0a29742`
+
+## 1. Non-negotiable successful baseline
+
+The user's saved QA record dated 2026-12-16 establishes a real two-phone audio call on Preview Build `a05c50053189`: incoming ring, microphone permission, clear two-way audio, conversation, and manual hangup. Treat this as the only verified end-to-end audio-call PASS in this release record. CI and static checks are not substitutes for that physical test.
+
+Preserve without unrelated edits:
+- ringtone / incoming ring behavior;
+- microphone permission flow;
+- WebRTC audio path and hangup lifecycle;
+- STUN / ICE settings (no change without separate explicit approval);
+- current device identity, QR identity, and saved-friend records;
+- existing Preview Workers and Preview service.
+
+## 2. Root cause fixed in the successful baseline
+
+The last important client correction was in `shareLink()`: construct the invitation from the clean relative path `./ezero_trusted_friends_staging_20261106.html`, not the current full `location.href`. This prevents page query parameters such as `ISCI`, `stageBuild`, and `lang` from leaking into the invitation URL. The validator expects exactly one allowed query parameter (`mode`), so extra page parameters could reject the invitation before delivery.
+
+Regression test: `tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs`.
+
+Do not claim that this single correction alone caused the call success; the physical PASS proves the complete deployed state worked, not a single-line causal attribution.
+
+## 3. Prior failures — do not repeat the mistaken conclusions
+
+- `a2804431718b` is NOT the successful call baseline in the user's saved report. That report records `SIGNAL_WS_CLOSE_1006_INVITEREADY` on it. Never substitute this SHA for `a05c50053189`.
+- `0181242f7629` was an older deployed phone build using PR261 signaling configuration, not the PR266 path.
+- `ea17d54` was a failed deploy attempt; never describe it as a live successful release.
+- `c4a22202a456` is an earlier PR266 state where the invitation URL query-parameter defect was present.
+- CI PASS, source inspection, Worker smoke, or UI display alone do not prove physical ringing, accepted WebRTC connection, or audible two-way media.
+- Do not confuse Git commit SHA with the software's displayed version label.
+- Do not ask the user to repeat completed clean-URL/ISCI tests or rescan QR codes without a concrete, evidenced need.
+- Do not reset/delete saved friends, fingerprints, identity, or profile as a generic troubleshooting step.
+
+## 4. Branch safety
+
+The release branch was created directly from the frozen successful commit:
+`ezero-public-release-a05c50053189-20261217`.
+
+It is initially identical to the baseline. Do not merge the long-lived Preview branch wholesale into `main`: the comparison showed a divergent history (Preview side 726 commits ahead and main 29 commits ahead at the time of this audit). Use only focused, reviewed release changes and required assets.
+
+## 5. Read-only dependency and hosting audit
+
+- The baseline HTML references CSS, JavaScript, vendor, manifest, icon, home-page, and privacy assets. All checked UTF-8 text dependencies were found at the baseline ref; root repository metadata also lists `icon-192.png` and `icon-512.png`. Binary image contents were not decoded by this audit.
+- The HTML currently has `robots=noindex,nofollow`; a public release must deliberately change this to `index,follow` only in the isolated release branch.
+- The page CSP already lists the existing PR266 signaling and PR261 trusted-inbox Worker hostnames.
+- The PR266 signaling Worker config has `PUBLIC_ORIGIN=https://ezero-connect-clean-preview-20261120.onrender.com`.
+- The PR261 trusted-inbox Worker allowlist currently contains only `https://ezero-saved-friend-inbox-pr261-staging.onrender.com`.
+- Therefore the current Preview Workers do not yet establish GitHub Pages origin support. Do not modify the existing Preview Workers. A separate public Worker deployment/configuration and origin-specific smoke tests are required before publishing a working public-call experience.
+- The repository workflow directory on `main` and on the frozen baseline did not show a focused GitHub Pages deploy workflow named `pages-deploy.yml`. A release-specific Pages build/deploy workflow and an explicit publish directory are still required.
+- The webmanifest points to the E-ZERO page and icon assets. Confirm all manifest references and final publish-directory closure before deployment.
+
+## 6. User-data and privacy boundary
+
+The HTML includes a visible saved-friends reset control. Its script removes only local saved-friend list/fingerprint keys after a browser confirmation; it is not an automatic release step. Do not invoke it, alter stored user data, or instruct the user to reset their phones as part of publishing. Never publish personal QR payloads, friend names, fingerprints, invite links, or private test data.
+
+## 7. Mandatory release gates
+
+1. Source: focused release branch contains the intended page and every referenced dependency; record exact paths and hashes.
+2. Worker origins: separate public Workers accept only the intended GitHub Pages origin; Preview Workers and Preview service remain unchanged.
+3. Automated tests: run invite URL, PR266 handshake/origin, inbox, CSP, saved-friend, identity-preservation, ringtone, mic-flow, and existing contract regressions.
+4. Pages deploy: verify successful GitHub Pages workflow, published commit SHA, and exact live URL.
+5. Physical QA: two phones, A→B and B→A, both with page open; record invite delivery, incoming display, ring, accept, mic permission, signaling, ICE/PeerConnection, remote media, and audible two-way audio.
+6. Preservation: no changes to ringtone, mic permission flow, STUN/ICE, existing friend data, QR identity, or successful WebRTC audio path without separately approved scope.
+
+## 8. Current status
+
+- Frozen baseline: PASS (user-confirmed physical audio call on 2026-12-16).
+- Release branch creation: PASS.
+- Checked text dependency availability: PASS; binary icon contents not decoded.
+- GitHub Pages workflow / publish directory: NOT READY.
+- Public Worker origin configuration: NOT READY.
+- GitHub Pages deployment: NOT PUBLISHED.
+- Public two-phone call: UNKNOWN / NOT TESTED.
+
+No Preview Worker, Render service, saved-friend data, QR identity, or production setting was changed by this audit.
