@@ -169,6 +169,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       pages: write
       id-token: write
@@ -200,6 +201,35 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: dist_ezero_public_pages
+      - name: Wait for the Pages artifact to become visible to the GitHub API
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          API="https://api.github.com/repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?per_page=100"
+          for attempt in {1..12}; do
+            HTTP=$(curl --silent --show-error --max-time 15 \
+              -H "Accept: application/vnd.github+json" \
+              -H "Authorization: Bearer $GH_TOKEN" \
+              -H "X-GitHub-Api-Version: 2022-11-28" \
+              --output /tmp/pages-artifacts.json --write-out "%{http_code}" "$API") || {
+                echo "PAGES_ARTIFACT_API_REQUEST_FAILED"
+                exit 1
+              }
+            test "$HTTP" = "200" || {
+              echo "PAGES_ARTIFACT_API_HTTP=$HTTP"
+              exit 1
+            }
+            FOUND=$(jq --arg run "$GITHUB_RUN_ID" '[.artifacts[] | select(.name == "github-pages" and .expired == false and (.workflow_run.id | tostring) == $run)] | length' /tmp/pages-artifacts.json)
+            if [ "$FOUND" -ge 1 ]; then
+              echo "PAGES_ARTIFACT_VISIBLE_TO_DEPLOY_API=PASS"
+              exit 0
+            fi
+            echo "PAGES_ARTIFACT_NOT_VISIBLE_YET attempt=$attempt/12"
+            sleep 5
+          done
+          echo "PAGES_ARTIFACT_VISIBILITY_TIMEOUT"
+          exit 1
       - name: Publish GitHub Pages release candidate
         id: deployment
         uses: actions/deploy-pages@v4
