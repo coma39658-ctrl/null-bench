@@ -11,6 +11,7 @@ on:
       - "signaling/cloudflare/src/trusted_inbox_public_pages_v1.js"
       - "signaling/cloudflare/wrangler.*public-pages-20261217.jsonc"
       - "tests/ezero_public_pages_origin_isolation_contract_20261217.cjs"
+      - "scripts/build_ezero_public_pages_release_20261217.py"
       - ".github/workflows/ezero-public-pages-release-gate-20261217.yml"
   pull_request:
     paths:
@@ -39,6 +40,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "24"
+      - name: Build isolated public Pages artifact and verify dependency closure
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/build_ezero_public_pages_release_20261217.py
+          python3 scripts/build_ezero_public_pages_release_20261217.py
+          test -f dist_ezero_public_pages/index.html
+          test -f dist_ezero_public_pages/ezero_trusted_friends_staging_20261106.html
+          test -f dist_ezero_public_pages/ezero_secure_connect_privacy_v0_2.html
+          test -f dist_ezero_public_pages/secure-connect-staging.webmanifest
+          test -f dist_ezero_public_pages/icon-192.png
+          test -f dist_ezero_public_pages/icon-512.png
       - name: Check isolated public Worker source syntax
         run: |
           set -euo pipefail
