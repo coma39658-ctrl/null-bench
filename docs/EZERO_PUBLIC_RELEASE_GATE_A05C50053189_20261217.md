@@ -133,10 +133,10 @@ GitHub requires the `workflow_dispatch` workflow to exist on the repository's de
 - Opened PR #273: https://github.com/coma39658-ctrl/null-bench/pull/273
 - PR #273 contains exactly one file: `.github/workflows/ezero-public-pages-workers-manual-deploy-20261217.yml`.
 - The workflow input is restricted to `ezero-public-release-a05c50053189-20261217`. It is manual-only; no push deployment.
-- PR #273 is open and not merged. The required `frozen-two-phone-contracts` check and other triggered CI runs are pending at the time of this record.
+- PR #273 passed the required `frozen-two-phone-contracts` check and other triggered checks, then was squash-merged as `2bcf64818950c0e07a734711f2c14228f4e57dbe`.
 - Do not merge the 26-commit release candidate into main as part of PR #273. The dispatcher PR is only an entry point; it does not contain the app code.
 
-No Worker deployment or GitHub Pages publication has been run. After PR #273 passes required checks and is reviewed/merged, the exact release branch can be selected in the manual workflow. The workflow deploys isolated Workers, validates their security smoke tests, and only then publishes the minimal Pages artifact.
+No Worker deployment or GitHub Pages publication has been run. The dispatcher is now on the default branch; the exact release branch can be selected in the manual workflow. The workflow deploys isolated Workers, validates their security smoke tests, and only then publishes the minimal Pages artifact.
 
 ### Dispatcher PR completion
 
