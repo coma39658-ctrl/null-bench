@@ -63,6 +63,7 @@ def main():
  if OUT.exists(): shutil.rmtree(OUT)
  OUT.mkdir(parents=True)
  copy_rel(MAIN,"index.html")
+ copy_rel(MAIN,"null_bench_public.html")
  copy_rel(RELEASE,CALL,True)
  copy_rel(RELEASE,"ezero_secure_connect_privacy_v0_2.html",True)
  idx=(OUT/"index.html").read_text(encoding="utf-8")
