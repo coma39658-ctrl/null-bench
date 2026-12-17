@@ -137,3 +137,11 @@ GitHub requires the `workflow_dispatch` workflow to exist on the repository's de
 - Do not merge the 26-commit release candidate into main as part of PR #273. The dispatcher PR is only an entry point; it does not contain the app code.
 
 No Worker deployment or GitHub Pages publication has been run. After PR #273 passes required checks and is reviewed/merged, the exact release branch can be selected in the manual workflow. The workflow deploys isolated Workers, validates their security smoke tests, and only then publishes the minimal Pages artifact.
+
+### Dispatcher PR completion
+
+- PR #273 passed `frozen-two-phone-contracts` and the other triggered checks, then was squash-merged.
+- Merge commit on `main`: `2bcf64818950c0e07a734711f2c14228f4e57dbe`.
+- The only file added to `main` by this merge is the manual-only dispatcher workflow. No app HTML/JS, call engine, saved-friend data, Render configuration, or Preview Worker was merged.
+- The workflow is now present on the default branch and accepts only the isolated release branch as its input.
+- It has not been dispatched. Cloudflare public Workers remain undeployed and GitHub Pages remains unpublished.
