@@ -12,6 +12,14 @@ ATTR=re.compile(r"""(?:src|href)\s*=\s*["']([^"'<>]+)["']""",re.I)
 CSSURL=re.compile(r"""url\(\s*["']?([^)"']+)["']?\s*\)""",re.I)
 ALLOWED={".html",".css",".js",".mjs",".png",".svg",".webmanifest",".woff",".woff2",".jpg",".jpeg",".webp",".wasm"}
 seen=set(); manifest={}
+def local_rel(raw,src,root):
+ value=raw.strip()
+ if not value or value.startswith(("data:","http:","https:","blob:","#","//","mailto:","javascript:")): return None
+ path=urlsplit(value).path
+ if not path: return None
+ child=((root/path.lstrip("/")) if path.startswith("/") else (src.parent/path)).resolve()
+ try: return child.relative_to(root.resolve()).as_posix()
+ except ValueError: raise RuntimeError("Local dependency escaped source root: "+raw)
 def copy_rel(root,rel,release_priority=False):
  rel=Path(rel).as_posix()
  if rel.startswith(("../","/")) or any(x in rel.split("/") for x in (".git","tests","noqr-preview")): return
@@ -28,10 +36,9 @@ def copy_rel(root,rel,release_priority=False):
   dest.write_bytes(data); manifest[rel]=hashlib.sha256(data).hexdigest()
  if ext==".html":
   for raw in ATTR.findall(data.decode("utf-8")):
-   if not raw.startswith(("./","../")): continue
-   child=(src.parent/urlsplit(raw).path).resolve()
-   try: childrel=child.relative_to(root.resolve()).as_posix()
-   except ValueError: raise RuntimeError("HTML path escaped root: "+raw)
+   childrel=local_rel(raw,src,root)
+   if childrel is None: continue
+   child=(root/childrel).resolve()
    if childrel=="index.html": continue
    if child.suffix.lower()==".html":
     if childrel==CALL: copy_rel(RELEASE,CALL,True)
@@ -39,19 +46,13 @@ def copy_rel(root,rel,release_priority=False):
    elif child.suffix.lower() in ALLOWED: copy_rel(root,childrel,release_priority)
  elif ext==".css":
   for raw in CSSURL.findall(data.decode("utf-8")):
-   if not raw.startswith(("./","../")): continue
-   child=(src.parent/urlsplit(raw).path).resolve()
-   try: childrel=child.relative_to(root.resolve()).as_posix()
-   except ValueError: raise RuntimeError("CSS path escaped root: "+raw)
-   copy_rel(root,childrel,release_priority)
+   childrel=local_rel(raw,src,root)
+   if childrel is not None: copy_rel(root,childrel,release_priority)
  elif ext==".webmanifest":
   for icon in json.loads(data.decode("utf-8")).get("icons",[]):
    raw=icon.get("src","")
-   if raw.startswith(("./","../")):
-    child=(src.parent/raw).resolve()
-    try: childrel=child.relative_to(root.resolve()).as_posix()
-    except ValueError: raise RuntimeError("Manifest icon escaped root")
-    copy_rel(root,childrel,release_priority)
+   childrel=local_rel(raw,src,root)
+   if childrel is not None: copy_rel(root,childrel,release_priority)
 def main():
  call=RELEASE/CALL
  if not (MAIN/"index.html").is_file() or not call.is_file(): raise RuntimeError("Central index or verified call page missing")
