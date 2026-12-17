@@ -24,7 +24,7 @@ const fingerprint=document.createElement("output");fingerprint.id="ezeroPermanen
 const copy=document.createElement("button");copy.type="button";copy.id="ezeroCopyPermanentFingerprint";copy.hidden=true;
 const copyId=document.createElement("button");copyId.type="button";copyId.id="ezeroCopyPermanentIdentity";copyId.hidden=true;
 const scan=document.createElement("button");scan.type="button";scan.id="ezeroScanPermanentFriendQr";scan.hidden=false;
-const camera=document.createElement("video");camera.id="ezeroPermanentFriendQrCamera";camera.hidden=true;camera.muted=true;camera.playsInline=true;camera.setAttribute("aria-label","Scan friend permanent QR with camera");camera.style.cssText="display:block;width:100%;max-width:420px;max-height:55vh;object-fit:contain;border-radius:14px;background:#111;margin:10px auto";
+const camera=document.createElement("video");camera.id="ezeroPermanentFriendQrCamera";camera.hidden=true;camera.muted=true;camera.autoplay=true;camera.playsInline=true;camera.setAttribute("playsinline","");camera.setAttribute("aria-label","Scan friend permanent QR with camera");camera.style.cssText="display:block;width:100%;max-width:420px;max-height:55vh;object-fit:contain;border-radius:14px;background:#111;margin:10px auto";
 const stopScan=document.createElement("button");stopScan.type="button";stopScan.id="ezeroStopPermanentFriendQrCamera";stopScan.hidden=true;
 const gallery=document.createElement("button");gallery.type="button";gallery.id="ezeroGalleryPermanentFriendQr";gallery.hidden=false;
 const fileInput=document.createElement("input");fileInput.type="file";fileInput.accept="image/*";fileInput.hidden=true;
@@ -149,7 +149,12 @@ scan.addEventListener("click",async()=>{
  stopPermanentCamera();const generation=cameraGeneration;
  scan.disabled=true;status.textContent=t("cameraActive");
  try{
-  cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});
+  try{cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:{facingMode:{ideal:"environment"}}});}
+  catch(firstCameraError){
+   const n=String(firstCameraError?.name||"");
+   if(n==="NotAllowedError"||n==="SecurityError"||n==="NotReadableError"||n==="NotFoundError")throw firstCameraError;
+   cameraStream=await navigator.mediaDevices.getUserMedia({audio:false,video:true});
+  }
   if(generation!==cameraGeneration||document.hidden){stopPermanentCamera();return;}
   camera.srcObject=cameraStream;camera.hidden=false;stopScan.hidden=false;
   await camera.play();
@@ -189,6 +194,7 @@ scan.addEventListener("click",async()=>{
   const name=String(error?.name||"");
   status.textContent=name==="NotAllowedError"||name==="SecurityError"?t("cameraDenied"):
    name==="NotFoundError"?t("cameraMissing"):t("cameraError");
+  console.warn("[E-ZERO permanent QR camera start]",name||"UNKNOWN");
  }
 });
 gallery.addEventListener("click",()=>fileInput.click());
