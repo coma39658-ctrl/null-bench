@@ -33,12 +33,12 @@ function mockSocket(ws){
         offers++;
         assert.equal(JSON.parse(m.payload).type,"offer");
         if(!room.guest)throw Error("Guest absent");
-        room.guest.send(JSON.stringify({t:"signal",role:"host",payload:m.payload}));
+        room.guest.send(JSON.stringify({t:"signal",role:"host",kind:m.kind,callId:m.callId,signalId:m.signalId,...(m.inReplyToSignalId?{inReplyToSignalId:m.inReplyToSignalId}:{}),payload:m.payload}));
       }else if(role==="guest"){
         answers++;
         assert.equal(JSON.parse(m.payload).type,"answer");
         if(!room.host)throw Error("Host absent");
-        room.host.send(JSON.stringify({t:"signal",role:"guest",payload:m.payload}));
+        room.host.send(JSON.stringify({t:"signal",role:"guest",kind:m.kind,callId:m.callId,signalId:m.signalId,...(m.inReplyToSignalId?{inReplyToSignalId:m.inReplyToSignalId}:{}),payload:m.payload}));
       }else throw Error("Unauthenticated mock signal");
     }else if(m.t==="leave"){
       const other=role==="host"?room.guest:room.host;
