@@ -1,0 +1,111 @@
+name: E-ZERO Secure Connect release QA — isolated, no deploy
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ezero-secure-connect-release-qa-workflow-20261217
+    paths:
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "ezero_secure_connect_one_request_lab_20261106.html"
+      - "js/**"
+      - "tests/**"
+      - ".github/workflows/ezero-secure-connect-release-qa-20261217.yml"
+  pull_request:
+    branches:
+      - ezero-public-release-a05c50053189-20261217
+    paths:
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "ezero_secure_connect_one_request_lab_20261106.html"
+      - "js/**"
+      - "tests/**"
+      - ".github/workflows/ezero-secure-connect-release-qa-20261217.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-secure-connect-release-qa
+  cancel-in-progress: false
+
+jobs:
+  isolated-regression:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    steps:
+      - name: Checkout candidate source (read only)
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify the immutable previously passing call-test baseline
+        shell: bash
+        env:
+          BASELINE_SHA: 43e0579c1587435a74a618b8aeab4bb0864e052d
+        run: |
+          set -euo pipefail
+          git fetch --no-tags --depth=1 origin refs/heads/ezero-verified-green-connect-20261106-baseline
+          observed="$(git rev-parse FETCH_HEAD)"
+          if [[ "$observed" != "$BASELINE_SHA" ]]; then
+            echo "::error::Frozen call baseline moved; stop rather than silently changing the reference."
+            exit 1
+          fi
+          git show "FETCH_HEAD:tests/test_ezero_one_request_browser_20261106.mjs" > tests/.ezero_frozen_one_request_20261106.mjs
+          git show "FETCH_HEAD:tests/test_ezero_immersive_video_call_20261106.mjs" > tests/.ezero_frozen_video_20261106.mjs
+          test -s ezero_secure_connect_one_request_lab_20261106.html
+          test -s js/ezero_secure_connect_live_p2p_v0_1.js
+          test -s js/ezero_immersive_video_call_v0_1.js
+          node --check tests/.ezero_frozen_one_request_20261106.mjs
+          node --check tests/.ezero_frozen_video_20261106.mjs
+          echo "FROZEN_CALL_TEST_BASELINE: PASS"
+      - name: Install isolated browser-test dependencies
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.57.0 ws@8.18.3
+          npx playwright install --with-deps chromium
+      - name: Start loopback-only test server
+        run: |
+          set -euo pipefail
+          nohup python3 -m http.server 8769 --bind 127.0.0.1 > /tmp/ezero-release-qa-http.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat /tmp/ezero-release-qa-http.log
+          exit 1
+      - name: Check and run friend reset, storage, ringtone and signaling contracts
+        run: |
+          set -euo pipefail
+          for f in \
+            tests/ezero_saved_friends_reset_staging_20261216.cjs \
+            tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs \
+            tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs \
+            tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs \
+            tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs; do
+            test -s "$f"
+            node --check "$f"
+          done
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+      - name: Run immutable frozen audio and video browser regressions
+        run: |
+          set -euo pipefail
+          node tests/.ezero_frozen_one_request_20261106.mjs
+          node tests/.ezero_frozen_video_20261106.mjs
+      - name: Run candidate audio and video browser regressions
+        run: |
+          set -euo pipefail
+          node tests/test_ezero_one_request_browser_20261106.mjs
+          node tests/test_ezero_immersive_video_call_20261106.mjs
+          echo "FROZEN_AND_CANDIDATE_BROWSER_REGRESSIONS: PASS"
+
+# This workflow is CI-only: it does not deploy, publish, merge, alter Workers,
+# touch phone storage, or change application source.
