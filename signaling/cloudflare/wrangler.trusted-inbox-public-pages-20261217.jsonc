@@ -1,0 +1,15 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-trusted-inbox-public-pages-20261217",
+  "main": "src/trusted_inbox_public_pages_v1.js",
+  "compatibility_date": "2026-11-06",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      { "name": "TRUSTED_INBOXES", "class_name": "TrustedInbox" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["TrustedInbox"] }
+  ]
+}
