@@ -25,14 +25,16 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Checkout candidate source (read only)
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           persist-credentials: false
       - name: Set up Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: "22"
+          package-manager-cache: false
       - name: Verify the immutable previously passing call-test baseline
+        id: baseline
         shell: bash
         env:
           BASELINE_SHA: 43e0579c1587435a74a618b8aeab4bb0864e052d
@@ -52,23 +54,17 @@ jobs:
           node --check tests/.ezero_frozen_one_request_20261106.mjs
           node --check tests/.ezero_frozen_video_20261106.mjs
           echo "FROZEN_CALL_TEST_BASELINE: PASS"
+      - name: Checkout immutable baseline application source (read only)
+        uses: actions/checkout@v5
+        with:
+          ref: 43e0579c1587435a74a618b8aeab4bb0864e052d
+          path: baseline
+          persist-credentials: false
       - name: Install isolated browser-test dependencies
         run: |
           set -euo pipefail
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.57.0 ws@8.18.3
           npx playwright install --with-deps chromium
-      - name: Start loopback-only test server
-        run: |
-          set -euo pipefail
-          nohup python3 -m http.server 8769 --bind 127.0.0.1 > /tmp/ezero-release-qa-http.log 2>&1 &
-          for i in $(seq 1 30); do
-            if curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null; then
-              exit 0
-            fi
-            sleep 1
-          done
-          cat /tmp/ezero-release-qa-http.log
-          exit 1
       - name: Check and run friend reset, storage, ringtone and signaling contracts
         run: |
           set -euo pipefail
@@ -86,14 +82,43 @@ jobs:
           node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
           node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
           node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
-      - name: Run immutable frozen audio and video browser regressions
+      - name: Run frozen audio and video regressions against their own immutable baseline source
+        shell: bash
         run: |
           set -euo pipefail
+          python3 -m http.server 8769 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE/baseline" > /tmp/ezero-baseline-qa-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null || {
+            cat /tmp/ezero-baseline-qa-http.log
+            exit 1
+          }
+          cd "$GITHUB_WORKSPACE"
           node tests/.ezero_frozen_one_request_20261106.mjs
           node tests/.ezero_frozen_video_20261106.mjs
-      - name: Run candidate audio and video browser regressions
+      - name: Run candidate audio and video regressions against candidate source
+        shell: bash
         run: |
           set -euo pipefail
+          python3 -m http.server 8769 --bind 127.0.0.1 --directory "$GITHUB_WORKSPACE" > /tmp/ezero-candidate-qa-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail --silent http://127.0.0.1:8769/ezero_secure_connect_one_request_lab_20261106.html >/dev/null || {
+            cat /tmp/ezero-candidate-qa-http.log
+            exit 1
+          }
           node tests/test_ezero_one_request_browser_20261106.mjs
           node tests/test_ezero_immersive_video_call_20261106.mjs
           echo "FROZEN_AND_CANDIDATE_BROWSER_REGRESSIONS: PASS"
