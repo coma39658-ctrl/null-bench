@@ -1,0 +1,204 @@
+name: E-ZERO isolated public Pages Workers — manual deploy only
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: Exact isolated E-ZERO release branch to deploy
+        required: true
+        type: choice
+        options:
+          - ezero-public-release-a05c50053189-20261217
+        default: ezero-public-release-a05c50053189-20261217
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-public-pages-workers-deploy
+  cancel-in-progress: false
+
+jobs:
+  static-preflight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Validate selected release branch
+        env:
+          RELEASE_BRANCH: ${{ inputs.release_branch }}
+        run: |
+          set -euo pipefail
+          test "$RELEASE_BRANCH" = "ezero-public-release-a05c50053189-20261217"
+      - name: Validate public Worker source and configs
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/trusted_inbox_public_pages_v1.js
+          node --check tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node --check tests/ezero_public_pages_trusted_inbox_live_smoke_20261217.mjs
+          node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+
+  deploy-public-signaling:
+    needs: static-preflight
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Cloudflare credentials without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only the isolated public Pages signaling Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.signaling-public-pages-20261217.jsonc
+      - name: Verify strict public Origin gates
+        env:
+          BASE: https://ezero-browser-signaling-public-pages-20261217.coma39658.workers.dev
+          ALLOWED_ORIGIN: https://coma39658-ctrl.github.io
+        run: |
+          set -euo pipefail
+          HEALTH=$(curl --silent --show-error --output /tmp/health.json --write-out "%{http_code}" "$BASE/v1/health")
+          test "$HEALTH" = "200"
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="signaling-only")process.exit(1)'
+          ROOM=$(printf 'B%.0s' {1..32})
+          INVALID=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
+          test "$INVALID" = "403"
+          ALLOWED=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/rooms/$ROOM")
+          test "$ALLOWED" = "426"
+          echo "PUBLIC_SIGNALING_ORIGIN_GATES_PASS"
+      - name: Run synthetic signaling relay smoke
+        env:
+          EZERO_PR266_ORIGIN: https://coma39658-ctrl.github.io
+          EZERO_PR266_WS_BASE: wss://ezero-browser-signaling-public-pages-20261217.coma39658.workers.dev
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr266_signaling_worker_live_smoke_20261206.mjs
+
+  deploy-public-trusted-inbox:
+    needs: static-preflight
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify Cloudflare credentials without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only the isolated public Pages Trusted Inbox Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.trusted-inbox-public-pages-20261217.jsonc
+      - name: Verify strict public Origin and transport gates
+        env:
+          BASE: https://ezero-trusted-inbox-public-pages-20261217.coma39658.workers.dev
+          ALLOWED_ORIGIN: https://coma39658-ctrl.github.io
+        run: |
+          set -euo pipefail
+          HEALTH=$(curl --silent --show-error --output /tmp/health.json --write-out "%{http_code}" "$BASE/health")
+          test "$HEALTH" = "200"
+          node -e 'const x=require("/tmp/health.json"); if(x.status!=="ok"||x.purpose!=="trusted-inbox-public-pages")process.exit(1)'
+          FP=$(printf 'a%.0s' {1..64})
+          INVALID=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
+          test "$INVALID" = "403"
+          ALLOWED=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: $ALLOWED_ORIGIN" "$BASE/v1/trusted/$FP")
+          test "$ALLOWED" = "426"
+          echo "PUBLIC_TRUSTED_INBOX_ORIGIN_GATES_PASS"
+      - name: Run synthetic signed Trusted Inbox lifecycle smoke
+        env:
+          EZERO_PUBLIC_PAGES_ORIGIN: https://coma39658-ctrl.github.io
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_public_pages_trusted_inbox_live_smoke_20261217.mjs
+
+  deploy-github-pages:
+    needs:
+      - deploy-public-signaling
+      - deploy-public-trusted-inbox
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Re-run release safety contracts and build the minimal Pages artifact
+        run: |
+          set -euo pipefail
+          node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+          python3 -m py_compile scripts/build_ezero_public_pages_release_20261217.py
+          python3 scripts/build_ezero_public_pages_release_20261217.py
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload only the minimal E-ZERO public artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist_ezero_public_pages
+      - name: Publish GitHub Pages release candidate
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published page content
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          TARGET="${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 "$TARGET" -o /tmp/ezero-public-page.html
+          grep -q 'name="robots" content="index,follow"' /tmp/ezero-public-page.html
+          grep -q 'ezero-browser-signaling-public-pages-20261217' /tmp/ezero-public-page.html
+          grep -q 'ezero-trusted-inbox-public-pages-20261217' /tmp/ezero-public-page.html
+          echo "PUBLIC_PAGES_HTTP_CONTENT_VERIFIED=$TARGET"
