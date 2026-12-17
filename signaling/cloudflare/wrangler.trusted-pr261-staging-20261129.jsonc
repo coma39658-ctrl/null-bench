@@ -5,7 +5,7 @@
   "compatibility_date": "2026-11-06",
   "workers_dev": true,
   "vars": {
-    "PUBLIC_ORIGIN": "https://ezero-connect-clean-preview-20261120.onrender.com"
+    "PUBLIC_ORIGIN": "https://ezero-saved-friend-inbox-pr261-staging.onrender.com"
   },
   "durable_objects": {
     "bindings": [
