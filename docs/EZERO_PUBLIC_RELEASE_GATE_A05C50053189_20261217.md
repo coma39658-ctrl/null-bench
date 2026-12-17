@@ -123,3 +123,17 @@ Workflow run `50009920854`:
 - Public-origin physical two-phone A→B and B→A calls: NOT TESTED.
 
 The manual-only workflow is ready for an authorized GitHub Actions `workflow_dispatch`. Do not call the release public/live until that workflow succeeds and the two-phone public-origin QA passes. The existing Render Preview and its Workers remain the protected fallback.
+
+## 12. Protected-main dispatch entry
+
+GitHub requires the `workflow_dispatch` workflow to exist on the repository's default branch before it can be launched from the Actions UI. The isolated release branch alone is therefore not enough to expose the manual deploy control.
+
+- A direct write to `main` was rejected by repository rules requiring a pull request and the `frozen-two-phone-contracts` status. No direct change was made to `main`.
+- Created dispatcher branch `ezero-public-pages-dispatcher-main-20261217` from main.
+- Opened PR #273: https://github.com/coma39658-ctrl/null-bench/pull/273
+- PR #273 contains exactly one file: `.github/workflows/ezero-public-pages-workers-manual-deploy-20261217.yml`.
+- The workflow input is restricted to `ezero-public-release-a05c50053189-20261217`. It is manual-only; no push deployment.
+- PR #273 is open and not merged. The required `frozen-two-phone-contracts` check and other triggered CI runs are pending at the time of this record.
+- Do not merge the 26-commit release candidate into main as part of PR #273. The dispatcher PR is only an entry point; it does not contain the app code.
+
+No Worker deployment or GitHub Pages publication has been run. After PR #273 passes required checks and is reviewed/merged, the exact release branch can be selected in the manual workflow. The workflow deploys isolated Workers, validates their security smoke tests, and only then publishes the minimal Pages artifact.
