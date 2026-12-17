@@ -1,0 +1,107 @@
+name: E-ZERO PR262 isolated WebRTC Signaling Worker staging
+on:
+  workflow_dispatch:
+  push:
+    branches: [ezero-pr261-isolated-inbox-worker-staging-20261129]
+    paths:
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
+      - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
+      - 'tests/ezero_pr261_signaling_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs'
+      - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
+      - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
+      - 'tests/ezero_pr262_durable_object_workerd_runtime_20261201.test.js'
+      - 'tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs'
+      - 'tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'vitest.pr262.config.mjs'
+      - '.github/workflows/ezero-pr262-signaling-worker-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ezero-pr262-signaling-worker-staging-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  static-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-isolated-inbox-worker-staging-20261129
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Validate isolated signaling Worker and v2 challenge
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+          node --check tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
+          node tests/ezero_pr262_signaling_csp_worker_origin_contract_20261201.cjs
+          node --check tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          node --test tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          npm init -y
+          npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
+          npx vitest run --config vitest.pr262.config.mjs
+  deploy-signaling-only:
+    if: github.event_name == 'workflow_dispatch'
+    needs: static-contract
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ezero-pr261-isolated-inbox-worker-staging-20261129
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify isolated Cloudflare credentials exist without printing them
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CF_TOKEN" || { echo "::error::Cloudflare API token is not configured"; exit 1; }
+          test -n "$CF_ACCOUNT" || { echo "::error::Cloudflare account ID is not configured"; exit 1; }
+      - name: Deploy only the PR262 isolated WebRTC signaling Worker
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: signaling/cloudflare
+          command: deploy --config wrangler.signaling-pr261-staging-20261129.jsonc
+      - name: Verify signaling health and strict Origin gates
+        run: |
+          set -euo pipefail
+          BASE="https://ezero-browser-signaling-pr261-staging-20261129.coma39658.workers.dev"
+          ROOM=$(printf 'A%.0s' {1..32})
+          INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/rooms/$ROOM")
+          echo "PR262_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
+          test "$INVALID_CODE" = "403" || { echo "::error::Invalid Origin gate expected 403, received $INVALID_CODE"; exit 1; }
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/rooms/$ROOM")
+          echo "PR262_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
+          test "$ALLOWED_CODE" = "426" || { echo "::error::Allowed Origin/no-upgrade gate expected 426, received $ALLOWED_CODE"; exit 1; }
+          HEALTH_CODE=$(curl --silent --show-error --output /tmp/pr262-signaling-health.json --write-out "%{http_code}" "$BASE/v1/health")
+          echo "PR262_HEALTH_HTTP_STATUS=$HEALTH_CODE"
+          echo "PR262_HEALTH_BODY_BEGIN"
+          cat /tmp/pr262-signaling-health.json
+          echo
+          echo "PR262_HEALTH_BODY_END"
+          test "$HEALTH_CODE" = "200" || { echo "::error::Health endpoint expected HTTP 200, received $HEALTH_CODE"; exit 1; }
+          node -e 'const fs=require("fs"); const x=JSON.parse(fs.readFileSync("/tmp/pr262-signaling-health.json","utf8")); if(x.status!=="ok" || x.purpose!=="signaling-only") process.exit(1); console.log("PR262_HEALTH_JSON_CONTRACT_PASS")'
+          echo "PR262_ISOLATED_SIGNALING_ORIGIN_GATES_PASS"
+      - name: Run synthetic two-peer signaling smoke
+        run: |
+          set -euo pipefail
+          npm install --no-save --ignore-scripts --no-audit --no-fund ws@8
+          node tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs

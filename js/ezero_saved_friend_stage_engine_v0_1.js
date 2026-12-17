@@ -236,6 +236,17 @@
     expectedPeerFingerprint=fp;
   });
   let peer = null, channel = null, localStream = null, remoteStream = null, role = null;
+  let activeCallChallenge = null, callChallengeReplayCache = null;
+  function signedCallV2Api() {
+    const api=window.EZERO_SIGNED_CALL_CHALLENGE_V2;
+    if(!api||typeof api.createSignedCallChallengeV2!=="function"||
+       typeof api.verifySignedCallChallengeV2!=="function"||
+       typeof api.createSignedCallChallengeV2ReplayCache!=="function")
+      throw Error("V2_HELPER_UNAVAILABLE");
+    if(!callChallengeReplayCache)
+      callChallengeReplayCache=api.createSignedCallChallengeV2ReplayCache({maxEntries:256,ttlMs:90000});
+    return api;
+  }
   const voiceTransfers=new Map();
   let remoteVideoTrackReady=false,remoteVideoGuardTimer=null,peerDisconnectGuardTimer=null;
   let incoming = null, unreadExpiry = null, viewedExpiry = null, scanStream = null, scanTimeout = null, scanGeneration = 0;
@@ -286,32 +297,28 @@
   async function loadIdentity() {
     if (!window.isSecureContext || !crypto?.subtle) throw Error("HTTPS_REQUIRED");
     if (identity) return identity;
-    // A durable device key is ONLY loaded if the user explicitly saved one.
-    // Each fresh page still gets a new, expiring QR challenge and RTC nonce.
+    // A storage read failure or corrupt row is NOT an empty store. Stop here:
+    // never generate a replacement key that could later overwrite the saved one.
     const store=window.EZERO_DEVICE_IDENTITY_STORE;
+    if(!store||typeof store.read!=="function")throw Error("STORAGE_UNAVAILABLE");
+    const saved=await store.read();
     let keys=null,spki=null,fingerprint=null;
-    try{
-      const saved=await store?.read();
-      if(saved){
-        const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",saved.keys.publicKey));
-        const publicFingerprint=await sha256(publicBytes);
-        const challenge=randomBytes(32);
-        const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
-          saved.keys.privateKey,challenge);
-        const pairMatches=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
-          saved.keys.publicKey,signature,challenge);
-        if(pairMatches&&publicFingerprint===saved.fingerprint&&
-           toB64(publicBytes)===saved.spki){
-          keys=saved.keys;spki=saved.spki;fingerprint=saved.fingerprint;
-        }else throw Error("SAVED_DEVICE_IDENTITY_INVALID");
-      }
-    }catch(_){
-      // Never claim a previous identity was restored if storage was blocked.
-      // The caller may still use an ephemeral QR with ordinary verification.
-      const warning=$("ezeroFriendSaveStatus");
-      if(warning)warning.textContent="مستقل شناخت دستیاب نہیں؛ پرانی محفوظ شناخت بحال نہیں ہوئی۔";
+    if(saved){
+      const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",saved.keys.publicKey));
+      const publicFingerprint=await sha256(publicBytes);
+      const challenge=randomBytes(32);
+      const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+        saved.keys.privateKey,challenge);
+      const pairMatches=await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
+        saved.keys.publicKey,signature,challenge);
+      if(pairMatches&&publicFingerprint===saved.fingerprint&&
+         toB64(publicBytes)===saved.spki){
+        keys=saved.keys;spki=saved.spki;fingerprint=saved.fingerprint;
+      }else throw Error("SAVED_DEVICE_IDENTITY_INVALID");
     }
     if(!keys){
+      // A genuinely empty store may use a temporary key for QR verification.
+      // It is not persisted until the user's explicit Save action.
       keys=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
       const bytes=new Uint8Array(await crypto.subtle.exportKey("spki",keys.publicKey));
       spki=toB64(bytes);fingerprint=await sha256(bytes);
@@ -321,12 +328,21 @@
     await refreshMyQr();
     return result;
   }
-  identityPromise = loadIdentity().catch(() => { $("identityStatus").textContent = "HTTPS/Web Crypto required."; return null; });
+  identityPromise = loadIdentity().catch(error => {
+    const message=String(error?.message||"STORAGE_UNAVAILABLE");
+    $("identityStatus").textContent=
+      message==="HTTPS_REQUIRED"?"محفوظ شناخت کے لیے محفوظ HTTPS/Web Crypto درکار ہے۔":
+      "مستقل شناخت کا ذخیرہ دستیاب نہیں یا قابلِ تصدیق نہیں؛ نئی شناخت نہیں بنائی گئی۔";
+    const warning=$("ezeroFriendSaveStatus");
+    if(warning)warning.textContent="پرانا فنگرپرنٹ محفوظ رکھنے کے لیے شناختی عمل روک دیا گیا ہے۔";
+    return null;
+  });
   window.EZERO_DEVICE_IDENTITY_CONTROL=Object.freeze({
     async saveAfterConsent(){
       const i=await identityPromise;
       if(!i||!window.EZERO_DEVICE_IDENTITY_STORE)return false;
-      // Caller must require an explicit click and a genuinely connected peer.
+      // The store atomically permits only an empty record or this same identity.
+      // A different/corrupt record is never overwritten.
       return (await window.EZERO_DEVICE_IDENTITY_STORE.save(i.keys,i.spki,i.fingerprint))===true;
     }
   });
@@ -562,6 +578,7 @@
     remoteVideoTrackReady=false;
     if(remoteVideoGuardTimer){clearTimeout(remoteVideoGuardTimer);remoteVideoGuardTimer=null;}
     const iceCounts={host:0,srflx:0,prflx:0,relay:0};
+    p.__ezeroIceCounts=iceCounts;
     const emitIce=()=>{
       if(peer!==p)return;
       document.dispatchEvent(new CustomEvent("ezero:ice-diagnostic",{
@@ -606,9 +623,9 @@
         status("connected",p.__ezeroPeerFP?.slice(0,16));
       }else if(p.connectionState==="failed"){
         if(peerDisconnectGuardTimer){clearTimeout(peerDisconnectGuardTimer);peerDisconnectGuardTimer=null;}
-        status("iceNoRoute");
+        status("iceNoRoute",iceSummary(p));
       }else if(p.connectionState==="disconnected"){
-        status("offline");
+        status("offline",iceSummary(p));
         if(peerDisconnectGuardTimer)clearTimeout(peerDisconnectGuardTimer);
         // Give transient mobile-network handoffs 15 seconds to recover. Do not
         // claim reconnection or silently restart a call when the path is lost.
@@ -624,8 +641,8 @@
     p.oniceconnectionstatechange=()=>{
       if(peer!==p)return;
       emitIce();
-      if(p.iceConnectionState==="failed")status("iceNoRoute");
-      else if(p.iceConnectionState==="checking")status("iceChecking");
+      if(p.iceConnectionState==="failed")status("iceNoRoute",iceSummary(p));
+      else if(p.iceConnectionState==="checking")status("iceChecking",iceSummary(p));
     };
     p.ondatachannel=e=>attachChannel(e.channel);
     const radioMode=document.querySelector('input[name="mode"]:checked')?.value||"audio";
@@ -764,6 +781,13 @@
       }catch(_){}
     };
   }
+  function iceSummary(p=peer) {
+    const c=p?.__ezeroIceCounts||{};
+    return "ICE state="+String(p?.iceConnectionState||"unknown")+
+      " gathering="+String(p?.iceGatheringState||"unknown")+
+      " host="+Number(c.host||0)+" srflx="+Number(c.srflx||0)+
+      " prflx="+Number(c.prflx||0)+" relay="+Number(c.relay||0);
+  }
   async function iceComplete(p) {
     if (p.iceGatheringState==="complete")return true;
     return new Promise(resolve=>{
@@ -776,22 +800,94 @@
     });
   }
   function signedSignalText(type,sdp,issued,nonce) {return ["E-ZERO-RTC-SIGNED-1",type,sdp,String(issued),nonce].join("\n");}
-  async function makeSignal(type) {
+  async function makeLegacySignal(type) {
     const i=await identityPromise;if(!i||!peer?.localDescription)throw Error("NO_SESSION");
     const sdp=peer.localDescription.sdp;
     const issued=Date.now(),nonce=hex(randomBytes(16));
     const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},i.keys.privateKey,te.encode(signedSignalText(type,sdp,issued,nonce)));
     return JSON.stringify({v:1,type,sdp,issued,nonce,pub:i.spki,fp:i.fingerprint,sig:toB64(signature)});
   }
+  async function makeSignal(type) {
+    const i=await identityPromise;if(!i||!peer?.localDescription)throw Error("NO_SESSION");
+    const sdp=peer.localDescription.sdp;
+    // Accepting a legacy v1 Offer keeps its matching v1 Answer compatible.
+    if(type==="answer"&&activeCallChallenge?.version===1&&activeCallChallenge.role==="answerer")
+      return makeLegacySignal(type);
+    if(type==="offer"&&!/^[a-f0-9]{64}$/.test(expectedPeerFingerprint||""))
+      throw Error("EXPECTED_PEER_REQUIRED");
+    const api=signedCallV2Api();
+    const issued=Date.now(),expires=issued+90000,nonce=hex(randomBytes(16));
+    let callId,toFp,offerNonce;
+    if(type==="offer"){
+      if(!/^[a-f0-9]{64}$/.test(expectedPeerFingerprint||""))throw Error("EXPECTED_PEER_REQUIRED");
+      callId=hex(randomBytes(16));toFp=expectedPeerFingerprint;
+    }else if(type==="answer"&&activeCallChallenge?.version===2&&activeCallChallenge.role==="answerer"){
+      callId=activeCallChallenge.callId;toFp=activeCallChallenge.peerFp;
+      offerNonce=activeCallChallenge.offerNonce;
+    }else{
+      throw Error("NO_PENDING_V2_OFFER");
+    }
+    const envelope=await api.createSignedCallChallengeV2({
+      type,callId,issued,expires,nonce,fromFp:i.fingerprint,toFp,
+      publicKeySpki:i.spki,sdp,privateKey:i.keys.privateKey,
+      ...(type==="answer"?{offerNonce}:{})
+    });
+    if(type==="offer"){
+      if(!callChallengeReplayCache.rememberOffer(callId,nonce,{
+        from_fp:i.fingerprint,to_fp:toFp,expires
+      }))throw Error("CALL_CHALLENGE_CACHE_ERROR");
+      activeCallChallenge={version:2,role:"offerer",callId,offerNonce:nonce,peerFp:toFp};
+    }
+    return JSON.stringify(envelope);
+  }
+  function dispatchVerifiedPeer(type,s) {
+    const fp=s.from_fp||s.fp;
+    $("peerFingerprint").textContent=fp;
+    $("identityPeerStatus").textContent=expectedPeerFingerprint?t("verifiedSelf"):t("confirmPeer");
+    // Signature verification is identity evidence only, not delivery or media proof.
+    // Keep the exact verified public-key handoff consumed by friend persistence.
+    document.dispatchEvent(new CustomEvent("ezero:peer-signed-verified",{
+      detail:{peerFingerprint:fp,peerSpki:s.pub,signalType:type,signatureVerified:true}
+    }));
+  }
   async function parseSignal(type) {
     const raw=$("remoteSignal").value.trim();
     if (!raw || raw.length>145000)throw Error("INVALID_CODE");
     let s;try{s=JSON.parse(raw);}catch(_){throw Error("INVALID_JSON");}
+    if(s?.v===2){
+      if(s.type!==type)throw Error("WRONG_MESSAGE_TYPE");
+      const i=await identityPromise;if(!i)throw Error("NO_IDENTITY");
+      if(!/^[a-f0-9]{64}$/.test(expectedPeerFingerprint||""))throw Error("EXPECTED_PEER_REQUIRED");
+      const api=signedCallV2Api();
+      const options={
+        expectedType:type,expectedToFp:i.fingerprint,expectedFromFp:expectedPeerFingerprint,
+        now:Date.now(),replayCache:callChallengeReplayCache
+      };
+      if(type==="answer"){
+        if(activeCallChallenge?.version!==2||activeCallChallenge.role!=="offerer")
+          throw Error("NO_PENDING_V2_OFFER");
+        options.expectedCallId=activeCallChallenge.callId;
+        options.expectedOfferNonce=activeCallChallenge.offerNonce;
+      }
+      const verified=await api.verifySignedCallChallengeV2(s,options);
+      if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.from_fp)===true)
+        throw Error("FRIEND_BLOCKED");
+      if(type==="offer"){
+        activeCallChallenge={
+          version:2,role:"answerer",callId:verified.call_id,
+          offerNonce:verified.nonce,peerFp:verified.from_fp
+        };
+      }
+      dispatchVerifiedPeer(type,s);
+      return {type,sdp:verified.sdp,fp:verified.from_fp,version:2};
+    }
+    // Legacy v1 stays isolated and is never accepted as the Answer to a v2 Offer.
     if (s?.v!==1 || s.type!==type || typeof s.sdp!=="string" ||
         s.sdp.length>120000 || s.sdp.length<100 ||
         !s.sdp.startsWith("v=0") || !s.sdp.includes("a=fingerprint:") ||
         !/^[0-9a-f]{64}$/.test(s.fp||"") || !/^[0-9a-f]{32}$/.test(s.nonce||"") ||
         !Number.isSafeInteger(s.issued) || Math.abs(Date.now()-s.issued)>1800000)throw Error("INVALID_ENVELOPE");
+    if(type==="answer"&&activeCallChallenge?.version===2)throw Error("V2_ANSWER_REQUIRED");
     const spki=fromB64(s.pub),fp=await sha256(spki);
     if(spki.length>140||fp!==s.fp)throw Error("FINGERPRINT_ERROR");
     const pub=await crypto.subtle.importKey("spki",spki,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
@@ -800,15 +896,9 @@
     if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(s.fp)===true)
       throw Error("FRIEND_BLOCKED");
     if(expectedPeerFingerprint&&expectedPeerFingerprint!==s.fp)throw Error("FRIEND_ID_MISMATCH");
-    $("peerFingerprint").textContent=s.fp;
-    $("identityPeerStatus").textContent=expectedPeerFingerprint?t("verifiedSelf"):t("confirmPeer");
-    // Separate evidence: a correctly signed, freshness-bounded RTC peer key
-    // is verified BEFORE media routing. This is NOT a claim of connected
-    // media or real-world identity; it may finish a user-accepted friend link.
-    document.dispatchEvent(new CustomEvent("ezero:peer-signed-verified",{
-      detail:{peerFingerprint:s.fp,signalType:type,signatureVerified:true}
-    }));
-    return {type,sdp:s.sdp,fp:s.fp};
+    if(type==="offer")activeCallChallenge={version:1,role:"answerer",peerFp:s.fp};
+    dispatchVerifiedPeer(type,s);
+    return {type,sdp:s.sdp,fp:s.fp,version:1};
   }
   let busy=false;
   async function withBusy(fn) {
@@ -833,7 +923,7 @@
     const complete=await iceComplete(p);
     $("localSignal").value=await makeSignal("offer");
     document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"offer"}}));
-    status("offerReady",complete?"":"ICE gathering partial");
+    status("offerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
   }));
   $("acceptOffer").addEventListener("click",()=>withBusy(async()=>{
     const signed=await parseSignal("offer");
@@ -843,7 +933,7 @@
     const complete=await iceComplete(p);
     $("localSignal").value=await makeSignal("answer");
     document.dispatchEvent(new CustomEvent("ezero:signal-ready",{detail:{type:"answer"}}));
-    status("answerReady",complete?"":"ICE gathering partial");
+    status("answerReady",complete?"":"ICE_GATHERING_PARTIAL "+iceSummary(p));
   }));
   $("applyAnswer").addEventListener("click",()=>withBusy(async()=>{
     if(!peer || role!=="offerer" || peer.signalingState!=="have-local-offer")throw Error("OFFER_REQUIRED");
@@ -959,6 +1049,9 @@
     remoteStream=null;
     ["localVideo","remoteVideo"].forEach(id=>{const el=$(id);el.pause();el.srcObject=null;});
     $("localSignal").value="";$("remoteSignal").value="";role=null;
+    activeCallChallenge=null;
+    // A completed, declined, or failed call must not pin the next peer to an old friend.
+    expectedPeerFingerprint=null;
     $("sendMessage").disabled=true;$("muteMic").disabled=true;$("toggleCamera").disabled=true;
     discardIncoming();$("sendText").value="";
     $("messageStatus").textContent=t("notConnected");
@@ -1044,5 +1137,5 @@
     }
   });
   document.addEventListener("visibilitychange",()=>{if(document.hidden)stopScanner();});
-  window.addEventListener("pagehide",()=>{hardHangup(false);identity=null;expectedPeerFingerprint=null;});
+  window.addEventListener("pagehide",()=>{hardHangup(false);identity=null;expectedPeerFingerprint=null;activeCallChallenge=null;});
 })();

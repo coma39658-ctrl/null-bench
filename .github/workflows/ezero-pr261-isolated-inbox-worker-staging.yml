@@ -1,0 +1,136 @@
+name: E-ZERO PR261 Inbox and Signaling static contracts (no deployment)
+on:
+  workflow_dispatch:
+  push:
+    branches: [ezero-pr261-isolated-inbox-worker-staging-20261129]
+    paths:
+      - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
+      - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
+      - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'js/ezero_saved_friend_stage_engine_v0_1.js'
+      - 'js/ezero_trusted_stage_signaling_v0_1.js'
+      - 'js/ezero_signed_call_challenge_v2_staging_20261130.js'
+      - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_signaling_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs'
+      - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
+      - 'tests/ezero_device_identity_fail_closed_staging_20261130.cjs'
+      - 'tests/ezero_friend_storage_preservation_staging_20261130.cjs'
+      - 'tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs'
+      - 'js/ezero_safe_update_pr262_staging_20261130.js'
+      - 'css/ezero_safe_update_pr262_staging_20261130.css'
+      - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
+      - 'tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs'
+      - 'tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs'
+      - 'tests/ezero_pr262_peer_fingerprint_reset_contract_20261130.cjs'
+      - 'tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs'
+      - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
+      - 'tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs'
+      - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
+      - 'tests/ezero_pr262_render_bundle_signaling_csp_regression_20261130.cjs'
+      - 'js/ezero_profile_first_verified_friends_v0_1.js'
+      - 'js/ezero_saved_friend_stage_people_v0_1.js'
+      - 'js/ezero_permanent_identity_qr_staging_20261118.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs'
+      - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
+      - 'js/ezero_contact_first_call_dock_v0_1.js'
+      - 'css/ezero_contact_first_call_dock_v0_1.css'
+      - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
+  pull_request:
+    branches: [ezero-saved-friend-inbox-reconnect-fix-staging-20261129]
+    paths:
+      - 'signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js'
+      - 'signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js'
+      - 'signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc'
+      - 'signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc'
+      - 'js/ezero_trusted_inbox_stage_config_20261106.js'
+      - 'js/ezero_auto_signaling_config_pr261_staging_20261129.js'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'js/ezero_saved_friend_stage_engine_v0_1.js'
+      - 'js/ezero_trusted_stage_signaling_v0_1.js'
+      - 'js/ezero_signed_call_challenge_v2_staging_20261130.js'
+      - 'tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs'
+      - 'tests/ezero_pr261_signaling_worker_contract_20261129.cjs'
+      - 'tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs'
+      - 'tests/ezero_device_identity_fail_closed_staging_20261130.cjs'
+      - 'tests/ezero_friend_storage_preservation_staging_20261130.cjs'
+      - 'js/ezero_safe_update_pr262_staging_20261130.js'
+      - 'css/ezero_safe_update_pr262_staging_20261130.css'
+      - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
+      - 'tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs'
+      - 'tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs'
+      - 'tests/ezero_pr262_peer_fingerprint_reset_contract_20261130.cjs'
+      - 'tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs'
+      - 'tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs'
+      - 'tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs'
+      - 'js/ezero_profile_first_verified_friends_v0_1.js'
+      - 'js/ezero_saved_friend_stage_people_v0_1.js'
+      - 'js/ezero_permanent_identity_qr_staging_20261118.js'
+      - 'js/ezero_trusted_friends_controls_candidate_v0_1.js'
+      - 'js/ezero_contact_first_call_dock_v0_1.js'
+      - 'css/ezero_contact_first_call_dock_v0_1.css'
+      - 'scripts/build_ezero_pr261_secure_app_render_staging_20261129.py'
+      - 'tests/ezero_pr261_render_build_contract_20261129.cjs'
+      - '.github/workflows/ezero-pr261-isolated-inbox-worker-staging.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ezero-pr261-isolated-inbox-worker-staging-${{ github.event_name }}
+  cancel-in-progress: true
+jobs:
+  static-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Static and syntax contracts
+        run: |
+          set -euo pipefail
+          node --check signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_isolated_inbox_worker_live_smoke_20261129.mjs
+          node tests/ezero_pr261_isolated_inbox_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node tests/ezero_pr261_signaling_worker_contract_20261129.cjs
+          node --check tests/ezero_pr261_preview_signaling_worker_smoke_20261129.mjs
+          node --check tests/ezero_pr261_render_build_contract_20261129.cjs
+          node tests/ezero_pr261_render_build_contract_20261129.cjs
+          node --check tests/ezero_device_identity_fail_closed_staging_20261130.cjs
+          node tests/ezero_device_identity_fail_closed_staging_20261130.cjs
+          node --check tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs
+          node tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs
+          node --check tests/ezero_friend_storage_preservation_staging_20261130.cjs
+          node tests/ezero_friend_storage_preservation_staging_20261130.cjs
+          node --check js/ezero_safe_update_pr262_staging_20261130.js
+          node --check tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node --check tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs
+          node tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs
+          node --check tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs
+          node tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs
+          node --check tests/ezero_pr262_peer_fingerprint_reset_contract_20261130.cjs
+          node tests/ezero_pr262_peer_fingerprint_reset_contract_20261130.cjs
+          node --check tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs
+          node tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs
+          node --check tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node tests/ezero_pr262_signed_call_challenge_v2_regression_20261130.cjs
+          node --check tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs
+          node --test tests/ezero_pr262_worker_lifecycle_runtime_simulation_20261130.cjs
+          node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          node --test tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          python3 -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+          python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+          node --check tests/ezero_pr262_render_bundle_signaling_csp_regression_20261130.cjs
+          node tests/ezero_pr262_render_bundle_signaling_csp_regression_20261130.cjs

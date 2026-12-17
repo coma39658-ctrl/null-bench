@@ -830,6 +830,9 @@
   // The peer's fingerprint comes from the cryptographically signed call
   // envelope, NEVER from an untrusted name/photo or incoming profile object.
   window.EZERO_PEER_PROFILE_TRANSPORT=Object.freeze({
+    // Safe Update may proceed only after the user has fully hung up and
+    // every peer/channel object has been disposed. Unknown states block.
+    updateSafe:()=>peer===null&&channel===null&&busy===false,
     connected:()=>!!channel&&channel.readyState==="open" &&
       peer?.connectionState==="connected" &&
       /^[a-f0-9]{64}$/.test(peer?.__ezeroPeerFP||""),

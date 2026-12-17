@@ -260,3 +260,17 @@ body.communication-page.ezero-one-lab .ezero-friend-names{
 body.communication-page.ezero-one-lab .ezero-friend-names small{
   font-size:11px;font-weight:400;color:#c0f0d1;overflow-wrap:anywhere
 }
+
+/* Show the saved peer's own permanent SHA-256 identity, not this phone's ID.
+   The same selected-friend card remains visible beside call actions. */
+body.communication-page.ezero-one-lab .ezero-peer-fingerprint{
+  display:block;min-width:0;max-width:100%;
+  color:#d7f5e2;background:#052d22;
+  border:1px solid #438765;border-radius:7px;
+  padding:5px 7px;font:11px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;
+  direction:ltr;text-align:start;white-space:normal;overflow-wrap:anywhere;
+  word-break:break-all;user-select:text
+}
+body.communication-page.ezero-one-lab .ezero-friend-names .ezero-peer-fingerprint{
+  margin-top:2px;font-size:10px;color:#d7f5e2
+}

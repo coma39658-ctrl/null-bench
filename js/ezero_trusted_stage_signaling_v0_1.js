@@ -69,8 +69,11 @@
   };
   const tr=key=>(copy[document.documentElement.lang]||copy.ur)[key]||key;
   const box=$("ezeroAutoPilot"),status=$("ezeroAutoStatus");
-  const set=(key,kind="idle")=>{
-    status.textContent=tr(key);status.dataset.state=kind;
+  const set=(key,kind="idle",diagnostic="")=>{
+    // Diagnostics are bounded transport facts only; never expose room tokens,
+    // invitation URLs, SDP, fingerprints, or arbitrary server text.
+    const safe=String(diagnostic||"").match(/^SIGNAL_[A-Z0-9_]{1,48}$/)?.[0]||"";
+    status.textContent=tr(key)+(safe?" ["+safe+"]":"");status.dataset.state=kind;
   };
   const random=length=>{
     const bytes=crypto.getRandomValues(new Uint8Array(length));
@@ -132,19 +135,45 @@
     // original core media cleanup authoritative.
     $("hangup")?.click();
   });
-  const signalError=key=>{
-    set(key,"error");
-    document.dispatchEvent(new CustomEvent("ezero:auto-signal-error",{detail:{key}}));
+  const signalError=(key,diagnostic="")=>{
+    const safe=String(diagnostic||"").match(/^SIGNAL_[A-Z0-9_]{1,48}$/)?.[0]||"";
+    set(key,"error",safe);
+    document.dispatchEvent(new CustomEvent("ezero:auto-signal-error",{detail:{key,code:safe}}));
     if(!window.EZERO_PEER_PROFILE_TRANSPORT?.connected())closeRoom();
   };
+  function beginHostOffer(s){
+    if(!s||session!==s||s.role!=="host"||!s.peerJoined||s.offerStarted||localOffer)return false;
+    s.offerStarted=true;
+    // Start the signed 90-second challenge only after the guest has joined.
+    $("createOffer").click();
+    return true;
+  }
   function secureSignal(raw,type){
     if(typeof raw!=="string"||raw.length>145000)return false;
     try{
       const v=JSON.parse(raw);
-      return v?.v===1 && v.type===type && typeof v.sdp==="string" &&
-        v.sdp.length>=100 && v.sdp.length<=120000 &&
-        /^[a-f0-9]{64}$/.test(v.fp||"") &&
+      const validSdp=typeof v?.sdp==="string"&&v.sdp.length>=100&&
+        v.sdp.length<=120000&&v.sdp.startsWith("v=0")&&v.sdp.includes("a=fingerprint:");
+      // Legacy v1 remains relay-compatible. V2 is shape/size checked only:
+      // cryptographic signature, fingerprint, SDP hash and clock validation
+      // are performed by the receiving WebRTC engine, never by this relay.
+      if(v?.v===1)return v.type===type&&validSdp&&
+        /^[a-f0-9]{64}$/.test(v.fp||"")&&
+        /^[a-f0-9]{32}$/.test(v.nonce||"")&&
         Number.isSafeInteger(v.issued)&&Math.abs(Date.now()-v.issued)<ttl;
+      const answerBinding=type==="answer"
+        ? /^[a-f0-9]{32}$/.test(v.offer_nonce||"")&&v.nonce!==v.offer_nonce
+        : !Object.prototype.hasOwnProperty.call(v,"offer_nonce");
+      return v?.v===2&&v.alg==="ECDSA-P256-SHA256"&&v.type===type&&validSdp&&
+        /^[a-f0-9]{32}$/.test(v.call_id||"")&&
+        /^[a-f0-9]{32}$/.test(v.nonce||"")&&
+        /^[a-f0-9]{64}$/.test(v.from_fp||"")&&
+        /^[a-f0-9]{64}$/.test(v.to_fp||"")&&
+        /^[A-Za-z0-9_-]{50,240}$/.test(v.pub||"")&&
+        /^[a-f0-9]{64}$/.test(v.sdp_hash||"")&&
+        /^[A-Za-z0-9_-]{80,100}$/.test(v.sig||"")&&
+        Number.isSafeInteger(v.issued)&&Number.isSafeInteger(v.expires)&&
+        v.expires>v.issued&&v.expires-v.issued<=90000&&answerBinding;
     }catch(_){return false;}
   }
   function forward(payload){
@@ -165,14 +194,18 @@
   async function connectSocket(s){
     return new Promise(async(resolve,reject)=>{
       let finished=false;
-      const fail=()=>{if(finished)return;finished=true;reject(Error("SIGNAL_SERVER"))};
-      let ws;
+      let ws,guard=null;
+      const fail=code=>{
+        if(finished)return;
+        finished=true;clearTimeout(guard);
+        reject(Error(String(code||"SIGNAL_WS_FAILED")));
+      };
       try{ws=new WebSocket(cfg.websocketOrigin+"/v1/rooms/"+s.room);}
-      catch(_){return fail();}
+      catch(_){return fail("SIGNAL_WS_CONSTRUCTOR");}
       s.ws=ws;
-      const guard=setTimeout(()=>{try{ws.close();}catch(_){}fail();},9000);
+      guard=setTimeout(()=>{try{ws.close(4000,"client-timeout");}catch(_){}fail("SIGNAL_WS_TIMEOUT");},9000);
       const settle=()=>{if(!finished){finished=true;clearTimeout(guard);resolve();}};
-      const error=()=>{clearTimeout(guard);fail();};
+      const error=()=>{fail("SIGNAL_WS_ERROR");};
       ws.addEventListener("open",async()=>{
         try{
           const hello={t:"hello",role:s.role};
@@ -190,7 +223,7 @@
         if(!m||!session||session!==s)return;
         if(m.t==="ready"&&m.role===s.role){
           s.expires=Number(m.expires)||0;
-          if(s.expires<=Date.now()||s.expires>Date.now()+ttl+10000)return error();
+          if(s.expires<=Date.now()||s.expires>Date.now()+ttl+10000)return fail("SIGNAL_READY_INVALID");
           settle();
           s.stage=s.role==="host"?"waiting":"connecting";
           set(s.stage);
@@ -202,7 +235,15 @@
             set("peerFound");
             if(localOffer&&!s.offerForwarded){
               s.offerForwarded=forward(localOffer);
+            }else{
+              beginHostOffer(s);
             }
+          }else if(m.state==="left"&&m.terminal===true){
+            // The Worker has permanently invalidated this one-shot room.
+            // A subsequent user tap creates a new room and a new signed Offer.
+            if(!window.EZERO_PEER_PROFILE_TRANSPORT?.connected())set("remoteLeft");
+            s.peerJoined=false;
+            closeRoom(false);
           }else if(m.state==="left"&&!window.EZERO_PEER_PROFILE_TRANSPORT?.connected()){
             set("remoteLeft");s.peerJoined=false;
           }
@@ -226,14 +267,24 @@
         }
         if(m.t==="declined"){signalError("rejected");return;}
         if(m.t==="closed"){signalError(m.reason==="expired"?"expired":"server");return;}
-        if(m.t==="error"){signalError("server");return;}
+        if(m.t==="error"){
+          const code=String(m.code||m.error||"").toUpperCase().replace(/[^A-Z0-9_]/g,"").slice(0,40);
+          signalError("server",code?("SIGNAL_WORKER_"+code):"SIGNAL_WORKER_ERROR");return;
+        }
       });
       ws.addEventListener("error",error);
-      ws.addEventListener("close",()=>{
+      ws.addEventListener("close",event=>{
         clearTimeout(guard);
-        if(!finished)fail();
-        if(session===s && !window.EZERO_PEER_PROFILE_TRANSPORT?.connected()){
-          set("server","error");
+        const closeCode=Number.isInteger(event.code)?event.code:0;
+        const reason=String(event.reason||"").toUpperCase().replace(/[^A-Z0-9_]/g,"").slice(0,14);
+        const stage=String(s.stage||"connecting").toUpperCase().replace(/[^A-Z0-9_]/g,"").slice(0,12);
+        const diagnostic=("SIGNAL_WS_CLOSE_"+closeCode+(reason?"_"+reason:"")+"_"+(stage||"UNKNOWN")).slice(0,48);
+        if(!finished)fail(diagnostic);
+        if(session===s && !window.EZERO_PEER_PROFILE_TRANSPORT?.connected() && closeCode!==1000){
+          set("server","error",diagnostic);
+          document.dispatchEvent(new CustomEvent("ezero:auto-signal-error",{
+            detail:{key:"server",code:diagnostic,stage:stage||"UNKNOWN",closeCode,reason:reason||""}
+          }));
         }
       });
     });
@@ -294,10 +345,14 @@
       document.dispatchEvent(new CustomEvent("ezero:call-intent",{detail:{
         direction:"outgoing",kind:session.mode
       }}));
-      // Reuse the existing signed WebRTC call engine. Nothing is silently
-      // transmitted to a peer; the offer is relayed only after guest joins.
-      $("createOffer").click();
-    }catch(_){signalError("server");}
+      // Make the room invitation shareable first. The signed WebRTC Offer
+      // (and its 90-second challenge lifetime) begins only after guest joins.
+      session.stage="inviteReady";
+      $("ezeroAutoShare").disabled=false;
+      set("inviteReady","ready");
+      document.dispatchEvent(new CustomEvent("ezero:auto-invite-ready",{detail:{link:shareLink()}}));
+      if(session.peerJoined)beginHostOffer(session);
+    }catch(error){signalError("server",error?.message);}
   }
   function openedInvite(){
     if(!incoming)return;
@@ -317,7 +372,7 @@
     $("ezeroAutoIncoming").hidden=true;
     set("connecting");
     try{await connectSocket(session);}
-    catch(_){signalError("server");}
+    catch(error){signalError("server",error?.message);}
   }
   document.addEventListener("ezero:signal-ready",event=>{
     if(!session)return;
@@ -365,7 +420,7 @@
   $("ezeroAutoDecline").addEventListener("click",declineIncoming);
   $("ezeroAutoShare").addEventListener("click",async()=>{
     const link=shareLink();
-    if(!link||!localOffer)return set("bad","error");
+    if(!link||!active()||session.role!=="host")return set("bad","error");
     try{
       if(typeof navigator.share==="function"){
         await navigator.share({title:"E-ZERO Secure Connect",url:link});
@@ -380,6 +435,9 @@
   window.addEventListener("pagehide",()=>closeRoom());
   $("language").addEventListener("change",updateLanguage);
   window.EZERO_AUTO_CALL=Object.freeze({
+    // A visible incoming invitation is still a call attempt; do not reload
+    // while it is waiting for the user. A live signaling session also blocks.
+    updateSafe:()=>session===null && $("ezeroAutoIncoming")?.hidden===true,
     openInvite(link){
       if(session||window.EZERO_PEER_PROFILE_TRANSPORT?.connected()===true)return false;
       const next=invitation(link,false);if(!next)return false;

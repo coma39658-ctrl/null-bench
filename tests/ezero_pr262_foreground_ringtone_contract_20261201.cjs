@@ -1,0 +1,17 @@
+"use strict";
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const source=fs.readFileSync("js/ezero_trusted_friends_controls_candidate_v0_1.js","utf8");
+assert.match(source,/function unlockRingtone\(\)/);
+assert.match(source,/window\.AudioContext\|\|window\.webkitAudioContext/);
+assert.match(source,/ringContext\.resume\(\)/);
+assert.match(source,/function startRingtone\(\)/);
+assert.match(source,/setInterval\(playBellBurst,1800\)/);
+assert.match(source,/setTimeout\(stopRingtone,30000\)/);
+assert.match(source,/incoming=packet;paintIncoming\(\);[\s\S]{0,240}startRingtone\(\)/);
+assert.match(source,/function stopRingtone\(\)/);
+assert.match(source,/stopRingtone\(\);incoming=null;paintIncoming\(\)/);
+assert.match(source,/if\(document\.hidden\)stopRingtone\(\)/);
+assert.match(source,/stopRingtone\(\);clearPending\(\)/);
+assert.match(source,/Background delivery is not available yet/);
+console.log("PR262_FOREGROUND_RINGTONE_CONTRACT: PASS");

@@ -150,9 +150,15 @@
           onData?.({type:"error",code:String(m.code||"INBOX_ERROR").slice(0,50)});
         }
       });
-      ws.addEventListener("close",()=>{
+      ws.addEventListener("close",event=>{
         closed=true;clear();
-        if(!settled){settled=true;reject(Error("INBOX_CLOSED"));}
+        // Keep only the protocol close code and a short, character-filtered
+        // reason. Never surface arbitrary server text or payloads in the UI.
+        const closeCode=Number.isInteger(event?.code)?event.code:0;
+        const closeReason=String(event?.reason||"")
+          .toUpperCase().replace(/[^A-Z0-9]+/g,"_").replace(/^_+|_+$/g,"").slice(0,20);
+        const closeDetail="INBOX_CLOSED_"+closeCode+(closeReason?"_"+closeReason:"");
+        if(!settled){settled=true;reject(Error(closeDetail));}
         if(role==="owner"&&state.owner===ws){
           state.owner=null;
           state.pendingReceipts.clear();

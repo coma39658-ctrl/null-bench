@@ -274,12 +274,26 @@ async function saveFriend(token,name){
  if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.fingerprint)===true)throw Error("FRIEND_BLOCKED");
  const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
+ const contactKey="ezero_secure_connect_staging_fingerprints_v0_1";
+ let raw;
+ try{raw=localStorage.getItem(contactKey);}
+ catch(_){throw Error("FRIEND_STORE_UNAVAILABLE");}
  let items=[];
- try{
-   const raw=JSON.parse(localStorage.getItem("ezero_secure_connect_staging_fingerprints_v0_1")||"[]");
-   if(!Array.isArray(raw))throw Error("BAD_FRIEND_STORE");
-   items=raw.filter(x=>x&&/^[a-f0-9]{64}$/.test(x.fp)&&typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40);
- }catch(_){throw Error("FRIEND_STORE_UNAVAILABLE");}
+ if(raw!==null){
+   try{items=JSON.parse(raw);}catch(_){throw Error("BAD_FRIEND_STORE");}
+   if(!Array.isArray(items)||items.length>50)throw Error("BAD_FRIEND_STORE");
+   const seen=new Set();
+   for(const item of items){
+     if(!item||typeof item!=="object"||Array.isArray(item)||
+        !/^[a-f0-9]{64}$/.test(item.fp)||typeof item.name!=="string"||
+        !item.name.trim()||item.name.length>40||seen.has(item.fp))
+       throw Error("BAD_FRIEND_STORE");
+     if(item.spki!==undefined&&
+        (typeof item.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(item.spki)))
+       throw Error("BAD_FRIEND_STORE");
+     seen.add(item.fp);
+   }
+ }
  const existing=items.find(x=>x.fp===verified.fingerprint);
  if(existing?.spki&&existing.spki!==verified.spki)throw Error("FRIEND_KEY_CHANGED");
  const next=items.filter(x=>x.fp!==verified.fingerprint);
@@ -288,8 +302,8 @@ async function saveFriend(token,name){
    nickname:existing?.profileName?clean!==existing.profileName:true});
  if(next.length>50)next.length=50;
  try{
-   localStorage.setItem("ezero_secure_connect_staging_fingerprints_v0_1",JSON.stringify(next));
-   const check=JSON.parse(localStorage.getItem("ezero_secure_connect_staging_fingerprints_v0_1")||"[]");
+   localStorage.setItem(contactKey,JSON.stringify(next));
+   const check=JSON.parse(localStorage.getItem(contactKey)||"[]");
    const saved=Array.isArray(check)?check.find(x=>x&&x.fp===verified.fingerprint):null;
    if(!saved||saved.spki!==verified.spki||saved.name!==clean)throw Error("FRIEND_SAVE_READBACK_FAILED");
  }catch(error){if(error?.message==="FRIEND_SAVE_READBACK_FAILED")throw error;throw Error("FRIEND_STORE_UNAVAILABLE");}
