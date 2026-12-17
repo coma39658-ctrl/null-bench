@@ -180,7 +180,7 @@ scan.addEventListener("click",async()=>{
      try{
       const verified=await verifyToken(value);
       pendingFriend={token:value,fingerprint:verified.fingerprint};friendName.value="";
-      pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);pairCode.hidden=false;allowCallsButton.hidden=true;
+      await showPairComparisonCode(verified.fingerprint);allowCallsButton.hidden=true;
       friendForm.hidden=false;status.textContent=t("verified");friendName.focus();
      }catch(_){status.textContent=t("invalidQr");}
      return;
@@ -238,7 +238,7 @@ fileInput.addEventListener("change",async()=>{
    const verified=await verifyToken(value);
    pendingFriend={token:value,fingerprint:verified.fingerprint};
    friendName.value="";
-   pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);pairCode.hidden=false;allowCallsButton.hidden=true;
+   await showPairComparisonCode(verified.fingerprint);allowCallsButton.hidden=true;
    friendForm.hidden=false;
    status.textContent=t("verified");
    friendName.focus();
@@ -271,6 +271,17 @@ async function pairComparisonCode(peerFingerprint){
  const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",encoder.encode(pair)));
  const alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
  return Array.from(digest.slice(0,5),b=>alphabet[b&31]).join("");
+}
+async function showPairComparisonCode(peerFingerprint){
+ try{
+  const code=await pairComparisonCode(peerFingerprint);
+  pairCode.textContent=t("pairCode")+" · "+code;
+  pairCode.hidden=false;
+ }catch(error){
+  // Optional comparison must never block saving a verified permanent friend.
+  pairCode.textContent="";pairCode.hidden=true;
+  console.warn("[E-ZERO optional friend comparison unavailable]",String(error?.message||error));
+ }
 }
 async function saveFriend(token,name){
  const verified=await verifyToken(token);
@@ -329,8 +340,8 @@ document.addEventListener("ezero:friend-verification",async event=>{
    if(verified.fingerprint!==detail.fingerprint)throw Error("FINGERPRINT_MISMATCH");
    pendingFriend={token:detail.token,fingerprint:verified.fingerprint};
    friendName.value="";
-   pairCode.textContent=t("pairCode")+" · "+await pairComparisonCode(verified.fingerprint);
-   pairCode.hidden=false;allowCallsButton.hidden=true;
+   await showPairComparisonCode(verified.fingerprint);
+   allowCallsButton.hidden=true;
    friendForm.hidden=false;
    status.textContent=t("verified");
  }catch(_){pendingFriend=null;friendForm.hidden=true;status.textContent=t("error");}
