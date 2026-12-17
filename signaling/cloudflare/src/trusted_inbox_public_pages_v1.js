@@ -22,7 +22,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://coma39658-ctrl.github.io"
 ]);
 const originAllowed = origin => typeof origin === "string" && ALLOWED_ORIGINS.has(origin);
-const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html";
+const INVITE_PATH="/null-bench/ezero_trusted_friends_staging_20261106.html";
 const encoder=new TextEncoder();
 
 function base64url(bytes){
