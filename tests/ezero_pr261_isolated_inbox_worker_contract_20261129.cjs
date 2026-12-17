@@ -11,7 +11,7 @@ const frontend=fs.readFileSync("js/ezero_trusted_inbox_stage_config_20261106.js"
 const page=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
 assert.equal(config.name,"ezero-trusted-inbox-pr261-staging-20261129");
 assert.equal(config.main,"src/trusted_inbox_pr261_staging_v1.js");
-assert.equal(config.vars.PUBLIC_ORIGIN,origin);
+assert.equal(config.vars.PUBLIC_ORIGIN,legacyOrigin);
 assert.equal(config.durable_objects.bindings[0].name,"TRUSTED_INBOXES");
 assert.equal(config.durable_objects.bindings[0].class_name,"TrustedInbox");
 const allowed=worker.split("\n").map(line=>line.trim())
