@@ -356,10 +356,16 @@
   }
   async function verifyInvite(value) {
     const supplied = value.trim();
-    // The app can receive an ID forwarded inside a message with a short heading.
-    // Only the exact signed-token grammar is extracted; verification is unchanged.
+    // Permanent identity is a separate, non-expiring public-key QR. Call
+    // invitations remain short-lived EZERO1 session material.
+    const permanent = supplied.match(/EZERO2\.[A-Za-z0-9_-]{50,240}\.[0-9a-f]{64}\.[A-Za-z0-9_-]{80,120}/);
     const found = supplied.match(/EZERO1\.[A-Za-z0-9_-]+\.[0-9a-f]{64}\.[0-9a-f]{24}\.\d{13}\.[A-Za-z0-9_-]+/);
-    const raw = found ? found[0] : supplied;
+    const raw = permanent ? permanent[0] : (found ? found[0] : supplied);
+    if (raw.startsWith("EZERO2.")) {
+      const verified = await window.EZERO_PERMANENT_IDENTITY_QR?.verifyToken(raw);
+      if (!verified?.verified) throw Error("BAD_PERMANENT_SIGNATURE");
+      return {fingerprint:verified.fingerprint,verified:true,permanent:true};
+    }
     if (/^[0-9a-fA-F]{64}$/.test(raw)) return {fingerprint:raw.toLowerCase(),verified:false};
     if (raw.length > 1300) throw Error("BAD_SIZE");
     const parts = raw.split(".");
@@ -388,13 +394,14 @@
   const idErrors = {
     BAD_SIZE:"qrInvalid",BAD_ID:"qrInvalid",BAD_ENCODING:"qrInvalid",BAD_KEY:"qrInvalid",
     EXPIRED_ID:"qrExpired",BAD_SIGNATURE:"qrSignatureBad",FP_MISMATCH:"qrMismatch",
-    BAD_SIGNATURE_ENCODING:"qrSignatureBad",SELF_ID:"qrSelf",
+    BAD_SIGNATURE_ENCODING:"qrSignatureBad",BAD_PERMANENT_SIGNATURE:"qrSignatureBad",SELF_ID:"qrSelf",
     FP_MISMATCH_CALL:"fingerprintMismatch"
   };
   async function confirmFriend(value,source="paste") {
     const el=$("identityPeerStatus");
     try {
-      const r=await verifyInvite(value || $("friendIdInput").value);
+      const candidate=String(value || $("friendIdInput").value || "").trim();
+      const r=await verifyInvite(candidate);
       if(r.fingerprint===identity?.fingerprint)throw Error("SELF_ID");
       const other=peer?.__ezeroPeerFP;
       if(other && other!==r.fingerprint)throw Error("FP_MISMATCH_CALL");
@@ -408,7 +415,7 @@
         if(source==="scan")scanMessage("fingerprintOnly","warning");
       }
       document.dispatchEvent(new CustomEvent("ezero:friend-verification",{
-        detail:{ok:true,signed:r.verified,fingerprint:r.fingerprint,source}
+        detail:{ok:true,signed:r.verified,permanent:r.permanent===true,fingerprint:r.fingerprint,token:r.permanent?candidate:"",source}
       }));
       return true;
     }catch(error){
@@ -439,12 +446,18 @@
     stopScanner();scanMessage("scanStopped");checkMessage("scanStopped");
   });
   $("scanQR").addEventListener("click",async()=>{
-    if(!window.BarcodeDetector || !navigator.mediaDevices?.getUserMedia){
+    const nativeAvailable=typeof window.BarcodeDetector==="function";
+    const fallbackAvailable=typeof window.jsQR==="function";
+    if((!nativeAvailable&&!fallbackAvailable)||!navigator.mediaDevices?.getUserMedia){
       scanMessage("qrUnsupported","error");checkMessage("qrUnsupported","error");return;
     }
     stopScanner();const gen=scanGeneration;
     try{
-      const detector=new BarcodeDetector({formats:["qr_code"]});
+      let detector=null;
+      if(nativeAvailable){try{detector=new BarcodeDetector({formats:["qr_code"]});}catch(_){detector=null;}}
+      const decodeCanvas=document.createElement("canvas");
+      const decodeContext=decodeCanvas.getContext("2d",{willReadFrequently:true});
+      if(!decodeContext)throw Error("QR_CANVAS_UNAVAILABLE");
       scanStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:"environment"}},audio:false});
       if(gen!==scanGeneration||document.hidden){stopScanner();return;}
       $("scanVideo").srcObject=scanStream;$("scanVideo").hidden=false;
@@ -460,12 +473,31 @@
       const frame=async()=>{
         if(gen!==scanGeneration||!scanStream)return;
         try{
-          const codes=await detector.detect($("scanVideo"));
+          let code="";
+          if(detector){
+            try{
+              const codes=await detector.detect($("scanVideo"));
+              code=String(codes?.[0]?.rawValue||"");
+            }catch(_){detector=null;}
+          }
+          if(!code&&typeof window.jsQR==="function"){
+            const video=$("scanVideo");
+            const vw=video.videoWidth||640,vh=video.videoHeight||480;
+            const scale=Math.min(1,720/Math.max(vw,vh));
+            const width=Math.max(1,Math.round(vw*scale)),height=Math.max(1,Math.round(vh*scale));
+            if(decodeCanvas.width!==width||decodeCanvas.height!==height){
+              decodeCanvas.width=width;decodeCanvas.height=height;
+            }
+            decodeContext.fillStyle="#ffffff";
+            decodeContext.fillRect(0,0,width,height);
+            decodeContext.drawImage(video,0,0,width,height);
+            const pixels=decodeContext.getImageData(0,0,width,height);
+            code=String(window.jsQR(pixels.data,width,height,{inversionAttempts:"attemptBoth"})?.data||"");
+          }
           framesFailed=0;
-          if(codes.length){
-            const code=String(codes[0].rawValue||"");
+          if(code){
             stopScanner();
-            if(!code.startsWith("EZERO1.")){
+            if(!code.startsWith("EZERO1.")&&!code.startsWith("EZERO2.")){
               scanMessage("qrWrongType","error");checkMessage("qrWrongType","error");
               document.dispatchEvent(new CustomEvent("ezero:friend-verification",{
                 detail:{ok:false,reason:"qrWrongType",source:"scan"}
