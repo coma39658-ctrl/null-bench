@@ -1,0 +1,59 @@
+name: E-ZERO public Pages release gate — frozen a05c500 baseline
+
+on:
+  push:
+    branches:
+      - ezero-public-release-a05c50053189-20261217
+    paths:
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
+      - "js/ezero_trusted_inbox_stage_config_20261106.js"
+      - "signaling/cloudflare/src/trusted_inbox_public_pages_v1.js"
+      - "signaling/cloudflare/wrangler.*public-pages-20261217.jsonc"
+      - "tests/ezero_public_pages_origin_isolation_contract_20261217.cjs"
+      - ".github/workflows/ezero-public-pages-release-gate-20261217.yml"
+  pull_request:
+    paths:
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
+      - "js/ezero_trusted_inbox_stage_config_20261106.js"
+      - "signaling/cloudflare/src/trusted_inbox_public_pages_v1.js"
+      - "signaling/cloudflare/wrangler.*public-pages-20261217.jsonc"
+      - "tests/ezero_public_pages_origin_isolation_contract_20261217.cjs"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-public-pages-release-gate
+  cancel-in-progress: false
+
+jobs:
+  public-origin-contracts:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Check isolated public Worker source syntax
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/trusted_inbox_public_pages_v1.js
+          node --check tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+      - name: Verify Pages origin and project path isolation
+        run: node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+      - name: Preserve the successful invite URL correction
+        run: node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+      - name: Preserve PR266 signaling isolation contracts
+        run: |
+          node tests/ezero_pr266_origin_isolation_contract_20261206.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+      - name: Preserve friend storage, safe update and ringtone contracts
+        run: |
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
