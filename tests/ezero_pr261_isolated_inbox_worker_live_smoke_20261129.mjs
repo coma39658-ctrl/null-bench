@@ -183,6 +183,11 @@ async function main(){
   assert.equal(await httpStatus("/v1/trusted/"+"a".repeat(64),"https://invalid.test"),403,
     "Cross-site Origin must not be authorized");
   console.log("PASS: unauthorized Origin rejected (403)");
+  for(const allowedOrigin of ALLOWED_ORIGINS){
+    assert.equal(await httpStatus("/v1/trusted/"+ "a".repeat(64),allowedOrigin),426,
+      "Every explicitly allowed Origin must reach the WebSocket-upgrade gate");
+  }
+  console.log("PASS: both clean-preview and isolated legacy Origins are allowed");
   assert.equal(await httpStatus("/v1/trusted/"+"a".repeat(64),ORIGIN),426,
     "Expected WebSocket upgrade, not ordinary REST response");
   console.log("PASS: HTTP transport bypass rejected (426)");
