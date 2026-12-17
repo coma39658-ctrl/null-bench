@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     branches:
-      - ezero-public-workers-readonly-tail-420s-20261217
+      - main
     paths:
       - .github/workflows/ezero-public-workers-readonly-tail-420s-20261217.yml
 
