@@ -1,0 +1,80 @@
+name: E-ZERO central website Pages-only publish
+on:
+  workflow_dispatch:
+    inputs:
+      release_branch:
+        description: Verified Secure Connect release branch
+        required: true
+        default: ezero-public-release-a05c50053189-20261217
+        type: string
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: ezero-central-pages-only
+  cancel-in-progress: false
+jobs:
+  build-and-deploy-pages:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout central website source
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: central
+          persist-credentials: false
+      - name: Checkout verified Secure Connect release source
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.release_branch }}
+          path: secure-connect-release
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run verified release safety contracts
+        working-directory: secure-connect-release
+        run: |
+          set -euo pipefail
+          node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+      - name: Build central website and verified Secure Connect
+        run: |
+          set -euo pipefail
+          python -m py_compile central/scripts/build_ezero_central_public_pages_20261217.py
+          python central/scripts/build_ezero_central_public_pages_20261217.py secure-connect-release
+      - uses: actions/configure-pages@v5
+      - name: Upload central website artifact only
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: central/dist_ezero_central_public
+      - name: Deploy GitHub Pages only (no Worker deployment)
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify central root and Secure Connect page
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 10 --retry-delay 4 "${PAGE_URL%/}/" -o /tmp/central-index.html
+          grep -q 'Null Bench — Degree-Preserving Null Model Testing' /tmp/central-index.html
+          grep -q 'id="platform-modules"' /tmp/central-index.html
+          grep -q 'id="benchmark006c"' /tmp/central-index.html
+          grep -q 'id="vehicle-obd"' /tmp/central-index.html
+          curl --fail --silent --show-error --retry 10 --retry-delay 4 "${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html" -o /tmp/secure-connect.html
+          grep -q 'ezero-browser-signaling-public-pages-20261217' /tmp/secure-connect.html
+          grep -q 'ezero-trusted-inbox-public-pages-20261217' /tmp/secure-connect.html
+          echo "CENTRAL_SITE_HTTP_CONTENT_VERIFIED=${PAGE_URL%/}/"
+          echo "SECURE_CONNECT_HTTP_CONTENT_VERIFIED=${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html"
