@@ -71,13 +71,13 @@ jobs:
           INVALID_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://invalid.test" "$BASE/v1/trusted/$FP")
           echo "TRUSTED_INBOX_INVALID_ORIGIN_HTTP_STATUS=$INVALID_CODE"
           test "$INVALID_CODE" = "403" || { echo "::error::Invalid Origin gate expected 403, received $INVALID_CODE"; exit 1; }
-          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-saved-friend-inbox-pr261-staging.onrender.com" "$BASE/v1/trusted/$FP")
+          ALLOWED_CODE=$(curl --silent --show-error --output /dev/null --write-out "%{http_code}" -H "Origin: https://ezero-connect-clean-preview-20261120.onrender.com" "$BASE/v1/trusted/$FP")
           echo "TRUSTED_INBOX_ALLOWED_ORIGIN_NO_UPGRADE_HTTP_STATUS=$ALLOWED_CODE"
           test "$ALLOWED_CODE" = "426" || { echo "::error::Allowed Origin/no-upgrade gate expected 426, received $ALLOWED_CODE"; exit 1; }
           echo "TRUSTED_INBOX_ISOLATED_ORIGIN_GATES_PASS"
       - name: Run synthetic live Trusted Inbox security smoke
         env:
-          EZERO_TRUSTED_INBOX_ORIGIN: https://ezero-saved-friend-inbox-pr261-staging.onrender.com
+          EZERO_TRUSTED_INBOX_ORIGIN: https://ezero-connect-clean-preview-20261120.onrender.com
         run: |
           set -euo pipefail
           npm install --no-save --package-lock=false --ignore-scripts --no-audit --no-fund ws@8
