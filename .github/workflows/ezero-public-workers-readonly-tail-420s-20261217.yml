@@ -1,6 +1,7 @@
 name: E-ZERO public Pages Workers read-only diagnostics tail (420s)
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - ezero-public-workers-readonly-tail-420s-20261217
