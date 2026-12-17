@@ -1,0 +1,93 @@
+name: E-ZERO public Workers read-only diagnostics tail (420s)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/ezero-public-workers-readonly-tail-420s-20261217.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-public-workers-readonly-tail-420s
+  cancel-in-progress: false
+
+jobs:
+  public-workers-tail:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - name: Observe both public Workers for 420 seconds (read-only)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Cloudflare API token secret is unavailable"; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "Cloudflare account ID secret is unavailable"; exit 1; }
+
+          observe_worker() {
+            local worker="$1"
+            local prefix="$2"
+            set +e
+            timeout --signal=INT --kill-after=10s 420s \
+              npx --yes wrangler@4 tail "$worker" --format json 2>/dev/null |
+              DIAG_PREFIX="$prefix" node --input-type=module -e '
+                import readline from "node:readline";
+                const safe = new Set(["Error","TypeError","ReferenceError","RangeError","SyntaxError","unknown"]);
+                const counts = new Map();
+                let events = 0;
+                const rl = readline.createInterface({ input: process.stdin });
+                rl.on("line", line => {
+                  try {
+                    const entry = JSON.parse(line);
+                    const exceptions = Array.isArray(entry.exceptions) ? entry.exceptions : [];
+                    for (const ex of exceptions) {
+                      const raw = String(ex?.name || "unknown");
+                      const name = safe.has(raw) ? raw : "unknown";
+                      counts.set(name, (counts.get(name) || 0) + 1);
+                      events++;
+                    }
+                    if (entry.outcome === "exception") {
+                      counts.set("outcome_exception", (counts.get("outcome_exception") || 0) + 1);
+                      events++;
+                    }
+                  } catch {}
+                });
+                rl.on("close", () => {
+                  const prefix = process.env.DIAG_PREFIX;
+                  console.log(prefix + "_EXCEPTION_EVENT_COUNT=" + events);
+                  for (const [name, count] of counts) console.log(prefix + "_EXCEPTION_" + name + "=" + count);
+                  if (events === 0) console.log(prefix + "_NO_WORKER_EXCEPTION_OBSERVED");
+                });
+              '
+            local statuses=( "${PIPESTATUS[@]}" )
+            local tail_status="${statuses[0]:-1}"
+            local parser_status="${statuses[1]:-1}"
+            set -e
+            test "$parser_status" = "0"
+            if [ "$tail_status" = "124" ] || [ "$tail_status" = "130" ] || [ "$tail_status" = "0" ]; then
+              echo "${prefix}_READ_ONLY_TAIL_FINISHED"
+            else
+              echo "${prefix}_READ_ONLY_TAIL_FAILED_WITH_STATUS=$tail_status"
+              return "$tail_status"
+            fi
+          }
+
+          observe_worker "ezero-browser-signaling-public-pages-20261217" "PUBLIC_SIGNALING" &
+          signaling_pid=$!
+          observe_worker "ezero-trusted-inbox-public-pages-20261217" "PUBLIC_TRUSTED_INBOX" &
+          inbox_pid=$!
+          signaling_status=0
+          inbox_status=0
+          wait "$signaling_pid" || signaling_status=$?
+          wait "$inbox_pid" || inbox_status=$?
+          echo "PUBLIC_SIGNALING_TAIL_STATUS=$signaling_status"
+          echo "PUBLIC_TRUSTED_INBOX_TAIL_STATUS=$inbox_status"
+          test "$signaling_status" = "0"
+          test "$inbox_status" = "0"
+          echo "EZERO_PUBLIC_WORKERS_420S_READ_ONLY_TAIL_COMPLETE"
