@@ -88,3 +88,38 @@ Workflow run `50009920854`:
 - Legacy `ezero_pr266_origin_isolation_contract_20261206.cjs`: FAIL because it hard-codes the Render Preview Worker URL in the client config. The public release branch intentionally points to its separate Pages Worker, so this legacy Preview-specific assertion is not an applicable public-release test. Do not revert the public Worker endpoint to make that old test pass.
 - The release workflow was corrected to run the Pages-specific origin contract plus the independent PR266 handshake-timeout contract. The legacy Preview origin contract remains a valid Preview test and is not changed.
 - The corrected workflow must complete successfully before any Pages or Worker deployment.
+
+## 10. Public release candidate work completed on 2026-12-17
+
+- Created the isolated branch from the exact frozen source commit; no wholesale merge from Preview or main.
+- Kept the app's software baseline label as `a05c50053189` and added a separate release-candidate label `public-pages-candidate-20261217`. The new release wiring is not misrepresented as a new successful call-engine baseline.
+- Changed only the page's robots metadata to `index,follow`, added a visible baseline notice, and updated the privacy page's back-link to the Secure Connect page.
+- Added separate public Worker source/configuration names:
+  - `ezero-browser-signaling-public-pages-20261217`
+  - `ezero-trusted-inbox-public-pages-20261217`
+- Public Worker Origin is restricted to `https://coma39658-ctrl.github.io`. The Trusted Inbox invite path is explicitly `/null-bench/ezero_trusted_friends_staging_20261106.html`, matching GitHub Pages project-site URLs. Existing Render Preview Worker code/configuration/endpoints were not edited or deployed.
+- Updated only the release branch's client Worker endpoints and CSP to use the two separate public Worker hostnames.
+- Added a minimal Pages artifact builder. It collects the call page's local CSS/JS/vendor assets, manifest/icons, privacy page assets, and a minimal E-ZERO landing page. It does not publish repository docs, tests, workflows, or private test records.
+- Added a manual-only deployment workflow. It first deploys and smoke-tests both isolated public Workers, then publishes the minimal GitHub Pages artifact only if both Worker jobs succeed. It also verifies the published page URL and worker hostnames.
+- Added a release safety gate and synthetic public Trusted Inbox smoke test.
+
+### CI evidence
+
+- Run `50009920854`: initial failure was correctly classified as a legacy test hard-coded to the Render Preview Worker URL; it did not indicate a broken public Pages origin contract.
+- Run `50010007004`: corrected gate PASS.
+- Run `50010200755`: dependency-closed Pages artifact build, public origin/path contract, invite URL regression, handshake timeout, saved-friend storage, safe-update, and ringtone contracts PASS.
+- Run `50010546891`: updated release gate PASS after including the public Trusted Inbox smoke-test syntax and privacy-page navigation contract.
+- These are CI/static and artifact-build results only. They do not prove that Cloudflare public Workers have been deployed, that GitHub Pages has been published, or that a physical two-phone call works on the public origin.
+
+## 11. Current release state after this stage
+
+- Frozen call-engine baseline: PASS — user-confirmed physical two-phone audio call on `a05c50053189`.
+- Isolated public release branch and audit record: PASS.
+- Public Worker configs/source and origin/path contract: PASS (prepared, not deployed).
+- Public Pages artifact builder: PASS in CI.
+- Regression/preservation CI gate: PASS.
+- Public Worker deployment: NOT DEPLOYED.
+- GitHub Pages publication: NOT PUBLISHED.
+- Public-origin physical two-phone A→B and B→A calls: NOT TESTED.
+
+The manual-only workflow is ready for an authorized GitHub Actions `workflow_dispatch`. Do not call the release public/live until that workflow succeeds and the two-phone public-origin QA passes. The existing Render Preview and its Workers remain the protected fallback.
