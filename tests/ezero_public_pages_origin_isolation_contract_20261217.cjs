@@ -22,6 +22,8 @@ assert.match(inbox, /const INVITE_PATH="\/null-bench\/ezero_trusted_friends_stag
 assert.match(signalClient, new RegExp(signalWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(inboxClient, new RegExp(inboxWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(page, /robots" content="index,follow"/);
+assert.match(page, /ezero-build-id" content="a05c50053189"/);
+assert.match(page, /سافٹ ویئر ورژن: <strong>a05c50053189<\\/strong>/);
 assert.match(privacy, /href="\.\/ezero_trusted_friends_staging_20261106\.html"/);
 assert.match(page, new RegExp("wss://" + signalWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(page, new RegExp("wss://" + inboxWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
