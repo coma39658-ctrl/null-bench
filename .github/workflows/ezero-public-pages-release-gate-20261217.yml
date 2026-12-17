@@ -6,6 +6,8 @@ on:
       - ezero-public-release-a05c50053189-20261217
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_permanent_identity_qr_staging_20261118.js"
+      - "js/ezero_saved_friend_stage_people_v0_1.js"
       - "ezero_secure_connect_privacy_v0_2.html"
       - "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
       - "js/ezero_trusted_inbox_stage_config_20261106.js"
@@ -19,6 +21,8 @@ on:
   pull_request:
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_permanent_identity_qr_staging_20261118.js"
+      - "js/ezero_saved_friend_stage_people_v0_1.js"
       - "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
       - "js/ezero_trusted_inbox_stage_config_20261106.js"
       - "signaling/cloudflare/src/trusted_inbox_public_pages_v1.js"
