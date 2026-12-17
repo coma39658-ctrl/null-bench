@@ -64,6 +64,11 @@ def main():
  OUT.mkdir(parents=True)
  copy_rel(MAIN,"index.html")
  copy_rel(MAIN,"null_bench_public.html")
+ # Keep the source homepage byte-for-byte unchanged; route only the published artifact's Null Bench entries to the standalone page.
+ published_index=OUT/"index.html"
+ published_html=published_index.read_text(encoding="utf-8")
+ published_html=published_html.replace('href="#try"', 'href="./null_bench_public.html"')
+ published_index.write_text(published_html,encoding="utf-8")
  copy_rel(RELEASE,CALL,True)
  copy_rel(RELEASE,"ezero_secure_connect_privacy_v0_2.html",True)
  idx=(OUT/"index.html").read_text(encoding="utf-8")
