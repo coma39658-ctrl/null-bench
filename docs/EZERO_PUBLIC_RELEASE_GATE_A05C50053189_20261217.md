@@ -78,3 +78,13 @@ The HTML includes a visible saved-friends reset control. Its script removes only
 - Public two-phone call: UNKNOWN / NOT TESTED.
 
 No Preview Worker, Render service, saved-friend data, QR identity, or production setting was changed by this audit.
+
+## 9. First release-gate run — failure classified correctly
+
+Workflow run `50009920854`:
+- Public Pages Worker syntax check: PASS.
+- New Pages origin and `/null-bench/` invite-path contract: PASS.
+- Saved-friend clean invite URL regression: PASS.
+- Legacy `ezero_pr266_origin_isolation_contract_20261206.cjs`: FAIL because it hard-codes the Render Preview Worker URL in the client config. The public release branch intentionally points to its separate Pages Worker, so this legacy Preview-specific assertion is not an applicable public-release test. Do not revert the public Worker endpoint to make that old test pass.
+- The release workflow was corrected to run the Pages-specific origin contract plus the independent PR266 handshake-timeout contract. The legacy Preview origin contract remains a valid Preview test and is not changed.
+- The corrected workflow must complete successfully before any Pages or Worker deployment.
