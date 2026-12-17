@@ -73,8 +73,12 @@ jobs:
           grep -q 'id="platform-modules"' /tmp/central-index.html
           grep -q 'id="benchmark006c"' /tmp/central-index.html
           grep -q 'id="vehicle-obd"' /tmp/central-index.html
+          grep -q 'href="./null_bench_public.html"' /tmp/central-index.html
+          curl --fail --silent --show-error --retry 10 --retry-delay 4 "${PAGE_URL%/}/null_bench_public.html" -o /tmp/null-bench.html
+          grep -q '<title>Null Bench — Degree-Preserving Null Model Testing</title>' /tmp/null-bench.html
           curl --fail --silent --show-error --retry 10 --retry-delay 4 "${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html" -o /tmp/secure-connect.html
           grep -q 'ezero-browser-signaling-public-pages-20261217' /tmp/secure-connect.html
           grep -q 'ezero-trusted-inbox-public-pages-20261217' /tmp/secure-connect.html
           echo "CENTRAL_SITE_HTTP_CONTENT_VERIFIED=${PAGE_URL%/}/"
+          echo "NULL_BENCH_HTTP_CONTENT_VERIFIED=${PAGE_URL%/}/null_bench_public.html"
           echo "SECURE_CONNECT_HTTP_CONTENT_VERIFIED=${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html"
