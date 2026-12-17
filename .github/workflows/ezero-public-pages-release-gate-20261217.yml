@@ -6,11 +6,14 @@ on:
       - ezero-public-release-a05c50053189-20261217
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
+      - "ezero_secure_connect_privacy_v0_2.html"
       - "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
       - "js/ezero_trusted_inbox_stage_config_20261106.js"
       - "signaling/cloudflare/src/trusted_inbox_public_pages_v1.js"
       - "signaling/cloudflare/wrangler.*public-pages-20261217.jsonc"
       - "tests/ezero_public_pages_origin_isolation_contract_20261217.cjs"
+      - "tests/ezero_public_pages_trusted_inbox_live_smoke_20261217.mjs"
+      - ".github/workflows/ezero-public-pages-workers-manual-deploy-20261217.yml"
       - "scripts/build_ezero_public_pages_release_20261217.py"
       - ".github/workflows/ezero-public-pages-release-gate-20261217.yml"
   pull_request:
@@ -56,6 +59,7 @@ jobs:
           set -euo pipefail
           node --input-type=module --check < signaling/cloudflare/src/trusted_inbox_public_pages_v1.js
           node --check tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node --check tests/ezero_public_pages_trusted_inbox_live_smoke_20261217.mjs
       - name: Verify Pages origin and project path isolation
         run: node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
       - name: Preserve the successful invite URL correction
