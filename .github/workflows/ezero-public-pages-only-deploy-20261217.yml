@@ -1,0 +1,109 @@
+name: E-ZERO GitHub Pages only — isolated manual release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-public-pages-only-deploy
+  cancel-in-progress: false
+
+jobs:
+  pages-preflight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout the exact release branch commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Verify QR friend-save and frozen call safety contracts
+        run: |
+          set -euo pipefail
+          for f in \
+            tests/test_ezero_permanent_identity_qr_staging_20261118.cjs \
+            tests/ezero_public_pages_origin_isolation_contract_20261217.cjs \
+            tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs \
+            tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs \
+            tests/ezero_saved_friends_reset_staging_20261216.cjs \
+            tests/ezero_safe_update_preservation_contract_20261130.cjs \
+            tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs; do
+            test -s "$f"
+            node --check "$f"
+          done
+          node tests/test_ezero_permanent_identity_qr_staging_20261118.cjs
+          node tests/ezero_public_pages_origin_isolation_contract_20261217.cjs
+          node tests/ezero_pr266_saved_friend_invite_url_contract_20261216.cjs
+          node tests/ezero_pr266_handshake_timeout_isolation_contract_20261202.cjs
+          node tests/ezero_saved_friends_reset_staging_20261216.cjs
+          node tests/ezero_safe_update_preservation_contract_20261130.cjs
+          node tests/ezero_pr262_foreground_ringtone_contract_20261201.cjs
+      - name: Build minimal public Pages artifact
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/build_ezero_public_pages_release_20261217.py
+          python3 scripts/build_ezero_public_pages_release_20261217.py
+          test -s dist_ezero_public_pages/ezero_trusted_friends_staging_20261106.html
+          test -s dist_ezero_public_pages/ezero_secure_connect_privacy_v0_2.html
+          test -s dist_ezero_public_pages/release-assets.json
+          node -e 'const x=require("./dist_ezero_public_pages/release-assets.json"); if(x.preview_workers_included!==false||x.private_test_data_included!==false) process.exit(1)'
+      - name: Upload the verified Pages artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-pages-only-candidate
+          path: dist_ezero_public_pages
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy-github-pages:
+    needs: pages-preflight
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout the exact tested commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Rebuild the exact tested Pages artifact
+        run: |
+          set -euo pipefail
+          python3 scripts/build_ezero_public_pages_release_20261217.py
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Upload only the minimal E-ZERO Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist_ezero_public_pages
+      - name: Publish GitHub Pages only — no Cloudflare Worker deployment
+        id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published page content
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          set -euo pipefail
+          TARGET="${PAGE_URL%/}/ezero_trusted_friends_staging_20261106.html"
+          curl --fail --silent --show-error --retry 12 --retry-delay 5 "$TARGET" -o /tmp/ezero-public-page.html
+          grep -q 'name="robots" content="index,follow"' /tmp/ezero-public-page.html
+          grep -q 'ezero-browser-signaling-public-pages-20261217' /tmp/ezero-public-page.html
+          grep -q 'ezero-trusted-inbox-public-pages-20261217' /tmp/ezero-public-page.html
+          echo "PUBLIC_PAGES_HTTP_CONTENT_VERIFIED=$TARGET"
