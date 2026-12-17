@@ -344,6 +344,7 @@
     }
   });
   $("language").addEventListener("change",localize);
+  document.addEventListener("ezero:friend-local-saved",render);
   document.addEventListener("visibilitychange",()=>{if(!document.hidden)render();});
   window.addEventListener("focus",render);
   window.addEventListener("pagehide",()=>{ended();if(timer)clearTimeout(timer);});
