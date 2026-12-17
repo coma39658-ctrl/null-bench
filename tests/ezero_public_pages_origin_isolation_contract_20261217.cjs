@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const read = p => fs.readFileSync(p, "utf8");
 const page = read("ezero_trusted_friends_staging_20261106.html");
+const privacy = read("ezero_secure_connect_privacy_v0_2.html");
 const signalingConfig = JSON.parse(read("signaling/cloudflare/wrangler.signaling-public-pages-20261217.jsonc"));
 const inboxConfig = JSON.parse(read("signaling/cloudflare/wrangler.trusted-inbox-public-pages-20261217.jsonc"));
 const inbox = read("signaling/cloudflare/src/trusted_inbox_public_pages_v1.js");
@@ -21,6 +22,7 @@ assert.match(inbox, /const INVITE_PATH="\/null-bench\/ezero_trusted_friends_stag
 assert.match(signalClient, new RegExp(signalWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(inboxClient, new RegExp(inboxWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(page, /robots" content="index,follow"/);
+assert.match(privacy, /href="\\.\/ezero_trusted_friends_staging_20261106\\.html"/);
 assert.match(page, new RegExp("wss://" + signalWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.match(page, new RegExp("wss://" + inboxWorker.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
 assert.doesNotMatch(page, /ezero-browser-signaling-pr266-staging|ezero-trusted-inbox-pr261-staging/);
