@@ -14,9 +14,9 @@ class Element{
 }
 const encode=b=>Buffer.from(b).toString("base64url");
 const decode=s=>new Uint8Array(Buffer.from(s,"base64url"));
-let row=null,lastQr="";
+let row=null,lastQr="",failLocalIdentityRead=false;
 const store={
- async read(){return row;},
+ async read(){if(failLocalIdentityRead)throw Error("PAIR_CODE_UNAVAILABLE");return row;},
  async save(keys,spki,fingerprint){
    const proof=row?.spki===spki&&row?.fingerprint===fingerprint?row.permanentProof:undefined;
    row={v:1,keys,spki,fingerprint,...(proof?{permanentProof:proof}:{})};return true;
@@ -111,12 +111,16 @@ function boot(origin="https://ezero-test.example"){
  const message=["EZERO-PERMANENT-IDENTITY-1","https://coma39658-ctrl.github.io",friendSpki,friendFp].join("\n");
  const friendSig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},friendKeys.privateKey,new TextEncoder().encode(message));
  const friendToken=["EZERO2",friendSpki,friendFp,encode(friendSig)].join(".");
+ failLocalIdentityRead=true;
  app.document.dispatchEvent(new app.TestCustomEvent("ezero:friend-verification",{detail:{
    ok:true,permanent:true,fingerprint:friendFp,token:friendToken,source:"scan"
  }}));
  await Promise.all(app.pendingEvents.splice(0));
  assert.equal(app.elements.get("ezeroPermanentFriendSaveForm").hidden,false,
-   "A verified permanent QR reveals the explicit Save Friend action");
+   "A verified permanent QR reveals the explicit Save Friend action even if optional comparison fails");
+ assert.equal(app.elements.get("ezeroPermanentPairCode").hidden,true,
+   "Optional comparison failure hides only the comparison, not the friend-save form");
+ failLocalIdentityRead=false;
  app.elements.get("ezeroPermanentFriendName").value="  Friend   One  ";
  await app.elements.get("ezeroSavePermanentFriend").listeners.click[0]();
  const friends=JSON.parse(app.localStorage.getItem("ezero_secure_connect_staging_fingerprints_v0_1"));
