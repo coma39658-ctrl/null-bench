@@ -40,7 +40,7 @@ function isBlocked(fp){if(!FP.test(fp||""))return false;try{return list().includ
 function block(fp){if(!FP.test(fp||""))throw Error("INVALID_FINGERPRINT");const a=list();if(!a.includes(fp))a.push(fp);write(BLOCKS,a);dispatch("blocked",fp);return true;}
 function unblock(fp){if(!FP.test(fp||""))throw Error("INVALID_FINGERPRINT");write(BLOCKS,list().filter(x=>x!==fp));dispatch("unblocked",fp);return true;}
 function dispatch(action,fp){document.dispatchEvent(new CustomEvent("ezero:friend-access-changed",{detail:{action,fingerprint:fp}}));}
-window.EZERO_FRIEND_ACCESS=Object.freeze({isBlocked,list,block,unblock});
+window.EZERO_FRIEND_ACCESS=Object.freeze({isBlocked,list,listBlocked:list,block,unblock,remove:removeFriend});
 function friendRecords(){let a;try{a=JSON.parse(localStorage.getItem(FRIENDS)||"[]");}catch(_){throw Error("FRIENDS_INVALID");}if(!Array.isArray(a)||a.length>50)throw Error("FRIENDS_INVALID");const seen=new Set();for(const x of a){if(!x||!FP.test(x.fp)||typeof x.name!=="string"||!x.name.trim()||x.name.length>40||seen.has(x.fp))throw Error("FRIENDS_INVALID");seen.add(x.fp);}return a;}
 function removeFriend(fp){
  const before=friendRecords(),next=before.filter(x=>x.fp!==fp);
