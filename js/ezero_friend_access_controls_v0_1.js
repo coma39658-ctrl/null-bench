@@ -23,6 +23,13 @@ function read(key,limit){
  for(const fp of arr){if(!FP.test(fp)||seen.has(fp))throw Error("STORAGE_INVALID");seen.add(fp);out.push(fp);}
  return out;
 }
+function restore(key,before){
+ try{
+  if(before===null)localStorage.removeItem(key);else localStorage.setItem(key,before);
+  if(localStorage.getItem(key)!==before)throw Error("ROLLBACK_READBACK_FAILED");
+  return true;
+ }catch(_){return false;}
+}
 function write(key,items){
  const before=localStorage.getItem(key);
  try{
@@ -31,7 +38,7 @@ function write(key,items){
   if(check.length!==items.length||check.some((v,i)=>v!==items[i]))throw Error("READBACK_FAILED");
   return true;
  }catch(error){
-  try{if(before===null)localStorage.removeItem(key);else localStorage.setItem(key,before);}catch(_){}
+  if(!restore(key,before))throw Error("STORAGE_ROLLBACK_FAILED");
   throw error;
  }
 }
@@ -51,7 +58,7 @@ function removeFriend(fp){
   const check=friendRecords();if(check.some(x=>x.fp===fp)||check.length!==next.length)throw Error("DELETE_READBACK_FAILED");
   document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{detail:{fp}}));
   return true;
- }catch(error){try{if(old===null)localStorage.removeItem(FRIENDS);else localStorage.setItem(FRIENDS,old);}catch(_){}throw error;}
+ }catch(error){if(!restore(FRIENDS,old))throw Error("FRIEND_DELETE_ROLLBACK_FAILED");throw error;}
 }
 const statusNode=()=>$("ezeroPeopleStatus");
 function announce(msg){const n=statusNode();if(n)n.textContent=msg;}
