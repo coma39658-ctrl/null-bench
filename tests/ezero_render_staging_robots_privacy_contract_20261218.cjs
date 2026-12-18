@@ -17,7 +17,7 @@ const builder = fs.readFileSync(
   "utf8"
 );
 
-const robotsPattern = /<meta\\s+name=["']robots["']\\s+content=["']([^"']+)["']\\s*\\/?>/gi;
+const robotsPattern = /<meta\s+name=["']robots["']\s+content=["']([^"']+)["']\s*\/?>/gi;
 const sourceRobots = [...sourcePage.matchAll(robotsPattern)];
 assert.equal(sourceRobots.length, 1, "source page must have exactly one robots directive");
 assert.ok(
