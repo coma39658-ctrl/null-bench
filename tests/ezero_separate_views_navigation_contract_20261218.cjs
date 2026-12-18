@@ -4,12 +4,17 @@ const assert=require("node:assert/strict");
 const html=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
 const js=fs.readFileSync("js/ezero_separate_views_navigation_v1_20261218.js","utf8");
 const css=fs.readFileSync("css/ezero_separate_views_navigation_v1_20261218.css","utf8");
+const permanentQr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
 const routes=["home","call","friends","chat","voice","qr","profile","history","security","offline","settings"];
 for(const route of routes)assert.ok(js.includes('["'+route+'"'),"missing route "+route);
 for(const id of ["ezeroPeopleHub","ezeroContactFirstDock","modernChatPanel","modernVoicePanel","ezeroProfileEditor","ezeroEvidencePanel","modernOfflinePanel","secureAdvanced","ezeroOneJoinPanel","modernCallPanel","ezeroAutoPilot","ezeroCallSetupSlot"])
  assert.ok(js.includes('"'+id+'"'),"existing feature node not routed: "+id);
 assert.ok(js.includes("appendChild(node)"),"must move original DOM nodes rather than clone them");
 assert.ok(js.includes("moveNode(\"qr\",identityQrSection)"),"QR view must host the active identity QR workflow");
+assert.ok(permanentQr.includes('card.id="ezeroPermanentQrCard"')&&permanentQr.includes("home.append(card)"),"permanent identity workflow must create its live QR card inside the legacy Home launcher");
+assert.ok(js.includes('const permanentQrCard=$("ezeroPermanentQrCard")')&&js.includes('moveNode("qr",permanentQrCard)'),"Add Friend QR view must move the original permanent QR card, not clone or recreate it");
+assert.ok(js.indexOf('moveNode("qr",permanentQrCard)')<js.indexOf("if(legacyHome)legacyHome.remove()"),"permanent QR card must be moved before legacy Home is removed");
+assert.ok(html.indexOf("ezero_permanent_identity_qr_staging_20261118.js")<html.indexOf("ezero_separate_views_navigation_v1_20261218.js"),"permanent QR card must be created before navigation attempts to move it");
 assert.ok(js.includes('put("call",["ezeroOneJoinPanel"'),"call invite QR must remain in Calls, not Add Friend");
 assert.ok(!/put\("qr",\["ezeroOneJoinPanel/.test(js),"do not place incoming-call QR in the Add Friend view");
 assert.ok(js.includes('put("friends",["ezeroContactFirstDock","ezeroPeopleHub"'),"Friends view must own the saved-friends dock and people hub");
