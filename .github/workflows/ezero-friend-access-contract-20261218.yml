@@ -14,7 +14,7 @@ on:
       - ".github/workflows/ezero-friend-access-contract-20261218.yml"
   push:
     branches:
-      - "ezero-friends-views-block-delete-20261218"
+      - "ezero-friends-views-block-delete-v2-20261218"
 jobs:
   friend-access-contract:
     runs-on: ubuntu-latest
