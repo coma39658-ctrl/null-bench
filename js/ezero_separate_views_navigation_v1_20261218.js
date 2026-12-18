@@ -10,9 +10,9 @@ if(!root||root.dataset.ezeroViewsReady==="2")return;
 root.dataset.ezeroViewsReady="2";
 const lang=()=> $("language")?.value||"ur";
 const labels={
- ur:{home:"گھر",call:"کالز",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"→ واپس",navLabel:"بنیادی نیویگیشن",hint:"اپنی پروفائل، دوست یا سہولت منتخب کریں۔",myFriends:"میرے دوست",audio:"آڈیو کال",video:"ویڈیو کال",profileEdit:"پروفائل کھولیں",profileName:"اپنا نام اور تصویر"},
- en:{home:"Home",call:"Calls",friends:"My Friends",chat:"Chat",voice:"Voice",qr:"QR / Add Friend",profile:"Profile",history:"Call History",security:"Security",offline:"Offline",settings:"Settings",back:"← Back",navLabel:"Primary navigation",hint:"Choose your profile, a friend, or a feature.",myFriends:"My Friends",audio:"Audio call",video:"Video call",profileEdit:"Open profile",profileName:"Your name and photo"},
- ar:{home:"الرئيسية",call:"المكالمات",friends:"أصدقائي",chat:"الدردشة",voice:"الصوت",qr:"QR / إضافة صديق",profile:"الملف الشخصي",history:"سجل المكالمات",security:"الأمان",offline:"دون اتصال",settings:"الإعدادات",back:"→ رجوع",navLabel:"التنقل الرئيسي",hint:"اختر ملفك أو صديقاً أو ميزة.",myFriends:"أصدقائي",audio:"مكالمة صوتية",video:"مكالمة فيديو",profileEdit:"فتح الملف الشخصي",profileName:"اسمك وصورتك"}
+ ur:{home:"گھر",call:"کالز",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"→ واپس",navLabel:"بنیادی نیویگیشن",hint:"اپنی پروفائل، دوست یا سہولت منتخب کریں۔",myFriends:"میرے دوست",audio:"آڈیو کال",video:"ویڈیو کال",profileEdit:"پروفائل کھولیں",profileName:"اپنا نام اور تصویر",toolsLabel:"مزید E-ZERO سہولتیں",identityPending:"مقامی SHA-256 شناخت تیار ہو رہی ہے…"},
+ en:{home:"Home",call:"Calls",friends:"My Friends",chat:"Chat",voice:"Voice",qr:"QR / Add Friend",profile:"Profile",history:"Call History",security:"Security",offline:"Offline",settings:"Settings",back:"← Back",navLabel:"Primary navigation",hint:"Choose your profile, a friend, or a feature.",myFriends:"My Friends",audio:"Audio call",video:"Video call",profileEdit:"Open profile",profileName:"Your name and photo",toolsLabel:"More E-ZERO features",identityPending:"Preparing local SHA-256 identity…"},
+ ar:{home:"الرئيسية",call:"المكالمات",friends:"أصدقائي",chat:"الدردشة",voice:"الصوت",qr:"QR / إضافة صديق",profile:"الملف الشخصي",history:"سجل المكالمات",security:"الأمان",offline:"دون اتصال",settings:"الإعدادات",back:"→ رجوع",navLabel:"التنقل الرئيسي",hint:"اختر ملفك أو صديقاً أو ميزة.",myFriends:"أصدقائي",audio:"مكالمة صوتية",video:"مكالمة فيديو",profileEdit:"فتح الملف الشخصي",profileName:"اسمك وصورتك",toolsLabel:"المزيد من ميزات E-ZERO",identityPending:"جارٍ إعداد هوية SHA-256 المحلية…"}
 };
 const shell=document.createElement("section");
 shell.id="ezeroViewShell";shell.className="ezero-view-shell";
@@ -45,7 +45,7 @@ const moveNode=(viewId,node)=>{
 // Home: concise identity card and only Friends, Audio and Video actions.
 const homeProfile=document.createElement("section");
 homeProfile.className="ezero-home-profile";
-homeProfile.innerHTML='<button type="button" id="ezeroHomeProfileButton" class="ezero-home-profile-button"><span class="ezero-home-avatar"><img id="ezeroHomeAvatar" alt="" hidden><span id="ezeroHomeInitial">E</span></span><span class="ezero-home-profile-copy"><strong id="ezeroHomeName"></strong><small id="ezeroHomeProfileHint"></small><small id="ezeroHomeIdentity">مقامی SHA-256 شناخت تیار ہو رہی ہے…</small></span><span class="ezero-home-profile-arrow">›</span></button>';
+homeProfile.innerHTML='<button type="button" id="ezeroHomeProfileButton" class="ezero-home-profile-button"><span class="ezero-home-avatar"><img id="ezeroHomeAvatar" alt="" hidden><span id="ezeroHomeInitial">E</span></span><span class="ezero-home-profile-copy"><strong id="ezeroHomeName"></strong><small id="ezeroHomeProfileHint"></small><small id="ezeroHomeIdentity"></small></span><span class="ezero-home-profile-arrow">›</span></button>';
 views.home.appendChild(homeProfile);
 const featureGrid=root.querySelector(".modern-feature-grid");
 if(featureGrid){
@@ -69,7 +69,7 @@ function syncHomeProfile(){
  $("ezeroHomeName").textContent=name||((labels[lang()]||labels.ur).profileName);
  $("ezeroHomeProfileHint").textContent=(labels[lang()]||labels.ur).profileEdit;
  const fingerprint=String($("myFingerprint")?.textContent||"").trim().replace(/\s+/g,"");
- $("ezeroHomeIdentity").textContent=fingerprint&&fingerprint!=="…"?"SHA-256 · "+fingerprint.slice(0,16)+"…":"مقامی SHA-256 شناخت تیار ہو رہی ہے…";
+ $("ezeroHomeIdentity").textContent=fingerprint&&fingerprint!=="…"?"SHA-256 · "+fingerprint.slice(0,16)+"…":t.identityPending;
  if(source?.getAttribute("src")){img.src=source.getAttribute("src");img.hidden=source.hidden;}
  else img.hidden=true;
  $("ezeroHomeInitial").textContent=initial?.textContent||"E";
@@ -100,8 +100,9 @@ if(quickActions&&!views.qr.contains(quickActions))moveNode("qr",quickActions);
 const secondaryLinks=root.querySelector(".modern-secondary-links");
 if(secondaryLinks)moveNode("settings",secondaryLinks);
 // Secondary destinations stay available from Settings, not as eleven permanent tabs.
-const toolsGrid=document.createElement("div");toolsGrid.className="ezero-tools-grid";toolsGrid.setAttribute("aria-label","More E-ZERO features");
-const toolDefs=[["call","☎","Calls"],["voice","🎙","Voice Notes"],["qr","▦","QR / Add Friend"],["profile","◉","Profile"],["security","◇","Security"],["offline","⌁","Offline"]];
+const toolsGrid=document.createElement("div");toolsGrid.className="ezero-tools-grid";toolsGrid.setAttribute("aria-label",(labels[lang()]||labels.ur).toolsLabel);
+const toolText=labels[lang()]||labels.ur;
+const toolDefs=[["call","☎",toolText.call],["voice","🎙",toolText.voice],["qr","▦",toolText.qr],["profile","◉",toolText.profile],["security","◇",toolText.security],["offline","⌁",toolText.offline]];
 for(const [id,icon,label] of toolDefs){const b=document.createElement("button");b.type="button";b.dataset.ezeroTool=id;b.innerHTML='<span aria-hidden="true">'+icon+'</span><strong>'+label+'</strong>';toolsGrid.appendChild(b);}
 views.settings.appendChild(toolsGrid);
 toolsGrid.addEventListener("click",e=>{const b=e.target.closest("button[data-ezeroTool]");if(b)route(b.dataset.ezeroTool);});
@@ -172,6 +173,11 @@ function applyNavigationLanguage(){
  const activeLang=lang(),t=labels[activeLang]||labels.ur;
  shell.dir=activeLang==="en"?"ltr":"rtl";
  nav.setAttribute("aria-label",t.navLabel);
+ toolsGrid.setAttribute("aria-label",t.toolsLabel);
+ for(const b of toolsGrid.querySelectorAll("button[data-ezeroTool]")){
+  const label=b.dataset.ezeroTool;
+  const strong=b.querySelector("strong");if(strong)strong.textContent=t[label]||label;
+ }
  for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=t[k]||k;}
  $("ezeroHomeFriends").textContent=t.myFriends;
  $("ezeroHomeAddFriend").textContent=activeLang==="en"?"＋ Add Friend":activeLang==="ar"?"＋ إضافة صديق":"＋ دوست شامل کریں";
