@@ -3,8 +3,6 @@ on:
   push:
     branches:
       - ezero-ui-freeze-report-receiver-staging-20261218
-    paths:
-      - "diagnostic_receiver_staging/**"
 jobs:
   test:
     runs-on: ubuntu-latest
