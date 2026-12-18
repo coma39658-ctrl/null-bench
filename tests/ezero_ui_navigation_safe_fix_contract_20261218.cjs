@@ -1,3 +1,4 @@
+// Regression contract for deferred UI initialization and Home view visibility.
 "use strict";
 const fs=require("node:fs");
 const diagnostic=fs.readFileSync("js/ezero_ui_runtime_diagnostic_readonly_20261218.js","utf8");
