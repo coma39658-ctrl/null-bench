@@ -1,0 +1,83 @@
+name: E-ZERO PR266 Render staging checks — NO DEPLOY
+
+on:
+  push:
+    branches:
+      - ezero-pr266-handshake-timeout-experiment-20261202
+    paths:
+      - ".github/workflows/ezero-pr266-render-staging-no-deploy-tests-20261218.yml"
+      - "scripts/build_ezero_pr261_secure_app_render_staging_20261129.py"
+      - "tests/**"
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "ezero_secure_connect_privacy_v0_2.html"
+      - "css/**"
+      - "js/**"
+      - "*.png"
+      - "*.svg"
+      - "*.webmanifest"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-render-staging-no-deploy
+  cancel-in-progress: false
+
+jobs:
+  render-staging-build-and-regression:
+    if: github.ref == 'refs/heads/ezero-pr266-handshake-timeout-experiment-20261202'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact triggering commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Check builder syntax
+        run: python -m py_compile scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+
+      - name: Run full staging regression suite and build isolated artifact
+        env:
+          RENDER_GIT_COMMIT: ${{ github.sha }}
+        run: python scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+
+      - name: Verify generated staging privacy and exact build identity
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          python - <<'PY'
+          import os
+          from pathlib import Path
+          import re
+
+          root = Path("dist_ezero_secure_app_two_phone_staging")
+          call = root / "ezero_trusted_friends_staging_20261106.html"
+          robots = root / "robots.txt"
+          assert call.is_file(), "staging call page missing"
+          assert robots.is_file(), "staging robots.txt missing"
+          html = call.read_text(encoding="utf-8")
+          directives = re.findall(
+              r'<meta\\s+name=["\\']robots["\\']\\s+content=["\\']([^"\\']+)["\\']\\s*/?>',
+              html,
+              flags=re.I,
+          )
+          assert directives == ["noindex,nofollow"], f"unexpected robots directives: {directives!r}"
+          assert robots.read_text(encoding="utf-8") == "User-agent: *\\nDisallow: /\\n"
+          expected = os.environ["EXPECTED_SHA"]
+          assert expected and expected in html, "exact triggering SHA not embedded in staging HTML"
+          print("EZERO_RENDER_STAGING_NO_DEPLOY_BUILD_PASS", expected)
+          PY
+
+      # Deliberately no Render deploy, Pages publish, Worker deploy, or phone actions.
