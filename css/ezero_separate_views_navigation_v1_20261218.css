@@ -578,3 +578,11 @@ body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-vie
 .ezero-static-fallback-nav a span:first-child{font-size:1.15rem;line-height:1}
 .ezero-static-fallback-nav a:focus-visible{outline:3px solid #f2bf45;outline-offset:2px}
 body.communication-page{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
+
+ 
+/* Touch navigation repair: use one native HTML navigation surface as the
+   visible control bar. Keep the generated duplicate nav hidden. */
+#ezeroViewNav[hidden]{display:none!important}
+.ezero-static-fallback-nav{pointer-events:auto!important;touch-action:manipulation;z-index:1100!important}
+.ezero-static-fallback-nav a{pointer-events:auto!important;position:relative;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+body.ezero-video-connected .ezero-static-fallback-nav{display:none!important}
