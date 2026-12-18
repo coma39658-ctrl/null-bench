@@ -16,7 +16,7 @@ const labels={
 };
 const shell=document.createElement("section");
 shell.id="ezeroViewShell";shell.className="ezero-view-shell";
-shell.innerHTML='<div class="ezero-view-heading"><div><strong id="ezeroViewTitle"></strong><p id="ezeroViewHint"></p></div><button type="button" id="ezeroViewBack" class="ezero-view-back"></button></div><nav id="ezeroViewNav" class="ezero-view-nav" aria-label="E-ZERO screens"></nav><div id="ezeroViewStage"></div>';
+shell.innerHTML='<div class="ezero-view-heading"><div><strong id="ezeroViewTitle"></strong><p id="ezeroViewHint"></p></div><button type="button" id="ezeroViewBack" class="ezero-view-back"></button></div><div id="ezeroViewStage" class="ezero-view-stage"></div><nav id="ezeroViewNav" class="ezero-view-nav" aria-label="E-ZERO primary navigation"></nav>';
 const heading=root.querySelector(".ezero-unified-heading");
 (heading||root.firstElementChild)?.after(shell);
 const stage=$("ezeroViewStage"),nav=$("ezeroViewNav");
