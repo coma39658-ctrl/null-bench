@@ -46,8 +46,20 @@ const put=(viewId,ids)=>{
 put("friends",["ezeroContactFirstDock"]);
 const featureGrid=root.querySelector(".modern-feature-grid");
 const simplePanel=root.querySelector(".ezero-simple-home");
-if(simplePanel)views.home.appendChild(simplePanel);
-if(featureGrid)views.home.appendChild(featureGrid);
+if(simplePanel){
+ views.home.appendChild(simplePanel);
+ // Keep Home focused on Friends plus the two call actions.
+ for(const selector of ['[data-ezero-home="add"]','[data-ezero-home="chat"]','[data-ezero-home="voice"]','#ezeroSimpleSearch','.ezero-simple-search-label']){
+  const node=simplePanel.querySelector(selector);if(node)node.hidden=true;
+ }
+}
+if(featureGrid){
+ views.home.appendChild(featureGrid);
+ for(const type of ["chat","voice"]){
+  const button=featureGrid.querySelector('[data-modern-select="'+type+'"]');
+  if(button)button.hidden=true;
+ }
+}
 // Keep the descriptive hero heading visible at the top of Home only.
 if(heading)views.home.insertBefore(heading,views.home.firstChild);
 // Existing friend records and controls are reused in place.
@@ -73,11 +85,28 @@ function setPeopleTab(tab){
 }
 let current="home",previous="home";
 function route(id){
- if(id==="history"){previous=current;current="history";views.friends.hidden=false;for(const [k,v] of Object.entries(views))v.hidden=(k!=="friends");setPeopleTab("calls");}
- else{
-  if(!views[id])return;
+ if(!views[id])return;
+ if(id==="history"){
+  if(current!=="history")previous=current;
+  current="history";
+  const hub=$("ezeroPeopleHub");
+  if(hub&&!views.history.contains(hub))views.history.appendChild(hub);
+  if(hub)hub.open=true;
+  for(const [k,v] of Object.entries(views))v.hidden=(k!=="history");
+  setPeopleTab("calls");
+ }else{
   previous=current;current=id;
+  if(id==="friends"){
+   const hub=$("ezeroPeopleHub");
+   if(hub&&!views.friends.contains(hub))views.friends.insertBefore(hub,views.friends.firstChild);
+   if(hub)hub.open=true;
+   setPeopleTab("friends");
+  }
   for(const [k,v] of Object.entries(views))v.hidden=(k!==id);
+ }
+ if(id==="chat"||id==="voice"){
+  const panel=$(id==="chat"?"modernChatPanel":"modernVoicePanel");
+  if(panel)panel.hidden=false;
  }
  const t=labels[lang()]||labels.ur;
  $("ezeroViewTitle").textContent=t[id]||t.home;
