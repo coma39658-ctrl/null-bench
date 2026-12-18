@@ -96,6 +96,10 @@ put("voice",["modernVoicePanel"]);
 const oneTapStart=$("oneTapStartButton");
 const identityQrSection=oneTapStart?.closest("section");
 moveNode("qr",identityQrSection);
+// The permanent identity workflow is created inside the legacy launcher.
+// Move its original live card before legacyHome is removed, preserving handlers.
+const permanentQrCard=$("ezeroPermanentQrCard");
+moveNode("qr",permanentQrCard);
 put("qr",["secureAdvanced","ezeroQuickActions"]);
 const quickActions=root.querySelector(".ezero-quick-actions");
 if(quickActions&&!views.qr.contains(quickActions))moveNode("qr",quickActions);
