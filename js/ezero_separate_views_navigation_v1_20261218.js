@@ -21,7 +21,7 @@ const heading=root.querySelector(".ezero-unified-heading");
 (heading||root.firstElementChild)?.after(shell);
 const stage=$("ezeroViewStage"),nav=$("ezeroViewNav");
 const routeDefs=[
- ["home","home","Home"],["call","calls","Calls"],["friends","friends","Friends"],["chat","chat","Chat"],
+ ["home","home","Home"],["call","call","Calls"],["friends","friends","Friends"],["chat","chat","Chat"],
  ["voice","voice","Voice"],["qr","qr","QR"],["profile","profile","Profile"],
  ["history","history","History"],["security","security","Security"],
  ["offline","offline","Offline"],["settings","settings","Settings"]
@@ -43,7 +43,7 @@ const put=(viewId,ids)=>{
  }}
 };
 // Home contains the minimal profile-first landing controls.
-put("home",["ezeroContactFirstDock"]);
+put("friends",["ezeroContactFirstDock"]);
 const featureGrid=root.querySelector(".modern-feature-grid");
 const simplePanel=root.querySelector(".ezero-simple-home");
 if(simplePanel)views.home.appendChild(simplePanel);
@@ -109,8 +109,17 @@ simplePanel?.addEventListener("click",e=>{
 featureGrid?.addEventListener("click",e=>{
  const b=e.target.closest("[data-modern-select]");if(!b)return;
  const type=b.dataset.modernSelect;
- if(type==="audio"||type==="video")route("call");
- else if(type==="chat"||type==="voice")route(type);
+ // The legacy home handler runs first and moves these same nodes into its
+ // inline slot. Re-home them into the dedicated screen immediately after it.
+ if(type==="audio"||type==="video"){
+  if(common&&!views.call.contains(common))views.call.appendChild(common);
+  const media=$("modernCallPanel");if(media&&!views.call.contains(media))views.call.appendChild(media);
+  route("call");
+ }else if(type==="chat"||type==="voice"){
+  const target=$(type==="chat"?"modernChatPanel":"modernVoicePanel");
+  if(target&&!views[type].contains(target))views[type].appendChild(target);
+  route(type);
+ }
 });
 $("ezeroSimpleSearch")?.addEventListener("focus",()=>route("friends"));
 $("ezeroFriendSaveHelp")?.addEventListener("click",()=>route("qr"));
