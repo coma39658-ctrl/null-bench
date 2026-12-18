@@ -32,7 +32,7 @@ for(const [id,label] of routeDefs){
  view.setAttribute("aria-label",label);
  stage.appendChild(view);views[id]=view;
  const b=document.createElement("button");b.type="button";b.dataset.ezeroRoute=id;
- b.textContent=(labels[lang()]||labels.ur)[label]||label;nav.appendChild(b);
+ b.textContent=(labels[lang()]||labels.ur)[label]||label;if(["home","friends","chat","history","settings"].includes(id))nav.appendChild(b);
 }
 const put=(viewId,ids)=>{
  for(const id of ids){const node=$(id);if(node&&node!==shell&&!views[viewId].contains(node)){
@@ -54,10 +54,14 @@ if(featureGrid){
   const b=featureGrid.querySelector('[data-modern-select="'+type+'"]');if(b)b.hidden=true;
  }
 }
+const homeActions=document.createElement("div");homeActions.className="ezero-home-actions";
 const friendsButton=document.createElement("button");
 friendsButton.type="button";friendsButton.className="ezero-home-friends";
 friendsButton.id="ezeroHomeFriends";friendsButton.textContent=(labels[lang()]||labels.ur).myFriends;
-views.home.appendChild(friendsButton);
+const addFriendButton=document.createElement("button");
+addFriendButton.type="button";addFriendButton.className="ezero-home-add-friend";
+addFriendButton.id="ezeroHomeAddFriend";addFriendButton.textContent=lang()==="en"?"＋ Add Friend":lang()==="ar"?"＋ إضافة صديق":"＋ دوست شامل کریں";
+homeActions.append(friendsButton,addFriendButton);views.home.appendChild(homeActions);
 if(heading)views.home.insertBefore(heading,views.home.firstChild);
 function syncHomeProfile(){
  const name=String($("ezeroMyName")?.value||"").trim();
@@ -95,6 +99,12 @@ const quickActions=root.querySelector(".ezero-quick-actions");
 if(quickActions&&!views.qr.contains(quickActions))moveNode("qr",quickActions);
 const secondaryLinks=root.querySelector(".modern-secondary-links");
 if(secondaryLinks)moveNode("settings",secondaryLinks);
+// Secondary destinations stay available from Settings, not as eleven permanent tabs.
+const toolsGrid=document.createElement("div");toolsGrid.className="ezero-tools-grid";toolsGrid.setAttribute("aria-label","More E-ZERO features");
+const toolDefs=[["call","☎","Calls"],["voice","🎙","Voice Notes"],["qr","▦","QR / Add Friend"],["profile","◉","Profile"],["security","◇","Security"],["offline","⌁","Offline"]];
+for(const [id,icon,label] of toolDefs){const b=document.createElement("button");b.type="button";b.dataset.ezeroTool=id;b.innerHTML='<span aria-hidden="true">'+icon+'</span><strong>'+label+'</strong>';toolsGrid.appendChild(b);}
+views.settings.appendChild(toolsGrid);
+toolsGrid.addEventListener("click",e=>{const b=e.target.closest("button[data-ezeroTool]");if(b)route(b.dataset.ezeroTool);});
 const profileEditor=$("ezeroProfileEditor");
 put("profile",["ezeroProfileEditor"]);
 const optionsShell=root.querySelector(".ezero-unified-options");
@@ -150,17 +160,19 @@ function route(id){
  $("ezeroViewHint").textContent=id==="home"?t.hint:"";
  $("ezeroViewBack").textContent=t.back;
  $("ezeroViewBack").hidden=id==="home";
- for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-current",b.dataset.ezeroRoute===id?"page":"false");
+ for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-current",b.dataset.ezeroRoute===(["call","voice","qr","profile","security","offline"].includes(id)?"settings":id)?"page":"false");
 }
 nav.addEventListener("click",e=>{const b=e.target.closest("button[data-ezero-route]");if(b)route(b.dataset.ezeroRoute);});
 $("ezeroViewBack").addEventListener("click",()=>route(current==="history"?"friends":previous==="home"?"home":previous));
 $("ezeroQuickProfile")?.addEventListener("click",()=>route("profile"));
 $("ezeroHomeFriends").addEventListener("click",()=>route("friends"));
+$("ezeroHomeAddFriend").addEventListener("click",()=>route("qr"));
 const langSelect=$("language");
 langSelect?.addEventListener("change",()=>{
  const t=labels[lang()]||labels.ur;
  for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=t[k]||k;}
  $("ezeroHomeFriends").textContent=t.myFriends;
+ $("ezeroHomeAddFriend").textContent=lang()==="en"?"＋ Add Friend":lang()==="ar"?"＋ إضافة صديق":"＋ دوست شامل کریں";
  syncHomeProfile();route(current);
 });
 // Existing call feature buttons retain their original click behavior; navigation
