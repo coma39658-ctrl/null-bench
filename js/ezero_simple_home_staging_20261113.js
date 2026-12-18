@@ -43,6 +43,7 @@ const select=document.getElementById("language");
 const simpleSearch=panel.querySelector("#ezeroSimpleSearch");
 function lang(){return labels[select?.value]||labels.ur;}
 const featureSlot=panel.querySelector("#ezeroSimpleFeatureSlot");
+if(dock&&featureSlot&&featureSlot.parentElement!==dock)dock.appendChild(featureSlot);
 const commonWorkspace=document.getElementById("modernFeatureTitle")?.closest("section");
 const callPanel=document.getElementById("modernCallPanel");
 const chatPanel=document.getElementById("modernChatPanel");
