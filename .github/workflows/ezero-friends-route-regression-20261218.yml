@@ -1,0 +1,31 @@
+name: E-ZERO Friends route regression (2026-12-18)
+
+on:
+  push:
+    branches:
+      - ezero-fix-friends-route-before-list-open-20261218
+    paths:
+      - "js/ezero_contact_first_call_dock_v0_1.js"
+      - "js/ezero_separate_views_navigation_v1_20261218.js"
+      - "tests/ezero_contact_first_call_dock_friends_route_20261218.cjs"
+      - ".github/workflows/ezero-friends-route-regression-20261218.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  friends-route-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout fix branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-fix-friends-route-before-list-open-20261218
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check regression test
+        run: node --check tests/ezero_contact_first_call_dock_friends_route_20261218.cjs
+      - name: Run Friends route regression
+        run: node tests/ezero_contact_first_call_dock_friends_route_20261218.cjs
