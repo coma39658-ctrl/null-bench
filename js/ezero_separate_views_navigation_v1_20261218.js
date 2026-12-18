@@ -76,6 +76,8 @@ const avatarSource=$("ezeroMyAvatar");
 if(avatarSource)new MutationObserver(syncHomeProfile).observe(avatarSource,{attributes:true,attributeFilter:["src","hidden"]});
 const initialSource=$("ezeroMyInitial");
 if(initialSource)new MutationObserver(syncHomeProfile).observe(initialSource,{childList:true,characterData:true,subtree:true});
+const fingerprintSource=$("myFingerprint");
+if(fingerprintSource)new MutationObserver(syncHomeProfile).observe(fingerprintSource,{childList:true,characterData:true,subtree:true});
 $("ezeroHomeProfileButton").addEventListener("click",()=>route("profile"));
 friendsButton.addEventListener("click",()=>route("friends"));
 // Friends view owns saved contacts and per-friend controls.
