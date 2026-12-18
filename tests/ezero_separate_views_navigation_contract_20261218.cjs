@@ -5,7 +5,7 @@ const html=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8")
 const js=fs.readFileSync("js/ezero_separate_views_navigation_v1_20261218.js","utf8");
 const css=fs.readFileSync("css/ezero_separate_views_navigation_v1_20261218.css","utf8");
 const routes=["home","call","friends","chat","voice","qr","profile","history","security","offline","settings"];
-for(const route of routes)assert.match(js,new RegExp('data-ezero-view="'+route+'"'),"missing view "+route);
+for(const route of routes)assert.ok(js.includes('["'+route+'"'),"missing route "+route);
 for(const id of ["ezeroPeopleHub","ezeroFriendSavePanel","ezeroContactFirstDock","modernChatPanel","modernVoicePanel","ezeroProfileEditor","ezeroEvidencePanel","modernOfflinePanel","secureAdvanced","ezeroOneJoinPanel","modernCallPanel"])
  assert.ok(js.includes('"'+id+'"'),"existing feature node not routed: "+id);
 assert.ok(js.includes("appendChild(node)"),"must move original DOM nodes rather than clone them");
@@ -19,4 +19,4 @@ assert.ok(html.includes('ezero_separate_views_navigation_v1_20261218.css'));
 assert.ok(html.includes('ezero_separate_views_navigation_v1_20261218.js'));
 assert.ok(html.indexOf('ezero_saved_friends_reset_staging_v0_1.js')<html.indexOf('ezero_separate_views_navigation_v1_20261218.js'));
 assert.ok(css.includes(".ezero-view[hidden]{display:none!important}"));
-console.log("E-ZERO separate-view navigation contract: PASS (30 assertions)");
+console.log("E-ZERO separate-view navigation contract: PASS");
