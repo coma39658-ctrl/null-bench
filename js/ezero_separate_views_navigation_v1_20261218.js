@@ -224,4 +224,7 @@ new MutationObserver(records=>{
  }
 }).observe(root,{childList:true,subtree:true});
 route("home");
+// Keep the native HTML links visible unless the enhanced navigation fully initialized.
+const staticFallback=$("ezeroStaticFallbackNav");
+if(staticFallback)staticFallback.hidden=true;
 })();
