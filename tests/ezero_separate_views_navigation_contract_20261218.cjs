@@ -24,7 +24,7 @@ assert.ok(js.includes("data-modern-select=")&&js.includes('type==="audio"||type=
 assert.ok(js.includes('moveNode("call",node)'),"incoming trusted call UI must be moved into Calls");
 assert.ok(js.includes('v.hidden=(k!==id)'),"navigation must show only the selected view");
 assert.ok(js.includes('v.hidden=(k!=="history")'),"History must show its dedicated view");
-assert.ok(js.includes('views.history'),"History must have a dedicated screen");
+assert.ok(js.includes('moveNode("history",hub)'),"Call History must move the live history hub into its own view");
 assert.ok(js.includes('optionsShell.remove()'),"empty legacy profile/friends wrapper must be removed after moving live panels");
 assert.ok(js.includes("MutationObserver"),"late incoming call UI must be watched");
 assert.ok(!js.includes("scrollIntoView"),"navigation must not scroll-jump");
