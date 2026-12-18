@@ -10,6 +10,19 @@ for(const route of routes)assert.ok(js.includes('["'+route+'"'),"missing route "
 for(const id of ["ezeroPeopleHub","ezeroContactFirstDock","modernChatPanel","modernVoicePanel","ezeroProfileEditor","ezeroEvidencePanel","modernOfflinePanel","secureAdvanced","ezeroOneJoinPanel","modernCallPanel","ezeroAutoPilot","ezeroCallSetupSlot"])
  assert.ok(js.includes('"'+id+'"'),"existing feature node not routed: "+id);
 assert.ok(js.includes("appendChild(node)"),"must move original DOM nodes rather than clone them");
+const moveNodeStart=js.indexOf("const moveNode=");
+const moveNodeEnd=js.indexOf("\n};",moveNodeStart);
+const moveNodeSource=js.slice(moveNodeStart,moveNodeEnd);
+assert.ok(moveNodeSource.includes('node.classList.remove("ezero-simple-collapsed")'),
+  "every node moved by moveNode must be released from the legacy collapsed state");
+assert.ok(moveNodeSource.includes("views[viewId].appendChild(node)"),
+  "visibility-safe movement must preserve the original live DOM node");
+assert.ok(js.includes('moveNode("home",featureGrid)')&&!js.includes("views.home.appendChild(featureGrid)"),
+  "Home Audio/Video feature grid must use the visibility-safe mover");
+assert.ok(js.includes('if(common)moveNode("call",common)'),
+  "Calls workspace wrapper must use the visibility-safe mover");
+assert.ok(js.includes('moveNode("qr",quickActions)'),
+  "QR quick actions must use the visibility-safe mover");
 assert.ok(js.includes("moveNode(\"qr\",identityQrSection)"),"QR view must host the active identity QR workflow");
 assert.ok(permanentQr.includes('card.id="ezeroPermanentQrCard"')&&permanentQr.includes("home.append(card)"),"permanent identity workflow must create its live QR card inside the legacy Home launcher");
 assert.ok(js.includes('const permanentQrCard=$("ezeroPermanentQrCard")')&&js.includes('moveNode("qr",permanentQrCard)'),"Add Friend QR view must move the original permanent QR card, not clone or recreate it");
