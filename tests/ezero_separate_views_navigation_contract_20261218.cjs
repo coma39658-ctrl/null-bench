@@ -19,6 +19,12 @@ assert.ok(js.includes('put("offline",["modernOfflinePanel"])'),"Offline must hav
 assert.ok(js.includes('put("chat",["modernChatPanel"])')&&js.includes('put("voice",["modernVoicePanel"])'),"Chat and Voice must have dedicated panels");
 assert.ok(js.includes('views.home.appendChild(homeProfile)'),"Home must display a compact profile identity card");
 assert.ok(js.includes('friendsButton.id="ezeroHomeFriends"'),"Home must have a direct My Friends action");
+assert.ok(js.includes('["home","friends","chat","history","settings"].includes(id)'),"Primary navigation must be limited to five bottom tabs");
+assert.ok(js.includes('ezeroHomeAddFriend')&&js.includes('route("qr")'),"Home must expose a direct Add Friend action");
+assert.ok(js.includes("ezero-tools-grid")&&js.includes('data-ezeroTool'),"Secondary features must remain reachable from Settings without crowding primary navigation");
+assert.ok(js.includes('<div id="ezeroViewStage" class="ezero-view-stage"></div><nav id="ezeroViewNav"'),"Primary navigation must follow the screen content as a bottom dock");
+assert.ok(css.includes("#075bd1")&&css.includes("#fff")&&css.includes("linear-gradient"),"Approved blue/white visual system must be present");
+assert.ok(css.includes("position:sticky;bottom:0"),"Primary navigation must remain accessible at the bottom of the view");
 assert.ok(js.includes("ezeroHomeIdentity")&&js.includes("fingerprint.slice(0,16)"),"Home must show a clearly labeled short local identity fingerprint");
 assert.ok(js.includes("data-modern-select=")&&js.includes('type==="audio"||type==="video"'),"Home call actions must use the existing Audio/Video feature buttons");
 assert.ok(js.includes('moveNode("call",node)'),"incoming trusted call UI must be moved into Calls");
