@@ -226,3 +226,149 @@ body.communication-page>.shell,.shell{
   .ezero-view[data-ezero-view="home"] .modern-feature-button{min-height:92px!important}
   .ezero-home-actions{gap:8px!important}
 }
+
+
+/* V2: phone screenshot corrections. The legacy trusted-friends stylesheet has
+   higher-specificity green header rules; these selectors intentionally outrank
+   them without changing any call or identity behavior. */
+body.communication-page.ezero-one-lab .shell{
+  width:min(100%,560px)!important;max-width:560px!important;margin:0 auto!important;
+  padding:0!important;background:#f4f8ff!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;min-height:100dvh!important;
+}
+body.communication-page.ezero-one-lab .shell>.top{
+  display:flex!important;flex-direction:row!important;align-items:center!important;
+  justify-content:space-between!important;gap:12px!important;
+  min-height:112px!important;padding:18px 18px!important;margin:0!important;
+  border:0!important;border-radius:0 0 24px 24px!important;
+  background:linear-gradient(120deg,#06377f 0%,#075ac5 58%,#0879ed 100%)!important;
+  box-shadow:0 8px 22px rgba(0,52,130,.2)!important;
+}
+body.communication-page.ezero-one-lab .shell>.top .back{display:none!important}
+body.communication-page.ezero-one-lab .shell>.top .ezero-header-identity{
+  display:flex!important;flex:1 1 auto!important;align-items:center!important;
+  justify-content:flex-start!important;gap:12px!important;min-width:0!important;
+  padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;direction:ltr!important;
+}
+body.communication-page.ezero-one-lab .shell>.top .ezero-header-identity .logo{
+  display:flex!important;align-items:center!important;gap:10px!important;
+  max-width:none!important;color:#fff!important;font-size:clamp(1.2rem,5vw,1.8rem)!important;
+  line-height:1.12!important;font-weight:950!important;letter-spacing:0!important;
+}
+body.communication-page.ezero-one-lab .shell>.top .ezero-header-identity .logo::before{
+  content:"🛡️"!important;display:inline-block!important;font-size:2.5rem!important;
+}
+body.communication-page.ezero-one-lab .shell>.top .ezero-header-identity .logo span{
+  display:block!important;color:#ffdc45!important;font-size:.82rem!important;
+}
+body.communication-page.ezero-one-lab .shell>.top #ezeroQuickProfile{display:none!important}
+body.communication-page.ezero-one-lab .shell>.top .language{
+  display:flex!important;flex:0 0 auto!important;align-items:center!important;
+  gap:6px!important;color:#fff!important;font-weight:800!important;direction:rtl!important;
+}
+body.communication-page.ezero-one-lab .shell>.top .language select{
+  width:auto!important;max-width:92px!important;min-height:38px!important;
+  border:1px solid #c6dcfb!important;border-radius:11px!important;
+  background:#fff!important;color:#123b70!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell{
+  margin:0!important;padding:12px 12px calc(86px + env(safe-area-inset-bottom))!important;
+  min-height:calc(100dvh - 112px)!important;border:0!important;border-radius:0!important;
+  background:#f4f8ff!important;box-shadow:none!important;overflow:visible!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-heading{display:none!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-view="home"]{
+  display:block!important;padding-top:4px!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile{
+  margin:10px 0 14px!important;padding:12px!important;border:1px solid #d8e7f8!important;
+  border-radius:22px!important;background:linear-gradient(135deg,#fff,#edf6ff)!important;
+  box-shadow:0 5px 16px rgba(20,72,130,.08)!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-button{
+  direction:ltr!important;display:flex!important;align-items:center!important;gap:12px!important;
+  min-height:100px!important;text-align:right!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-avatar{
+  flex:0 0 94px!important;width:94px!important;height:94px!important;
+  border:4px solid #1682ef!important;background:#e2efff!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-copy{
+  direction:rtl!important;text-align:right!important;align-items:start!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-copy strong{
+  color:#10264a!important;font-size:1.28rem!important;font-weight:900!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-copy small{
+  color:#526783!important;font-size:.9rem!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-copy small:last-child{
+  display:inline-block!important;max-width:100%!important;padding:7px 10px!important;
+  border-radius:11px!important;background:#e3efff!important;color:#124b91!important;
+  overflow-wrap:anywhere!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-profile-arrow{display:none!important}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;margin:12px 0 14px!important;padding:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-button{
+  position:relative!important;display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;gap:5px!important;
+  min-height:158px!important;padding:14px 8px!important;
+  border:1px solid #b8d7f9!important;border-radius:21px!important;
+  color:#fff!important;font-weight:900!important;
+  box-shadow:0 6px 15px rgba(0,70,150,.16)!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-button::before{
+  content:none!important;display:none!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-button[data-modern-select="audio"]{
+  background:linear-gradient(145deg,#18cb4d,#078d3a)!important;border-color:#a6edba!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-button[data-modern-select="video"]{
+  background:linear-gradient(145deg,#078af5,#0754c9)!important;border-color:#b8d8ff!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-icon{
+  display:block!important;font-size:2.8rem!important;line-height:1.2!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-name{
+  display:block!important;color:#fff!important;font-size:1.16rem!important;font-weight:900!important;
+}
+body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-note{display:none!important}
+body.communication-page.ezero-one-lab .ezero-home-actions{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  gap:12px!important;margin:12px 0!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-friends,
+body.communication-page.ezero-one-lab .ezero-home-add-friend{
+  display:flex!important;align-items:center!important;justify-content:center!important;
+  min-height:112px!important;padding:12px!important;border:1px solid transparent!important;
+  border-radius:21px!important;color:#fff!important;font-size:1.15rem!important;
+  font-weight:900!important;box-shadow:0 6px 16px rgba(20,65,130,.15)!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-friends{
+  background:linear-gradient(145deg,#8618e8,#5c12c8)!important;
+}
+body.communication-page.ezero-one-lab .ezero-home-add-friend{
+  background:linear-gradient(145deg,#13c5d4,#0785a9)!important;
+}
+body.communication-page.ezero-one-lab .ezero-view-nav{
+  position:fixed!important;left:0!important;right:0!important;bottom:0!important;
+  width:min(100%,560px)!important;margin:0 auto!important;padding:8px 8px max(8px,env(safe-area-inset-bottom))!important;
+  border-top:1px solid #d8e5f5!important;background:rgba(255,255,255,.98)!important;
+  box-shadow:0 -5px 20px rgba(20,55,100,.09)!important;
+}
+body.communication-page.ezero-one-lab{background:#f4f8ff!important;color:#142b4d!important}
+@media(max-width:420px){
+ body.communication-page.ezero-one-lab .shell>.top{min-height:96px!important;padding:14px 12px!important;gap:7px!important}
+ body.communication-page.ezero-one-lab .shell>.top .ezero-header-identity .logo::before{font-size:2rem!important}
+ body.communication-page.ezero-one-lab .ezero-home-avatar{flex-basis:78px!important;width:78px!important;height:78px!important}
+ body.communication-page.ezero-one-lab .ezero-home-profile-button{min-height:84px!important}
+ body.communication-page.ezero-one-lab .ezero-view[data-ezero-view="home"] .modern-feature-button{min-height:140px!important}
+ body.communication-page.ezero-one-lab .ezero-home-friends,
+ body.communication-page.ezero-one-lab .ezero-home-add-friend{min-height:96px!important}
+}
