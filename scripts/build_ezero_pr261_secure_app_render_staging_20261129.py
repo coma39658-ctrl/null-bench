@@ -28,6 +28,8 @@ subprocess.run(["node", "tests/ezero_pr261_render_build_contract_20261129.cjs"],
 subprocess.run(["node", "tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_safe_update_preservation_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_render_staging_robots_privacy_contract_20261218.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_ui_runtime_diagnostic_contract_20261218.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_diagnostic_touch_passthrough_contract_20261218.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_trusted_inbox_challenge_replay_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_permanent_qr_consent_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs"], cwd=ROOT, check=True)
@@ -174,6 +176,15 @@ if call_html.count(old_inbox) != 1 or call_html.count(legacy_inbox) != 1 or call
 # Remove the retired generic and PR156 inbox origins from this PR261-only preview.
 call_html = call_html.replace(old_inbox, "", 1)
 call_html = call_html.replace(legacy_inbox, "", 1)
+
+# Permit the isolated diagnostic receiver only in this Render Staging HTML copy.
+receiver_origin = "https://ezero-ui-diagnostic-receiver-staging.onrender.com"
+connect_match = re.search(r"(connect-src\s+[^;]+)", call_html)
+if not connect_match or call_html.count("connect-src") != 1:
+    raise RuntimeError("Cannot safely extend the single staging connect-src directive")
+if receiver_origin in connect_match.group(1):
+    raise RuntimeError("Diagnostic receiver origin already present: fail closed")
+call_html = call_html[:connect_match.end()] + " " + receiver_origin + call_html[connect_match.end():]
 
 # Existing scripts and media engine are not changed; only the preview copies
 # of navigation, page metadata and incompatible inbox configuration differ.
