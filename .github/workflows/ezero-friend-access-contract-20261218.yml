@@ -1,0 +1,33 @@
+name: E-ZERO friend access contract
+on:
+  pull_request:
+    paths:
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "js/ezero_friend_access_controls_v0_1.js"
+      - "js/ezero_saved_friend_stage_people_v0_1.js"
+      - "js/ezero_saved_friend_stage_engine_v0_1.js"
+      - "js/ezero_permanent_identity_qr_staging_20261118.js"
+      - "js/ezero_trusted_friends_controls_candidate_v0_1.js"
+      - "css/ezero_friend_access_controls_v0_1.css"
+      - "tests/ezero_friend_access_controls_contract_20261218.cjs"
+      - ".github/workflows/ezero-friend-access-contract-20261218.yml"
+  push:
+    branches:
+      - "ezero-friends-views-block-delete-20261218"
+jobs:
+  friend-access-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/ezero_friend_access_controls_v0_1.js
+          node --check js/ezero_saved_friend_stage_people_v0_1.js
+          node --check js/ezero_saved_friend_stage_engine_v0_1.js
+          node --check js/ezero_permanent_identity_qr_staging_20261118.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+      - name: Run friend access contract tests
+        run: node tests/ezero_friend_access_controls_contract_20261218.cjs
