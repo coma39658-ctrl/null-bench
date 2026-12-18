@@ -104,8 +104,11 @@ function decorate(){
  for(const card of listNode.querySelectorAll(".ezero-person-card")){
   if(card.dataset.friendAccessReady==="1")continue;
   const small=card.querySelector(".ezero-person-info small");if(!small)continue;
-  const match=small.textContent.match(/([a-f0-9]{10})/i);if(!match)continue;
-  const item=saved.find(x=>x.fp.startsWith(match[1].toLowerCase()));if(!item)continue;
+  const exact=card.dataset.friendFingerprint;
+  const match=small.textContent.match(/([a-f0-9]{10})/i);
+  const item=(exact&&FP.test(exact)?saved.find(x=>x.fp===exact):null)||
+    (match?saved.find(x=>x.fp.startsWith(match[1].toLowerCase())):null);
+  if(!item)continue;
   card.dataset.friendAccessReady="1";
   const oldRemove=card.querySelector(".ezero-friend-remove");if(oldRemove)oldRemove.hidden=true;
   const actions=document.createElement("div");actions.className="ezero-friend-access-actions";
