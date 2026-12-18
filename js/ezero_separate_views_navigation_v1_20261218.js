@@ -53,7 +53,7 @@ homeProfile.innerHTML='<button type="button" id="ezeroHomeProfileButton" class="
 views.home.appendChild(homeProfile);
 const featureGrid=root.querySelector(".modern-feature-grid");
 if(featureGrid){
- views.home.appendChild(featureGrid);
+ moveNode("home",featureGrid);
  for(const type of ["voice","chat"]){
   const b=featureGrid.querySelector('[data-modern-select="'+type+'"]');if(b)b.hidden=true;
  }
