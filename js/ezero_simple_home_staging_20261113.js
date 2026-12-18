@@ -43,7 +43,9 @@ const select=document.getElementById("language");
 const simpleSearch=panel.querySelector("#ezeroSimpleSearch");
 function lang(){return labels[select?.value]||labels.ur;}
 const featureSlot=panel.querySelector("#ezeroSimpleFeatureSlot");
-if(dock&&featureSlot&&featureSlot.parentElement!==dock)dock.appendChild(featureSlot);
+// Keep the saved-friend dock directly inside the compact home, beside its actions.
+// Moving the existing node preserves listeners and does not clone identity or call controls.
+if(dock&&dock.parentElement!==panel)panel.insertBefore(dock,featureSlot);
 const commonWorkspace=document.getElementById("modernFeatureTitle")?.closest("section");
 const callPanel=document.getElementById("modernCallPanel");
 const chatPanel=document.getElementById("modernChatPanel");
@@ -83,7 +85,7 @@ panel.addEventListener("click",event=>{
     return;
   }
   if(action==="scan"||action==="gallery"){const workspace=find(["ezeroOneJoinPanel"]);if(workspace){workspace.hidden=false;workspace.classList.remove("ezero-simple-collapsed");workspace.scrollIntoView({block:"start",behavior:"instant"});}if(action==="scan"){const scanner=find(["ezeroOneScanInvite"]);if(scanner){scanner.click();panel.querySelector("#ezeroSimpleStatus").textContent="کیمرہ اسکینر کھولنے کی درخواست بھیج دی گئی ہے۔";}else panel.querySelector("#ezeroSimpleStatus").textContent="اسکینر بٹن اس ورژن میں موجود نہیں؛ اسے بحال کرنا ضروری ہے۔";}else{const picker=find(["ezeroOneImageScan","ezeroOneGalleryInvite"]);if(picker)picker.click();else panel.querySelector("#ezeroSimpleStatus").textContent="گیلری QR آپشن دستیاب نہیں۔";}return;}
- if(action==="friends"){find(["ezeroFriendListToggle"])?.click();dock?.scrollIntoView({block:"nearest"});return;}
+ if(action==="friends"){find(["ezeroFriendListToggle"])?.click();return;}
  if(action==="add"){
     const card=document.getElementById("ezeroPermanentQrCard");
     const scan=document.getElementById("ezeroScanPermanentFriendQr");
