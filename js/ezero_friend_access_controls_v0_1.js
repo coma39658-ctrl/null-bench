@@ -39,7 +39,7 @@ function list(){return read(BLOCKS,500);}
 function isBlocked(fp){if(!FP.test(fp||""))return false;try{return list().includes(fp);}catch(_){return true;}}
 function block(fp){if(!FP.test(fp||""))throw Error("INVALID_FINGERPRINT");const a=list();if(!a.includes(fp))a.push(fp);write(BLOCKS,a);dispatch("blocked",fp);return true;}
 function unblock(fp){if(!FP.test(fp||""))throw Error("INVALID_FINGERPRINT");write(BLOCKS,list().filter(x=>x!==fp));dispatch("unblocked",fp);return true;}
-function dispatch(action,fp){document.dispatchEvent(new CustomEvent("ezero:friend-access-changed",{detail:{action,fingerprint:fp}}));}
+function dispatch(action,fp){const detail={action,fingerprint:fp};document.dispatchEvent(new CustomEvent("ezero:friend-access-changed",{detail}));document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{detail}));}
 window.EZERO_FRIEND_ACCESS=Object.freeze({isBlocked,list,listBlocked:list,block,unblock,remove:removeFriend});
 function friendRecords(){let a;try{a=JSON.parse(localStorage.getItem(FRIENDS)||"[]");}catch(_){throw Error("FRIENDS_INVALID");}if(!Array.isArray(a)||a.length>50)throw Error("FRIENDS_INVALID");const seen=new Set();for(const x of a){if(!x||!FP.test(x.fp)||typeof x.name!=="string"||!x.name.trim()||x.name.length>40||seen.has(x.fp))throw Error("FRIENDS_INVALID");seen.add(x.fp);}return a;}
 function removeFriend(fp){
@@ -152,6 +152,7 @@ function init(){
  document.addEventListener("ezero:friend-access-changed",()=>{updateToggle();if(blockedMode)renderBlocked();else refreshDecorations();});
  document.addEventListener("ezero:friend-local-saved",()=>{if(!blockedMode)decorate();});
  document.addEventListener("ezero:friend-local-removed",()=>{updateToggle();});
+ window.addEventListener("storage",e=>{if(e.key===BLOCKS||e.key===FRIENDS){updateToggle();if(blockedMode)renderBlocked();else refreshDecorations();}});
  $("language")?.addEventListener("change",()=>{toolbar=null;const old=$("ezeroBlockedFriendsToggle")?.parentElement;if(old)old.remove();ensureToolbar();if(blockedMode)renderBlocked();else refreshDecorations();});
  decorate();
 }
