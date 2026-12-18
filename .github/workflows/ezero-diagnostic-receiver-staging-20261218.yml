@@ -1,0 +1,17 @@
+name: E-ZERO diagnostic receiver isolated tests
+on:
+  push:
+    branches:
+      - ezero-ui-freeze-report-receiver-staging-20261218
+    paths:
+      - "diagnostic_receiver_staging/**"
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm test
+        working-directory: diagnostic_receiver_staging
