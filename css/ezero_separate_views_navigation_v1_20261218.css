@@ -1,0 +1,103 @@
+/* E-ZERO Secure Connect — approved blue/white mobile visual system */
+.ezero-view-shell{
+  margin:10px 0 18px;padding:12px;border:1px solid #d7e5f5;border-radius:22px;
+  background:linear-gradient(180deg,#073b83 0%,#0868d8 17%,#f7fbff 17.2%,#fff 100%);
+  color:#10264a;box-shadow:0 12px 34px rgba(10,55,115,.14);overflow:hidden
+}
+.ezero-view-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 10px;padding:8px 4px;color:#fff}
+.ezero-view-heading strong{font-size:1.08rem;letter-spacing:.01em}
+.ezero-view-heading p{margin:3px 0 0;font-size:.8rem;opacity:.86}
+.ezero-view-back{border:1px solid rgba(255,255,255,.45);border-radius:12px;padding:8px 12px;background:#fff;color:#0755b5;font-weight:700}
+.ezero-view-stage{min-width:0}
+.ezero-view-nav{
+  position:sticky;bottom:0;z-index:20;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));
+  gap:4px;margin:14px -12px -12px;padding:8px 7px max(8px,env(safe-area-inset-bottom));
+  border-top:1px solid #dce8f5;background:rgba(255,255,255,.97);backdrop-filter:blur(12px)
+}
+.ezero-view-nav button{
+  display:flex;align-items:center;justify-content:center;flex-direction:column;gap:3px;
+  min-width:0;min-height:48px;padding:5px 2px;border:0;border-radius:12px;
+  background:transparent;color:#526783;font-size:.7rem;line-height:1.15;font-weight:650
+}
+.ezero-view-nav button::before{font-size:1.1rem;line-height:1.1}
+.ezero-view-nav button[data-ezero-route="home"]::before{content:"⌂"}
+.ezero-view-nav button[data-ezero-route="friends"]::before{content:"♧"}
+.ezero-view-nav button[data-ezero-route="chat"]::before{content:"●"}
+.ezero-view-nav button[data-ezero-route="history"]::before{content:"◷"}
+.ezero-view-nav button[data-ezero-route="settings"]::before{content:"⚙"}
+.ezero-view-nav button[aria-current="page"]{background:#eaf3ff;color:#075bd1;font-weight:800}
+.ezero-view[hidden]{display:none!important}
+.ezero-view{min-width:0;animation:ezero-view-in .14s ease-out;color:#10264a}
+.ezero-view .card,.ezero-view .easy-panel,.ezero-view .modern-workspace,.ezero-view details{
+  margin-block:8px;border-color:#dce8f5;background:#fff;color:#172d4d;border-radius:16px
+}
+.ezero-view .card h2,.ezero-view h2,.ezero-view h3{color:#102c54}
+.ezero-view .muted,.ezero-view .small{color:#5c6f89}
+.ezero-view input,.ezero-view textarea,.ezero-view select{border-color:#cbdcf0;border-radius:10px}
+.ezero-view button{touch-action:manipulation}
+.ezero-view button:focus-visible,.ezero-view a:focus-visible{outline:3px solid #f2bf45;outline-offset:2px}
+.ezero-view .ezero-simple-more,.ezero-view .ezero-simple-call-hint{display:none!important}
+.ezero-view .ezero-unified-heading{margin-bottom:8px}
+.ezero-view #ezeroProfileEditor,.ezero-view #ezeroPeopleHub,.ezero-view #secureAdvanced{display:block}
+.ezero-view #ezeroProfileEditor>summary,.ezero-view #ezeroPeopleHub>summary{display:none}
+.ezero-view[data-ezero-view="home"]>.ezero-unified-heading{display:none!important}
+.ezero-view[data-ezero-view="home"] .modern-feature-grid{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0
+}
+.ezero-view[data-ezero-view="home"] .modern-feature-button{
+  min-height:104px;border:1px solid #d8e8fb;border-radius:18px;
+  background:linear-gradient(145deg,#0788f5,#0755ce);color:#fff;
+  box-shadow:0 5px 14px rgba(0,88,190,.18);font-weight:800
+}
+.ezero-view[data-ezero-view="home"] .modern-feature-button[data-modern-select="audio"]{
+  background:linear-gradient(145deg,#13c94b,#078a39);border-color:#a6edba
+}
+.ezero-home-profile{
+  margin:8px 0 12px;padding:12px;border:1px solid #d9e8f8;border-radius:18px;
+  background:linear-gradient(135deg,#fff,#edf6ff);box-shadow:0 5px 16px rgba(20,72,130,.08)
+}
+.ezero-home-profile-button{display:flex;width:100%;align-items:center;gap:12px;border:0;background:transparent;color:#10264a;text-align:start;padding:2px;min-height:78px}
+.ezero-home-avatar{
+  display:grid;place-items:center;flex:0 0 72px;width:72px;height:72px;overflow:hidden;
+  border-radius:50%;background:#e2efff;border:3px solid #1682ef;color:#0755b5;font-weight:800
+}
+.ezero-home-avatar img{width:100%;height:100%;object-fit:cover}
+.ezero-home-profile-copy{display:grid;gap:5px;min-width:0;flex:1}
+.ezero-home-profile-copy strong{font-size:1.08rem;overflow-wrap:anywhere;color:#10264a}
+.ezero-home-profile-copy small{font-size:.76rem;color:#526783}
+.ezero-home-profile-arrow{font-size:1.4rem;color:#1268d3}
+.ezero-home-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:10px 0}
+.ezero-home-friends,.ezero-home-add-friend{
+  display:block;width:100%;min-height:54px;margin:0;padding:10px;border:1px solid #d6e7fb;
+  border-radius:15px;background:linear-gradient(145deg,#8b18e8,#5c12c8);color:#fff;font-weight:800;
+  box-shadow:0 4px 12px rgba(90,20,180,.17)
+}
+.ezero-home-add-friend{background:linear-gradient(145deg,#12c5d4,#0785a9);border-color:#a9edf0}
+.ezero-view[data-ezero-view="qr"] #secureAdvanced{display:block}
+.ezero-view[data-ezero-view="qr"] #secureAdvanced>summary{display:none}
+.ezero-view[data-ezero-view="call"] #ezeroOneJoinPanel,
+.ezero-view[data-ezero-view="call"] #ezeroAutoPilot,
+.ezero-view[data-ezero-view="call"] #modernCallPanel,
+.ezero-view[data-ezero-view="call"] #ezeroCallSetupSlot{display:block}
+.ezero-view[data-ezero-view="friends"] #ezeroContactFirstDock{display:block}
+.ezero-tools-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
+.ezero-tools-grid button{
+  display:flex;align-items:center;gap:10px;min-height:54px;padding:10px 12px;
+  border:1px solid #d9e7f7;border-radius:14px;background:#f3f8ff;color:#17416f;text-align:start
+}
+.ezero-tools-grid button span{display:grid;place-items:center;width:32px;height:32px;border-radius:10px;background:#dcecff;color:#075bd1;font-size:1.15rem}
+.ezero-tools-grid button strong{font-size:.84rem}
+.ezero-view[data-ezero-view="friends"] .ezero-contact-first-dock,
+.ezero-view[data-ezero-view="friends"] #ezeroPeopleHub{border-radius:16px}
+.ezero-view[data-ezero-view="friends"] button{min-height:40px}
+@keyframes ezero-view-in{from{opacity:.7;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(max-width:420px){
+ .ezero-view-shell{padding:9px;border-radius:18px}
+ .ezero-view-nav{margin-left:-9px;margin-right:-9px;margin-bottom:-9px}
+ .ezero-view-nav button{font-size:.64rem;min-height:46px}
+ .ezero-home-avatar{flex-basis:62px;width:62px;height:62px}
+ .ezero-home-profile-button{min-height:68px}
+ .ezero-view[data-ezero-view="home"] .modern-feature-button{min-height:90px}
+ .ezero-home-actions,.ezero-tools-grid{gap:7px}
+}
+@media(prefers-reduced-motion:reduce){.ezero-view{animation:none}}
