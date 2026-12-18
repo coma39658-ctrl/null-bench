@@ -47,6 +47,8 @@ assert.ok(engine.includes('window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.from
 assert.ok(engine.includes('window.EZERO_FRIEND_ACCESS?.isBlocked?.(s.fp)===true'),"signed legacy incoming signals consult blocklist");
 assert.ok(qr.includes('window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.fingerprint)===true'),"QR re-add checks blocklist");
 assert.ok(trusted.includes('window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)===true'),"saved call list excludes blocked friends");
+assert.ok(access.includes("listBlocked:list")&&access.includes("remove:removeFriend"),"legacy friend dock API compatibility is retained");
+assert.ok(read("js/ezero_contact_first_call_dock_v0_1.js").includes("window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)===true"),"contact-first selector excludes blocked identities");
 assert.ok(html.indexOf("ezero_friend_access_controls_v0_1.js")<html.indexOf("ezero_saved_friend_stage_engine_v0_1.js"),"block API loads before call engine");
 assert.ok(html.includes("ezero_friend_access_controls_v0_1.css"),"controls stylesheet linked");
 assert.ok(css.includes("@media(max-width:380px)"),"small-screen layout exists");
