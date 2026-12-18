@@ -1,0 +1,15 @@
+/* E-ZERO compact icon-first controls v1 */
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-view="home"] .modern-feature-note{display:none!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-button{min-height:82px!important;padding:12px 8px!important;gap:5px!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-icon{font-size:1.55rem!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-name{font-size:1rem!important;font-weight:850!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-friends,
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-add-friend{min-height:62px!important;padding:10px 8px!important;font-weight:850!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-nav button{white-space:normal!important;line-height:1.25!important;font-size:.68rem!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-friend-access-actions button,
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-contact-management button,
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-contact-call-actions button{min-height:40px!important;padding:8px 10px!important;font-size:.82rem!important;font-weight:800!important;white-space:nowrap!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-privacy-details{margin:14px 0;padding:12px 14px;border:1px solid var(--ez-color-neutral-200,#e4ebf3);border-radius:14px;background:#fff;color:var(--ez-color-neutral-800,#334155)}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-privacy-details summary{cursor:pointer;font-weight:850;color:var(--ez-color-brand-800,#174b83);list-style:none}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-privacy-details summary::-webkit-details-marker{display:none}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-privacy-details p{margin:10px 0 0;line-height:1.65;font-size:.86rem}
