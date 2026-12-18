@@ -41,4 +41,10 @@ const stagingRobots = [...simulatedStaging.matchAll(robotsPattern)];
 assert.equal(stagingRobots.length, 1);
 assert.equal(stagingRobots[0][1], "noindex,nofollow");
 
+
+assert.ok(builder.includes('staging-privacy-check.html'), "live HTML verifier must be emitted");
+assert.ok(builder.includes("cache:'no-store'"), "live HTML verifier must bypass browser cache");
+assert.ok(builder.includes("new DOMParser()"), "live HTML verifier must parse fetched HTML");
+assert.ok(builder.includes("status.dataset.result=pass?'PASS':'FAIL'"), "live HTML verifier must expose an explicit result");
+
 console.log("EZERO_RENDER_STAGING_ROBOTS_PRIVACY_CONTRACT_PASS");
