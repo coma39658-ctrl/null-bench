@@ -27,6 +27,7 @@ subprocess.run(["node", "tests/ezero_inbox_scale_isolation_contract_20261113.cjs
 subprocess.run(["node", "tests/ezero_pr261_render_build_contract_20261129.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_two_profile_identity_isolation_pr262_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_safe_update_preservation_contract_20261130.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_render_staging_robots_privacy_contract_20261218.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_trusted_inbox_challenge_replay_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_permanent_qr_consent_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_saved_peer_fingerprint_display_contract_20261130.cjs"], cwd=ROOT, check=True)
@@ -132,6 +133,24 @@ call_html = call_html.replace(
     '<meta name="ezero-build-id" content="' + html.escape(short) + '">',
     1
 )
+
+# Render-only privacy boundary: rewrite the copied call page, never the shared
+# source HTML used by the separately-built public GitHub Pages artifact.
+STAGING_ROBOTS_PRIVACY_GUARD = '<meta name="robots" content="noindex,nofollow">'
+stagingRobotsPattern = re.compile(
+    r'<meta\s+name=["\']robots["\']\s+content=["\']([^"\']+)["\']\s*/?>',
+    re.I
+)
+source_robots = list(stagingRobotsPattern.finditer(call_html))
+if len(source_robots) != 1:
+    raise RuntimeError("Source call page must contain exactly one robots directive")
+if source_robots[0].group(1).strip().lower() not in {"index,follow", "noindex,nofollow"}:
+    raise RuntimeError("Unsupported source robots directive: fail closed")
+call_html = stagingRobotsPattern.sub(STAGING_ROBOTS_PRIVACY_GUARD, call_html, count=1)
+staging_robots = list(stagingRobotsPattern.finditer(call_html))
+if len(staging_robots) != 1 or staging_robots[0].group(1).strip().lower() != "noindex,nofollow":
+    raise RuntimeError("Render staging robots privacy guard failed")
+
 privacy_html = (ROOT / PRIVACY).read_text(encoding="utf-8")
 linked_documents(call_html, CALL)
 linked_documents(privacy_html, PRIVACY)
@@ -258,6 +277,12 @@ shutil.copyfile(vendor_notice, license_dest)
 result_files = [p for p in OUT.rglob("*") if p.is_file()]
 if not result_files or any(p.name.startswith(".") for p in result_files):
     raise RuntimeError("Invalid staging publication")
+published_call_html = (OUT / CALL).read_text(encoding="utf-8")
+published_robots = list(stagingRobotsPattern.finditer(published_call_html))
+if len(published_robots) != 1 or published_robots[0].group(1).strip().lower() != "noindex,nofollow":
+    raise RuntimeError("Published Render call page must be noindex,nofollow")
+if (OUT / "robots.txt").read_text(encoding="utf-8") != "User-agent: *\nDisallow: /\n":
+    raise RuntimeError("Published Render robots.txt must disallow all crawling")
 if not (OUT / "js/ezero_trusted_stage_signaling_v0_1.js").is_file():
     raise RuntimeError("QR signaling missing")
 if not (OUT / "js/ezero_profile_first_verified_friends_v0_1.js").is_file():
