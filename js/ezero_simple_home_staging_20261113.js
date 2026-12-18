@@ -45,14 +45,13 @@ function lang(){return labels[select?.value]||labels.ur;}
 const featureSlot=panel.querySelector("#ezeroSimpleFeatureSlot");
 const commonWorkspace=document.getElementById("modernFeatureTitle")?.closest("section");
 const callPanel=document.getElementById("modernCallPanel");
-const autoPilot=document.getElementById("ezeroAutoPilot");
 const chatPanel=document.getElementById("modernChatPanel");
 const voicePanel=document.getElementById("modernVoicePanel");
 function show(target){
  // Place the real feature workspace directly beneath the tapped controls.
  // Moving existing nodes preserves their original handlers and media elements.
  if(!featureSlot||!target)return;
- const nodes=[commonWorkspace,autoPilot,target].filter((node,index,array)=>node&&array.indexOf(node)===index);
+ const nodes=[commonWorkspace,target].filter((node,index,array)=>node&&array.indexOf(node)===index);
  for(const node of nodes){
    node.classList.remove("ezero-simple-collapsed");
    featureSlot.appendChild(node);
