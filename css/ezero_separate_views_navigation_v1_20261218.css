@@ -420,3 +420,136 @@ body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-nav button::be
 @media(prefers-reduced-motion:reduce){
   body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view{animation:none!important}
 }
+
+
+/* E-ZERO semantic color system v1
+   Color is assigned by meaning and interaction role, not decoration.
+   Keep green as the positive/action accent; blue remains the brand/navigation anchor. */
+body.communication-page.ezero-one-lab{
+  color-scheme:light;
+  --ez-color-brand-950:#09264b;
+  --ez-color-brand-900:#103765;
+  --ez-color-brand-800:#174b83;
+  --ez-color-brand-700:#1559a6;
+  --ez-color-brand-600:#1769c2;
+  --ez-color-brand-100:#e8f2ff;
+  --ez-color-brand-050:#f3f8ff;
+  --ez-color-success-800:#126332;
+  --ez-color-success-700:#15803d;
+  --ez-color-success-100:#e8f7ed;
+  --ez-color-info-800:#124b91;
+  --ez-color-info-700:#1769c2;
+  --ez-color-info-100:#e8f2ff;
+  --ez-color-social-800:#4c1d95;
+  --ez-color-social-700:#6d28d9;
+  --ez-color-social-100:#f1eaff;
+  --ez-color-create-800:#075965;
+  --ez-color-create-700:#0f7180;
+  --ez-color-create-100:#e4f7f8;
+  --ez-color-warning-800:#854d0e;
+  --ez-color-warning-700:#a16207;
+  --ez-color-warning-100:#fff5d9;
+  --ez-color-danger-800:#8f1d18;
+  --ez-color-danger-700:#b42318;
+  --ez-color-danger-100:#fff0ee;
+  --ez-color-neutral-950:#172b45;
+  --ez-color-neutral-800:#334155;
+  --ez-color-neutral-700:#475569;
+  --ez-color-neutral-600:#64748b;
+  --ez-color-neutral-500:#8291a5;
+  --ez-color-neutral-300:#d5dfeb;
+  --ez-color-neutral-200:#e4ebf3;
+  --ez-color-neutral-100:#f1f5f9;
+  --ez-color-surface:#ffffff;
+  --ez-color-canvas:#f3f7fc;
+  --ez-color-focus:#f0a51b;
+  background:var(--ez-color-canvas)!important;
+  color:var(--ez-color-neutral-950)!important;
+}
+body.communication-page.ezero-one-lab .shell,
+body.communication-page.ezero-one-lab #ezeroUnifiedCard.ezero-unified-card,
+body.communication-page.ezero-one-lab #ezeroViewShell.ezero-view-shell,
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-view="home"]{
+  background:var(--ez-color-canvas)!important;
+  color:var(--ez-color-neutral-950)!important;
+}
+body.communication-page.ezero-one-lab .top{
+  background:linear-gradient(118deg,var(--ez-color-brand-950),var(--ez-color-brand-700) 68%,var(--ez-color-brand-600))!important;
+  color:#fff!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-profile{
+  background:var(--ez-color-surface)!important;
+  border-color:var(--ez-color-neutral-200)!important;
+  box-shadow:0 5px 18px rgba(9,38,75,.07)!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-profile-copy strong{color:var(--ez-color-neutral-950)!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-profile-copy small{color:var(--ez-color-neutral-600)!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-profile-copy small:last-child{
+  background:var(--ez-color-brand-100)!important;color:var(--ez-color-brand-800)!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-button[data-modern-select="audio"]{
+  background:linear-gradient(145deg,#199447,var(--ez-color-success-800))!important;
+  border-color:#b9e5c7!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-button[data-modern-select="video"]{
+  background:linear-gradient(145deg,#2584df,var(--ez-color-brand-800))!important;
+  border-color:#c5ddfa!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-friends{
+  background:linear-gradient(145deg,#8050cf,var(--ez-color-social-800))!important;
+  border-color:#d8c6f5!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-add-friend{
+  background:linear-gradient(145deg,#1596a3,var(--ez-color-create-800))!important;
+  border-color:#b7e7e9!important;
+}
+/* Brand statement is a quiet trust cue; green is reserved for success, not large surfaces. */
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-actions::after{
+  background:var(--ez-color-brand-100)!important;
+  border-color:#c9ddf4!important;
+  color:var(--ez-color-brand-800)!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-nav{
+  background:rgba(255,255,255,.98)!important;
+  border-top-color:var(--ez-color-neutral-200)!important;
+}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-nav button{color:var(--ez-color-neutral-600)!important}
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view-nav button[aria-current="page"]{
+  background:var(--ez-color-brand-100)!important;color:var(--ez-color-brand-700)!important;
+}
+/* Consistent semantic states for existing and future controls; no behavior is attached here. */
+body.communication-page.ezero-one-lab :where(.is-success,[data-status="success"],[data-state="success"]){
+  --ez-status-color:var(--ez-color-success-800);--ez-status-bg:var(--ez-color-success-100);
+}
+body.communication-page.ezero-one-lab :where(.is-info,[data-status="info"],[data-state="info"]){
+  --ez-status-color:var(--ez-color-info-800);--ez-status-bg:var(--ez-color-info-100);
+}
+body.communication-page.ezero-one-lab :where(.is-warning,[data-status="warning"],[data-state="warning"]){
+  --ez-status-color:var(--ez-color-warning-800);--ez-status-bg:var(--ez-color-warning-100);
+}
+body.communication-page.ezero-one-lab :where(.is-danger,[data-status="danger"],[data-state="danger"]){
+  --ez-status-color:var(--ez-color-danger-800);--ez-status-bg:var(--ez-color-danger-100);
+}
+body.communication-page.ezero-one-lab :where(.is-success,.is-info,.is-warning,.is-danger,[data-status],[data-state]){
+  color:var(--ez-status-color,var(--ez-color-neutral-800));
+}
+body.communication-page.ezero-one-lab :where(button,a,input,select,textarea,[tabindex]):focus-visible{
+  outline:3px solid var(--ez-color-focus)!important;outline-offset:3px!important;
+}
+body.communication-page.ezero-one-lab :where(button:disabled,[aria-disabled="true"],.is-disabled){
+  cursor:not-allowed!important;filter:saturate(.35)!important;opacity:.58!important;
+}
+body.communication-page.ezero-one-lab :where(.danger,.delete,.btn-danger,[data-action="delete"],[data-action="block"]){
+  --ez-action-color:var(--ez-color-danger-800);
+}
+body.communication-page.ezero-one-lab :where(.secondary,.muted,.text-muted){color:var(--ez-color-neutral-600)!important}
+@media(prefers-reduced-motion:no-preference){
+  body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-button,
+  body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-friends,
+  body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-add-friend{
+    transition:filter .16s ease,transform .16s ease,box-shadow .16s ease!important;
+  }
+  body.communication-page.ezero-one-lab #ezeroViewShell .modern-feature-button:active,
+  body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-friends:active,
+  body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-add-friend:active{transform:translateY(1px)!important}
+}

@@ -71,3 +71,16 @@ assert.ok(css.includes(".ezero-home-profile-button{")&&css.includes("direction:l
 assert.ok(css.includes("E-ZERO Secure Connect  ·  Do not assume the system. Measure the system."),"compact secure-brand strip must replace large legacy green panel");
 assert.ok(css.includes("#ezeroViewShell .ezero-view-nav{")&&css.includes("position:fixed!important"),"bottom navigation must remain fixed");
 console.log("E-ZERO pixel-fidelity v2 contract: PASS");
+
+
+assert.ok(css.includes("--ez-color-success-800:#126332"),"semantic success green token must be defined");
+assert.ok(css.includes("--ez-color-brand-950:#09264b"),"deep blue brand token must be defined");
+assert.ok(css.includes("--ez-color-social-700:#6d28d9"),"social purple token must be defined");
+assert.ok(css.includes("--ez-color-create-700:#0f7180"),"add/create teal token must be defined");
+assert.ok(css.includes("--ez-color-warning-700:#a16207"),"warning amber token must be defined");
+assert.ok(css.includes("--ez-color-danger-700:#b42318"),"danger red token must be defined");
+assert.ok(css.includes("--ez-color-neutral-950:#172b45"),"neutral text token must be defined");
+assert.ok(css.includes("focus-visible"),"keyboard and assistive focus indicator must be defined");
+assert.ok(css.includes("prefers-reduced-motion"),"reduced-motion preference must be respected");
+assert.ok(css.includes("Brand statement is a quiet trust cue"),"large green brand strip must be replaced with a restrained blue trust cue");
+console.log("E-ZERO semantic color system contract: PASS");
