@@ -262,6 +262,37 @@ el.textContent=response.ok&&data.purpose==='trusted-inbox-staging'?'سرور ن�
 }catch(e){el.textContent='براؤزر سے سرور کی تصدیق نہیں ہوئی (نیٹ ورک یا CORS)';}
 });"""
 (OUT / "js/ezero_inbox_health_diagnostic_20261113.js").write_text(health_js, encoding="utf-8")
+
+# Read-only browser verifier: fetch the ACTUAL served call-page HTML with cache bypass,
+# then inspect its robots directive and embedded build ID. It does not touch app state.
+privacy_verifier = """<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<title>E-ZERO Live Staging Privacy Check</title></head>
+<body style="font:16px system-ui;padding:24px;background:#102b22;color:white">
+<h1>E-ZERO Live HTML privacy check</h1><p id="status">Live page HTML کی جانچ جاری ہے…</p>
+<pre id="details" style="white-space:pre-wrap"></pre>
+<script>
+(async()=>{
+const status=document.getElementById('status'), details=document.getElementById('details');
+try{
+ const url='./ezero_trusted_friends_staging_20261106.html?privacy_check='+Date.now();
+ const response=await fetch(url,{cache:'no-store',headers:{'Cache-Control':'no-cache'}});
+ if(!response.ok) throw new Error('HTTP '+response.status);
+ const html=await response.text();
+ const doc=new DOMParser().parseFromString(html,'text/html');
+ const robots=[...doc.querySelectorAll('meta[name="robots" i]')].map(x=>(x.content||'').trim().toLowerCase());
+ const builds=[...doc.querySelectorAll('meta[name="ezero-build-id" i]')].map(x=>(x.content||'').trim());
+ const pass=robots.length===1&&robots[0]==='noindex,nofollow'&&builds.length===1&&/^[a-f0-9]{12}$/i.test(builds[0]);
+ status.textContent=pass?'PASS — اصل live HTML میں noindex,nofollow موجود ہے۔':'FAIL — live HTML کی privacy directive یا build ID درست نہیں۔';
+ details.textContent='HTTP: '+response.status+'\\nRobots directives: '+JSON.stringify(robots)+'\\nBuild ID: '+JSON.stringify(builds)+'\\nFetched URL: '+response.url;
+ status.dataset.result=pass?'PASS':'FAIL';
+}catch(error){status.textContent='UNKNOWN — live HTML حاصل نہیں ہوا۔';details.textContent=String(error);}
+})();
+</script></body></html>"""
+(OUT / "staging-privacy-check.html").write_text(privacy_verifier, encoding="utf-8")
+
 (OUT / "index.html").write_text(landing, encoding="utf-8")
 (OUT / "robots.txt").write_text("User-agent: *\nDisallow: /\n", encoding="utf-8")
 
