@@ -18,3 +18,5 @@ assert.ok(nav.includes('staticFallback.addEventListener("click"')&&nav.includes(
 assert.ok(!/localStorage\.(removeItem|clear|setItem)\(|getUserMedia|RTCPeerConnection|fetch\(/.test(branch),
   "the route fix must not touch storage, media, signaling, or network");
 console.log("E-ZERO Friends route-before-list-open regression: PASS");
+
+// CI entrypoint: focused Friends-route regression only; no device or network actions.
