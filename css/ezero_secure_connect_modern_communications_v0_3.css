@@ -581,3 +581,57 @@ body.communication-page{background:linear-gradient(155deg,#e6f7f6,#eff9fc 55%,#e
 .communication-page #ezeroAutoStatus[data-state="connected"]{
  color:#135c37;border-color:#68c38c;background:#e3fae9;
 }
+
+
+/* E-ZERO compact public-facing layout — visual-only overrides.
+   Preserve every control, ID, consent step, call engine, and permission flow. */
+.communication-page .shell{max-width:760px;padding-left:10px;padding-right:10px}
+.communication-page .top{gap:7px;padding:8px 0;margin-bottom:8px}
+.communication-page .ezero-unified-card{margin-top:7px}
+.communication-page .ezero-unified-heading{padding:12px 12px 8px}
+.communication-page .ezero-unified-heading h1{font-size:clamp(19px,5vw,25px);line-height:1.45;margin:4px 0}
+.communication-page .ezero-unified-heading p{font-size:13px;line-height:1.65;margin:4px 0 7px}
+.communication-page .ezero-safe-update-wrap{margin:6px 0;padding:7px 9px}
+.communication-page .ezero-safe-update-status{font-size:11px;line-height:1.5;margin:3px 0}
+.communication-page .modern-feature-grid{gap:7px;margin:7px 0 9px}
+.communication-page .modern-feature-button{min-height:88px;padding:8px 6px;border-radius:14px;gap:1px}
+.communication-page .modern-feature-icon{font-size:24px;line-height:1.2}
+.communication-page .modern-feature-name{font-size:16px;line-height:1.4}
+.communication-page .modern-feature-note{font-size:11px;line-height:1.4}
+.communication-page .modern-workspace{padding:12px 11px;margin:8px 0;border-radius:16px}
+.communication-page .modern-panel-title{font-size:18px;line-height:1.45;margin-bottom:4px}
+.communication-page .modern-panel-help{font-size:13px;line-height:1.65;margin:4px 0 8px}
+.communication-page .modern-status{padding:7px 9px;margin:7px 0;border-radius:10px;font-size:12px;line-height:1.6}
+.communication-page .ezero-one-join-panel{padding:12px 10px}
+.communication-page .ezero-one-join-help{font-size:12px;line-height:1.6;margin:4px 0 8px}
+.communication-page .ezero-one-qr-receive{gap:6px}
+.communication-page .ezero-one-qr-receive button,
+.communication-page .ezero-auto-actions button{min-height:46px;padding:8px 10px;border-radius:11px}
+.communication-page .modern-connection-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:8px}
+.communication-page .modern-connection-actions button{width:100%;min-height:46px;padding:7px 8px;font-size:13px}
+.communication-page .modern-voice-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.communication-page .modern-voice-actions button{min-height:44px;padding:7px 8px;font-size:13px}
+.communication-page .modern-voice-connect{min-height:46px;padding:8px 10px;font-size:13px}
+.communication-page .ezero-quick-actions{gap:6px;margin:8px 0}
+.communication-page .ezero-quick-actions button,
+.communication-page .ezero-quick-actions a{min-height:42px;padding:7px 9px;font-size:12px}
+.communication-page .ezero-profile-editor{padding:10px 11px}
+.communication-page .ezero-profile-editor>summary{min-height:42px;font-size:15px}
+.communication-page .ezero-profile-consent{gap:8px;padding:8px;margin:8px 0;font-size:12px;line-height:1.65}
+.communication-page #ezeroSaveProfile{min-height:45px}
+.communication-page .ezero-people-tabs{gap:5px;padding:4px;margin:8px 0}
+.communication-page .ezero-people-tabs button{min-height:40px;font-size:12px}
+.communication-page .ezero-evidence-panel{padding:10px}
+.communication-page .ezero-evidence-panel>p{font-size:12px;line-height:1.65}
+.communication-page button,.communication-page a{touch-action:manipulation}
+@media(max-width:440px){
+ .communication-page .modern-connection-actions{flex-direction:initial}
+ .communication-page .modern-connection-actions button{width:100%}
+ .communication-page .modern-voice-actions{flex-direction:initial}
+ .communication-page .modern-voice-actions button{width:100%}
+}
+@media(max-width:340px){
+ .communication-page .modern-feature-name{font-size:14px}
+ .communication-page .modern-feature-note{font-size:10px}
+ .communication-page .modern-connection-actions{grid-template-columns:1fr}
+}
