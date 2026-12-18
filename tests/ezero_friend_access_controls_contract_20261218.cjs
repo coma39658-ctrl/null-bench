@@ -60,4 +60,7 @@ assert.ok(css.includes("@media(max-width:380px)"),"small-screen layout exists");
 assert.ok(css.includes(":focus-visible"),"keyboard focus is visible");
 assert.ok(css.includes("#resetSavedFriends"),"bulk reset is hidden from normal UI");
 assert.ok(!access.includes("localStorage.clear("),"new module never clears all browser storage");
-console.log("PASS: 19 E-ZERO friend-access contract checks");
+assert.ok(!read("js/ezero_saved_friends_reset_staging_v0_1.js").includes("ezero_secure_connect_staging_blocked_fingerprints_v0_1"),"saved-friend reset never clears independent blocklist");
+assert.ok(read("js/ezero_saved_friend_stage_people_v0_1.js").includes("item.dataset.friendFingerprint=x.fp"),"friend card binds actions to exact fingerprint");
+assert.ok(read("js/ezero_contact_first_call_dock_v0_1.js").includes("confirmDelete")&&read("js/ezero_contact_first_call_dock_v0_1.js").includes("confirmBlock"),"selected-friend destructive actions require confirmation");
+console.log("PASS: 31 E-ZERO friend-access contract checks");
