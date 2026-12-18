@@ -52,3 +52,11 @@ assert.ok(css.includes(".ezero-view[hidden]{display:none!important}"));
 assert.ok(css.includes(".ezero-home-profile"),"Home identity card must have dedicated responsive styling");
 assert.ok(css.includes(".ezero-home-friends"),"Home My Friends action must have dedicated styling");
 console.log("E-ZERO separate-view navigation contract v2: PASS");
+
+assert.ok(js.includes('const legacyHome=root.querySelector(".ezero-simple-home")'),"legacy green one-page launcher must be detected");
+assert.ok(js.includes("if(legacyHome)legacyHome.remove()"),"obsolete duplicate search/QR/more panel must be removed after moving live friend controls");
+assert.ok(js.includes('shell.dataset.currentView=id'),"screen state must be explicit for compact header/back styling");
+assert.ok(js.includes('const t=labels[lang()]||labels.ur;'),"home profile fallback label must not throw on an empty identity");
+assert.ok(css.includes(".top .back{display:none!important}"),"legacy top-level back bar must not occupy the new branded header");
+assert.ok(css.includes("position:fixed!important"),"bottom navigation must stay fixed and reachable");
+console.log("E-ZERO reference UI cleanup contract: PASS");

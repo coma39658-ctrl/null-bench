@@ -6,8 +6,9 @@
 (()=>{"use strict";
 const $=id=>document.getElementById(id);
 const root=$("ezeroUnifiedCard");
-if(!root||root.dataset.ezeroViewsReady==="2")return;
-root.dataset.ezeroViewsReady="2";
+if(!root||root.dataset.ezeroViewsReady==="3")return;
+root.dataset.ezeroViewsReady="3";
+const legacyHome=root.querySelector(".ezero-simple-home");
 const lang=()=> $("language")?.value||"ur";
 const labels={
  ur:{home:"گھر",call:"کالز",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"→ واپس",navLabel:"بنیادی نیویگیشن",hint:"اپنی پروفائل، دوست یا سہولت منتخب کریں۔",myFriends:"میرے دوست",audio:"آڈیو کال",video:"ویڈیو کال",profileEdit:"پروفائل کھولیں",profileName:"اپنا نام اور تصویر",toolsLabel:"مزید E-ZERO سہولتیں",identityPending:"مقامی SHA-256 شناخت تیار ہو رہی ہے…"},
@@ -64,6 +65,7 @@ addFriendButton.id="ezeroHomeAddFriend";addFriendButton.textContent=lang()==="en
 homeActions.append(friendsButton,addFriendButton);views.home.appendChild(homeActions);
 if(heading)views.home.insertBefore(heading,views.home.firstChild);
 function syncHomeProfile(){
+ const t=labels[lang()]||labels.ur;
  const name=String($("ezeroMyName")?.value||"").trim();
  const source=$("ezeroMyAvatar"),img=$("ezeroHomeAvatar"),initial=$("ezeroMyInitial");
  $("ezeroHomeName").textContent=name||((labels[lang()]||labels.ur).profileName);
@@ -86,6 +88,9 @@ $("ezeroHomeProfileButton").addEventListener("click",()=>route("profile"));
 friendsButton.addEventListener("click",()=>route("friends"));
 // Friends view owns saved contacts and per-friend controls.
 put("friends",["ezeroContactFirstDock","ezeroPeopleHub","ezeroFriendSavePanel","ezeroFriendSaveStatus","ezeroTrustedFriendsLab"]);
+// Remove the obsolete green single-page launcher after extracting its live friend controls.
+// Its duplicate QR/search/more links were the legacy page still visible below Home.
+if(legacyHome)legacyHome.remove();
 // Chat and Voice keep their original live nodes and handlers.
 put("chat",["modernChatPanel"]);
 put("voice",["modernVoicePanel"]);
@@ -126,6 +131,7 @@ function setPeopleTab(tab){
 let current="home",previous="home";
 function route(id){
  if(!views[id])return;
+ shell.dataset.currentView=id;
  if(id==="history"){
   if(current!=="history")previous=current;
   current="history";
