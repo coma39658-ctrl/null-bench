@@ -45,7 +45,7 @@ const moveNode=(viewId,node)=>{
 // Home: concise identity card and only Friends, Audio and Video actions.
 const homeProfile=document.createElement("section");
 homeProfile.className="ezero-home-profile";
-homeProfile.innerHTML='<button type="button" id="ezeroHomeProfileButton" class="ezero-home-profile-button"><span class="ezero-home-avatar"><img id="ezeroHomeAvatar" alt="" hidden><span id="ezeroHomeInitial">E</span></span><span class="ezero-home-profile-copy"><strong id="ezeroHomeName"></strong><small id="ezeroHomeProfileHint"></small></span><span class="ezero-home-profile-arrow">›</span></button>';
+homeProfile.innerHTML='<button type="button" id="ezeroHomeProfileButton" class="ezero-home-profile-button"><span class="ezero-home-avatar"><img id="ezeroHomeAvatar" alt="" hidden><span id="ezeroHomeInitial">E</span></span><span class="ezero-home-profile-copy"><strong id="ezeroHomeName"></strong><small id="ezeroHomeProfileHint"></small><small id="ezeroHomeIdentity">مقامی SHA-256 شناخت تیار ہو رہی ہے…</small></span><span class="ezero-home-profile-arrow">›</span></button>';
 views.home.appendChild(homeProfile);
 const featureGrid=root.querySelector(".modern-feature-grid");
 if(featureGrid){
@@ -64,6 +64,8 @@ function syncHomeProfile(){
  const source=$("ezeroMyAvatar"),img=$("ezeroHomeAvatar"),initial=$("ezeroMyInitial");
  $("ezeroHomeName").textContent=name||((labels[lang()]||labels.ur).profileName);
  $("ezeroHomeProfileHint").textContent=(labels[lang()]||labels.ur).profileEdit;
+ const fingerprint=String($("myFingerprint")?.textContent||"").trim().replace(/\s+/g,"");
+ $("ezeroHomeIdentity").textContent=fingerprint&&fingerprint!=="…"?"SHA-256 · "+fingerprint.slice(0,16)+"…":"مقامی SHA-256 شناخت تیار ہو رہی ہے…";
  if(source?.getAttribute("src")){img.src=source.getAttribute("src");img.hidden=source.hidden;}
  else img.hidden=true;
  $("ezeroHomeInitial").textContent=initial?.textContent||"E";
