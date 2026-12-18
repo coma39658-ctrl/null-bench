@@ -10,9 +10,9 @@ if(!root||root.dataset.ezeroViewsReady==="1")return;
 root.dataset.ezeroViewsReady="1";
 const lang=()=> $("language")?.value||"ur";
 const labels={
- ur:{home:"گھر",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"← واپس",title:"E-ZERO محفوظ دوست",hint:"اپنے دوست منتخب کریں یا ایک سہولت کھولیں۔"},
- en:{home:"Home",friends:"My Friends",chat:"Chat",voice:"Voice",qr:"QR / Add Friend",profile:"Profile",history:"Call History",security:"Security",offline:"Offline",settings:"Settings",back:"← Back",title:"E-ZERO Secure Connect",hint:"Choose a friend or open a feature."},
- ar:{home:"الرئيسية",friends:"أصدقائي",chat:"الدردشة",voice:"الصوت",qr:"QR / إضافة صديق",profile:"الملف الشخصي",history:"سجل المكالمات",security:"الأمان",offline:"دون اتصال",settings:"الإعدادات",back:"← رجوع",title:"E-ZERO اتصال آمن",hint:"اختر صديقاً أو افتح ميزة."}
+ ur:{home:"گھر",call:"کالز",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"← واپس",title:"E-ZERO محفوظ دوست",hint:"اپنے دوست منتخب کریں یا ایک سہولت کھولیں۔"},
+ en:{home:"Home",call:"Calls",friends:"My Friends",chat:"Chat",voice:"Voice",qr:"QR / Add Friend",profile:"Profile",history:"Call History",security:"Security",offline:"Offline",settings:"Settings",back:"← Back",title:"E-ZERO Secure Connect",hint:"Choose a friend or open a feature."},
+ ar:{home:"الرئيسية",call:"المكالمات",friends:"أصدقائي",chat:"الدردشة",voice:"الصوت",qr:"QR / إضافة صديق",profile:"الملف الشخصي",history:"سجل المكالمات",security:"الأمان",offline:"دون اتصال",settings:"الإعدادات",back:"← رجوع",title:"E-ZERO اتصال آمن",hint:"اختر صديقاً أو افتح ميزة."}
 };
 const shell=document.createElement("section");
 shell.id="ezeroViewShell";shell.className="ezero-view-shell";
