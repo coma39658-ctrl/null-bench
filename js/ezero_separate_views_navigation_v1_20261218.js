@@ -41,7 +41,10 @@ const put=(viewId,ids)=>{
  }}
 };
 const moveNode=(viewId,node)=>{
- if(node&&!views[viewId].contains(node))views[viewId].appendChild(node);
+ if(node&&!views[viewId].contains(node)){
+  node.classList.remove("ezero-simple-collapsed");
+  views[viewId].appendChild(node);
+ }
 };
 // Home: concise identity card and only Friends, Audio and Video actions.
 const homeProfile=document.createElement("section");
