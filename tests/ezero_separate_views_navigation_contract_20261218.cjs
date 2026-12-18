@@ -20,3 +20,9 @@ assert.ok(html.includes('ezero_separate_views_navigation_v1_20261218.js'));
 assert.ok(html.indexOf('ezero_saved_friends_reset_staging_v0_1.js')<html.indexOf('ezero_separate_views_navigation_v1_20261218.js'));
 assert.ok(css.includes(".ezero-view[hidden]{display:none!important}"));
 console.log("E-ZERO separate-view navigation contract: PASS");
+
+assert.ok(js.includes('if(id==="chat"||id==="voice")'),"Chat and Voice routes must reveal their existing hidden panels");
+assert.ok(js.includes("if(panel)panel.hidden=false"),"dedicated Chat/Voice views must not remain blank");
+assert.ok(js.includes('views.history.appendChild(hub)'),"Call History must use its own view, not the Friends view");
+assert.ok(js.includes('v.hidden=(k!=="history")'),"Call History route must show a dedicated screen");
+assert.ok(css.includes('.ezero-view[data-ezero-view="home"] .modern-feature-grid'),"Home must show a compact call-only action grid");
