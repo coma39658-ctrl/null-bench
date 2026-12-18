@@ -8,7 +8,7 @@ assert.ok(js.includes('document.addEventListener("pointerdown"'),"real pointer i
 assert.ok(js.includes('document.addEventListener("touchstart"'),"real touch input must be observed");
 assert.ok(js.includes("passive:true"),"touch/pointer observers must be passive");
 assert.ok(js.includes('entryTypes:["longtask"]'),"browser long tasks must be observed");
-assert.ok(!/\\.click\\s*\\(/.test(js),"diagnostic must never synthesize clicks or activate app buttons");
-assert.ok(!/localStorage|indexedDB|getUserMedia|RTCPeerConnection|fetch\\(/.test(js),"diagnostic must not access storage, media, peer connections or network");
+assert.ok(!/\.click\s*\(/.test(js),"diagnostic must never synthesize clicks or activate app buttons");
+assert.ok(!/localStorage|indexedDB|getUserMedia|RTCPeerConnection|fetch\(/.test(js),"diagnostic must not access storage, media, peer connections or network");
 assert.ok(!/currentView|data-ezero-route.*=.*home/.test(js),"diagnostic must not change app routes");
 console.log("E-ZERO passive UI freeze monitor contract: PASS");
