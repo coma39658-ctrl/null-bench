@@ -353,7 +353,13 @@ featureGrid.addEventListener("click",e=>{
   if(api?.isPending?.())return; // already prepared by nearby contact button
   if(!contacts().length)return; // first QR pairing still works
   if(!selected){
-    e.preventDefault();e.stopImmediatePropagation();message("pick");showSide(true);return;
+    e.preventDefault();e.stopImmediatePropagation();
+    // The saved-friends dock lives in the Friends view. Navigate there first,
+    // then reveal its existing list; do not clone or rebuild the dock.
+    const friendsRoute=document.querySelector('#ezeroStaticFallbackNav a[data-ezero-route="friends"]');
+    if(friendsRoute)friendsRoute.click();
+    else document.querySelector('#ezeroViewNav button[data-ezero-route="friends"]')?.click();
+    message("pick");showSide(true);return;
   }
   if(!api?.prepare?.(selected,target.dataset.modernSelect)){
     e.preventDefault();e.stopImmediatePropagation();message(api?"busy":"noService");return;
