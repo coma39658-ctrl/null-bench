@@ -204,10 +204,12 @@ function paint(){
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
   const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
+  let allSaved=[];try{const raw=JSON.parse(localStorage.getItem(KEY)||"[]");if(Array.isArray(raw))allSaved=raw;}catch(_){}
   if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
   for(const fp of blocked){
     const row=el("div",null,"ezero-blocked-row");
-    const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
+    const hint=el("code");const savedName=allSaved.find(x=>x&&x.fp===fp)?.name;
+    hint.textContent=(typeof savedName==="string"&&savedName.trim()?savedName.trim()+" · ":"")+fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
     undo.addEventListener("click",()=>{
       if(window.EZERO_FRIEND_ACCESS?.unblock?.(fp))paint();
