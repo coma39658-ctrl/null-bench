@@ -53,10 +53,8 @@ function render(){
  panel.style.cssText="position:fixed;z-index:2147483647;top:8px;left:8px;right:8px;max-width:620px;max-height:48vh;overflow:auto;padding:12px;border:2px solid #0b4b91;border-radius:12px;background:#fff;color:#10243a;direction:rtl;text-align:right;font:14px/1.6 system-ui,sans-serif;box-shadow:0 4px 18px #0005";
  const nav=probeNavigation();
  const scripts=[...document.scripts].map(script=>script.getAttribute("src")).filter(Boolean);
- const errorsText=errors.length?errors.join("
-"):"کوئی JavaScript Runtime/CSP خرابی ریکارڈ نہیں ہوئی۔";
- const assetsText=failedAssets.length?failedAssets.join("
-"):"کوئی Script/Stylesheet load error ریکارڈ نہیں ہوئی۔";
+ const errorsText=errors.length?errors.join("\n"):"کوئی JavaScript Runtime/CSP خرابی ریکارڈ نہیں ہوئی۔";
+ const assetsText=failedAssets.length?failedAssets.join("\n"):"کوئی Script/Stylesheet load error ریکارڈ نہیں ہوئی۔";
  const overall=nav.status==="PASS"&&errors.length===0&&failedAssets.length===0?"PASS":"FAIL / PARTIAL";
  const heading=document.createElement("strong");heading.textContent="E-ZERO تشخیصی نتیجہ: "+overall;
  const navLine=document.createElement("p");navLine.textContent="نیویگیشن: "+nav.status+" — "+nav.detail;
