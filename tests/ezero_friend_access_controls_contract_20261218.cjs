@@ -32,6 +32,7 @@ assert.equal(api.isBlocked(fpA),true,"block persists");
 api.block(fpA);
 assert.deepEqual(Array.from(api.list()),[fpA],"duplicate block is idempotent");
 assert.equal(events.at(-1).type,"ezero:friend-access-changed","block event emitted");
+assert.ok(events.some(e=>e.type==="ezero:friend-access-updated"),"legacy contact dock receives access updates");
 data.set("ezero_secure_connect_staging_fingerprints_v0_1",JSON.stringify([{fp:fpA,name:"A"},{fp:fpB,name:"B"}]));
 assert.deepEqual(Array.from(api.listBlocked()),[fpA],"blocked-list compatibility returns blocked identities");
 assert.equal(api.remove(fpB),true,"delete action removes selected friend");
