@@ -1,0 +1,22 @@
+/* E-ZERO compact separate-screen UI */
+.ezero-view-shell{margin:12px 0 22px;padding:12px;border:1px solid rgba(115,145,137,.28);border-radius:18px;background:rgba(8,25,27,.96);color:#f4f7f6}
+.ezero-view-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.ezero-view-heading strong{font-size:1.05rem;letter-spacing:.04em}
+.ezero-view-heading p{margin:3px 0 0;font-size:.82rem;opacity:.76}
+.ezero-view-back{border:1px solid #668a82;border-radius:10px;padding:8px 12px;background:#152f31;color:#fff}
+.ezero-view-nav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:10px 0 14px}
+.ezero-view-nav button{min-width:0;min-height:42px;padding:7px 4px;border:1px solid #496762;border-radius:11px;background:#142a2c;color:#e8f0ed;font-size:.76rem;line-height:1.2}
+.ezero-view-nav button[aria-current="page"]{background:#d7b66a;color:#172426;border-color:#e4c77e;font-weight:700}
+.ezero-view[hidden]{display:none!important}
+.ezero-view{min-width:0;animation:ezero-view-in .14s ease-out}
+.ezero-view .modern-workspace,.ezero-view details{margin-block:8px}
+.ezero-view .ezero-contact-first-dock{margin:8px 0}
+.ezero-view .modern-feature-grid{margin-top:8px}
+.ezero-view .ezero-simple-more{display:none!important}
+.ezero-view .ezero-simple-call-hint{display:none!important}
+.ezero-view .ezero-unified-heading{margin-bottom:8px}
+.ezero-view #ezeroProfileEditor,.ezero-view #ezeroPeopleHub,.ezero-view #secureAdvanced{display:block}
+.ezero-view #ezeroProfileEditor>summary,.ezero-view #ezeroPeopleHub>summary{display:none}
+@keyframes ezero-view-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:none}}
+@media(max-width:420px){.ezero-view-shell{padding:9px}.ezero-view-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.ezero-view-nav button{font-size:.68rem;padding:6px 2px;min-height:40px}}
+@media(prefers-reduced-motion:reduce){.ezero-view{animation:none}}
