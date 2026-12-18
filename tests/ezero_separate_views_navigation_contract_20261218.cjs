@@ -110,3 +110,14 @@ assert.ok(js.includes("nav.hidden=true;"),"hide the duplicate generated navigati
 assert.ok(!js.includes("staticFallback.hidden=true"),"native navigation must never be hidden after initialization");
 assert.ok(css.includes("#ezeroViewNav[hidden]{display:none!important}")&&css.includes("pointer-events:auto!important")&&css.includes("touch-action:manipulation"),"native navigation must remain visible and touch-enabled");
 console.log("E-ZERO native touch navigation repair contract: PASS");
+
+const legacyHomeScript=fs.readFileSync("js/ezero_simple_home_staging_20261113.js","utf8");
+assert.ok(legacyHomeScript.includes('if(!panel.isConnected&&document.getElementById("ezeroViewShell"))return;'),
+  "legacy Home feature handler must not move call panels into its detached feature slot after separate-view navigation takes ownership");
+const fallbackHandlerIndex=js.indexOf('staticFallback.addEventListener("click"');
+const legacyRemovalIndex=js.indexOf("if(legacyHome)legacyHome.remove()");
+assert.ok(fallbackHandlerIndex>=0&&legacyRemovalIndex>fallbackHandlerIndex,
+  "legacy Home must remain connected until replacement navigation handlers are installed");
+assert.ok(js.indexOf("nav.hidden=true;")<legacyRemovalIndex,
+  "legacy Home removal must happen only after the replacement bottom navigation is ready");
+console.log("E-ZERO legacy Home / separate-view handler conflict regression: PASS");

@@ -88,9 +88,6 @@ $("ezeroHomeProfileButton").addEventListener("click",()=>route("profile"));
 friendsButton.addEventListener("click",()=>route("friends"));
 // Friends view owns saved contacts and per-friend controls.
 put("friends",["ezeroContactFirstDock","ezeroPeopleHub","ezeroFriendSavePanel","ezeroFriendSaveStatus","ezeroTrustedFriendsLab"]);
-// Remove the obsolete green single-page launcher after extracting its live friend controls.
-// Its duplicate QR/search/more links were the legacy page still visible below Home.
-if(legacyHome)legacyHome.remove();
 // Chat and Voice keep their original live nodes and handlers.
 put("chat",["modernChatPanel"]);
 put("voice",["modernVoicePanel"]);
@@ -244,4 +241,7 @@ if(staticFallback){
  });
  nav.hidden=true;
 }
+// Remove the obsolete launcher only after the replacement navigation handlers
+// are installed. If setup fails earlier, the legacy controls remain connected.
+if(legacyHome)legacyHome.remove();
 })();
