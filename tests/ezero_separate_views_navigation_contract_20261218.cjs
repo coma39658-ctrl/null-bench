@@ -104,6 +104,9 @@ const fallbackNav=html.slice(fallbackStart,fallbackEnd);
 assert.ok(fallbackStart>=0&&fallbackEnd>fallbackStart,"native HTML fallback navigation must exist before JavaScript runs");
 for(const target of ["ezeroUnifiedHeading","ezeroOneJoinPanel","ezeroPeopleHub","ezeroProfileEditor","secureAdvanced"])
  assert.ok(fallbackNav.includes('href="#'+target+'"'),"fallback link must target a real existing section: "+target);
-assert.ok(js.includes('const staticFallback=$("ezeroStaticFallbackNav")'),"fallback must only be hidden after enhanced route initialization");
-assert.ok(js.indexOf('route("home");')<js.indexOf('if(staticFallback)staticFallback.hidden=true'),"fallback must remain visible if enhanced navigation fails");
-console.log("E-ZERO native HTML navigation fallback contract: PASS");
+assert.ok(fallbackNav.includes('data-ezero-route="home"')&&fallbackNav.includes('data-ezero-route="call"')&&fallbackNav.includes('data-ezero-route="friends"')&&fallbackNav.includes('data-ezero-route="profile"')&&fallbackNav.includes('data-ezero-route="settings"'),"each native navigation link must have a real route action");
+assert.ok(js.includes('staticFallback.addEventListener("click"')&&js.includes("event.preventDefault();")&&js.includes("route(destination);"),"native links must invoke the real view router on touch/click");
+assert.ok(js.includes("nav.hidden=true;"),"hide the duplicate generated navigation, not the native controls");
+assert.ok(!js.includes("staticFallback.hidden=true"),"native navigation must never be hidden after initialization");
+assert.ok(css.includes("#ezeroViewNav[hidden]{display:none!important}")&&css.includes("pointer-events:auto!important")&&css.includes("touch-action:manipulation"),"native navigation must remain visible and touch-enabled");
+console.log("E-ZERO native touch navigation repair contract: PASS");
