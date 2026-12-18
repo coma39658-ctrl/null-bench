@@ -1,0 +1,133 @@
+/* E-ZERO separate-screen navigation v1.
+ * Moves existing live DOM nodes (never clones them), preserving listeners,
+ * device identity, QR handlers, call/signaling handlers and media elements.
+ * Navigation only: no permissions, signaling, storage reset or auto-answer.
+ */
+(()=>{"use strict";
+const $=id=>document.getElementById(id);
+const root=$("ezeroUnifiedCard");
+if(!root||root.dataset.ezeroViewsReady==="1")return;
+root.dataset.ezeroViewsReady="1";
+const lang=()=> $("language")?.value||"ur";
+const labels={
+ ur:{home:"گھر",friends:"میرے دوست",chat:"چیٹ",voice:"وائس",qr:"QR / نیا دوست",profile:"پروفائل",history:"کال ہسٹری",security:"سکیورٹی",offline:"آف لائن",settings:"ترتیبات",back:"← واپس",title:"E-ZERO محفوظ دوست",hint:"اپنے دوست منتخب کریں یا ایک سہولت کھولیں۔"},
+ en:{home:"Home",friends:"My Friends",chat:"Chat",voice:"Voice",qr:"QR / Add Friend",profile:"Profile",history:"Call History",security:"Security",offline:"Offline",settings:"Settings",back:"← Back",title:"E-ZERO Secure Connect",hint:"Choose a friend or open a feature."},
+ ar:{home:"الرئيسية",friends:"أصدقائي",chat:"الدردشة",voice:"الصوت",qr:"QR / إضافة صديق",profile:"الملف الشخصي",history:"سجل المكالمات",security:"الأمان",offline:"دون اتصال",settings:"الإعدادات",back:"← رجوع",title:"E-ZERO اتصال آمن",hint:"اختر صديقاً أو افتح ميزة."}
+};
+const shell=document.createElement("section");
+shell.id="ezeroViewShell";shell.className="ezero-view-shell";
+shell.innerHTML='<div class="ezero-view-heading"><div><strong id="ezeroViewTitle"></strong><p id="ezeroViewHint"></p></div><button type="button" id="ezeroViewBack" class="ezero-view-back"></button></div><nav id="ezeroViewNav" class="ezero-view-nav" aria-label="E-ZERO screens"></nav><div id="ezeroViewStage"></div>';
+const heading=root.querySelector(".ezero-unified-heading");
+(heading||root.firstElementChild)?.after(shell);
+const stage=$("ezeroViewStage"),nav=$("ezeroViewNav");
+const routeDefs=[
+ ["home","home","Home"],["friends","friends","Friends"],["chat","chat","Chat"],
+ ["voice","voice","Voice"],["qr","qr","QR"],["profile","profile","Profile"],
+ ["history","history","History"],["security","security","Security"],
+ ["offline","offline","Offline"],["settings","settings","Settings"]
+];
+const views={};
+for(const [id,label] of routeDefs){
+ const view=document.createElement("section");
+ view.className="ezero-view";view.dataset.ezeroView=id;view.hidden=true;
+ view.setAttribute("aria-label",label);
+ stage.appendChild(view);views[id]=view;
+ const b=document.createElement("button");b.type="button";b.dataset.ezeroRoute=id;
+ b.textContent=(labels[lang()]||labels.ur)[label.toLowerCase()]||label;
+ nav.appendChild(b);
+}
+const put=(viewId,ids)=>{
+ for(const id of ids){const node=$(id);if(node&&node!==shell&&!views[viewId].contains(node)){
+   node.classList.remove("ezero-simple-collapsed");
+   views[viewId].appendChild(node);
+ }}
+};
+// Home contains the minimal profile-first landing controls.
+put("home",["ezeroContactFirstDock"]);
+const featureGrid=root.querySelector(".modern-feature-grid");
+const simplePanel=root.querySelector(".ezero-simple-home");
+if(simplePanel)views.home.appendChild(simplePanel);
+if(featureGrid)views.home.appendChild(featureGrid);
+// Keep the descriptive hero heading visible at the top of Home only.
+if(heading)views.home.insertBefore(heading,views.home.firstChild);
+// Existing friend records and controls are reused in place.
+put("friends",["ezeroPeopleHub","ezeroFriendSavePanel","ezeroTrustedFriendsLab"]);
+put("chat",["modernChatPanel"]);
+put("voice",["modernVoicePanel"]);
+put("qr",["ezeroOneJoinPanel","secureAdvanced"]);
+put("profile",["ezeroProfileEditor"]);
+put("security",["ezeroEvidencePanel"]);
+put("offline",["modernOfflinePanel"]);
+put("settings",["ezeroSafeUpdateButton","ezeroSafeUpdateStatus"]);
+const safeWrap=document.querySelector(".ezero-safe-update-wrap");
+if(safeWrap)views.settings.appendChild(safeWrap);
+// Call view holds the existing invite, incoming-call and WebRTC media DOM.
+const common=$("modernFeatureTitle")?.closest("section");
+put("home",[]);
+if(common)views.call=views.call||document.createElement("section");
+put("call",["ezeroOneJoinPanel","ezeroAutoPilot","modernCallPanel","ezeroCallSetupSlot"]);
+if(common&&!views.call.contains(common)){
+ common.classList.remove("ezero-simple-collapsed");views.call.appendChild(common);
+}
+const callNav=document.createElement("button");callNav.type="button";
+callNav.dataset.ezeroRoute="call";callNav.textContent=lang()==="en"?"Calls":lang()==="ar"?"المكالمات":"کالز";
+nav.insertBefore(callNav,nav.children[1]||null);
+function setPeopleTab(tab){
+ const id=tab==="calls"?"ezeroTabCalls":tab==="missed"?"ezeroTabMissed":"ezeroTabFriends";
+ $(id)?.click();
+}
+let current="home",previous="home";
+function route(id){
+ if(id==="history"){previous=current;current="history";views.friends.hidden=false;for(const [k,v] of Object.entries(views))v.hidden=(k!=="friends");setPeopleTab("calls");}
+ else{
+  if(!views[id])return;
+  previous=current;current=id;
+  for(const [k,v] of Object.entries(views))v.hidden=(k!==id);
+ }
+ const t=labels[lang()]||labels.ur;
+ $("ezeroViewTitle").textContent=t[id]||t.home;
+ $("ezeroViewHint").textContent=id==="home"?t.hint:"";
+ $("ezeroViewBack").textContent=t.back;
+ $("ezeroViewBack").hidden=id==="home";
+ for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-current",b.dataset.ezeroRoute===id?"page":"false");
+ // Native disclosure elements need to be open when their dedicated view is shown.
+ if(id==="friends"&&$("ezeroPeopleHub"))$("ezeroPeopleHub").open=true;
+ if(id==="profile"&&$("ezeroProfileEditor"))$("ezeroProfileEditor").open=true;
+ if(id==="qr"&&$("secureAdvanced"))$("secureAdvanced").open=true;
+}
+nav.addEventListener("click",e=>{const b=e.target.closest("button[data-ezero-route]");if(b)route(b.dataset.ezeroRoute);});
+$("ezeroViewBack").addEventListener("click",()=>route(current==="history"?"friends":previous==="home"?"home":previous));
+$("ezeroQuickProfile")?.addEventListener("click",()=>route("profile"));
+const langSelect=$("language");
+langSelect?.addEventListener("change",()=>{
+ const t=labels[lang()]||labels.ur;
+ for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=k==="call"?(lang()==="en"?"Calls":lang()==="ar"?"المكالمات":"کالز"):(t[k]||k);}
+ route(current);
+});
+// Intercept home-panel actions before the legacy compact-home click handler.
+simplePanel?.addEventListener("click",e=>{
+ const b=e.target.closest("[data-ezero-home]");if(!b)return;
+ const action=b.dataset.ezeroHome;
+ const map={friends:"friends",chat:"chat",voice:"voice",add:"qr"};
+ if(map[action]){e.preventDefault();e.stopImmediatePropagation();route(map[action]);}
+},true);
+featureGrid?.addEventListener("click",e=>{
+ const b=e.target.closest("[data-modern-select]");if(!b)return;
+ const type=b.dataset.modernSelect;
+ if(type==="audio"||type==="video")route("call");
+ else if(type==="chat"||type==="voice")route(type);
+});
+$("ezeroSimpleSearch")?.addEventListener("focus",()=>route("friends"));
+$("ezeroFriendSaveHelp")?.addEventListener("click",()=>route("qr"));
+const incoming=$("ezeroOneIncomingShell");
+if(incoming){
+ const mo=new MutationObserver(()=>{if(!incoming.hidden)route("call");});
+ mo.observe(incoming,{attributes:true,attributeFilter:["hidden"]});
+}
+const incomingTrusted=$("ezeroTrustedIncoming");
+if(incomingTrusted){
+ const mo=new MutationObserver(()=>{if(!incomingTrusted.hidden)route("friends");});
+ mo.observe(incomingTrusted,{attributes:true,attributeFilter:["hidden"]});
+}
+route("home");
+})();
