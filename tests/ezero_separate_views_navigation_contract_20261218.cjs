@@ -60,3 +60,11 @@ assert.ok(js.includes('const t=labels[lang()]||labels.ur;'),"home profile fallba
 assert.ok(css.includes(".top .back{display:none!important}"),"legacy top-level back bar must not occupy the new branded header");
 assert.ok(css.includes("position:fixed!important"),"bottom navigation must stay fixed and reachable");
 console.log("E-ZERO reference UI cleanup contract: PASS");
+
+assert.ok(css.includes("body.communication-page.ezero-one-lab .shell>.top"),"mobile header overrides legacy green header specificity");
+assert.ok(css.includes("modern-feature-button::before{\n  content:none!important"),"legacy 01/02 step badges are removed from call tiles");
+assert.ok(css.includes('modern-feature-button[data-modern-select="audio"]'),"audio tile has explicit green reference styling");
+assert.ok(css.includes('modern-feature-button[data-modern-select="video"]'),"video tile has explicit blue reference styling");
+assert.ok(css.includes(".ezero-home-profile-button{\n  direction:ltr!important"),"profile avatar is positioned to the left of profile details");
+assert.ok(css.includes(".ezero-home-friends{\n  background:linear-gradient(145deg,#8618e8,#5c12c8)!important"),"friends action has purple reference styling");
+console.log("E-ZERO phone screenshot reference visual contract: PASS");
