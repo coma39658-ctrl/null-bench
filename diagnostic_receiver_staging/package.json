@@ -1,0 +1,11 @@
+{
+  "name": "ezero-diagnostic-receiver-staging",
+  "version": "1.0.0",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "start": "node server.js",
+    "check": "node --check server.js && node --check test/receiver.test.cjs",
+    "test": "node --test test/receiver.test.cjs"
+  }
+}
