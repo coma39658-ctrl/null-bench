@@ -164,6 +164,8 @@ function route(id){
  syncHomeProfile();
  const t=labels[lang()]||labels.ur;
  $("ezeroViewTitle").textContent=t[id]||t.home;
+ const fallback=$("ezeroStaticFallbackNav");
+ fallback?.querySelectorAll("a[data-ezero-route]").forEach(link=>link.setAttribute("aria-current",link.dataset.ezeroRoute===id?"page":"false"));
  $("ezeroViewHint").textContent=id==="home"?t.hint:"";
  $("ezeroViewBack").textContent=t.back;
  $("ezeroViewBack").hidden=id==="home";
@@ -179,6 +181,10 @@ function applyNavigationLanguage(){
  const activeLang=lang(),t=labels[activeLang]||labels.ur;
  shell.dir=activeLang==="en"?"ltr":"rtl";
  nav.setAttribute("aria-label",t.navLabel);
+ $("ezeroStaticFallbackNav")?.querySelectorAll("a[data-ezero-route]").forEach(link=>{
+  const label=link.querySelector("[data-ezero-nav-label]");
+  if(label)label.textContent=t[link.dataset.ezeroRoute]||link.dataset.ezeroRoute;
+ });
  toolsGrid.setAttribute("aria-label",t.toolsLabel);
  for(const b of toolsGrid.querySelectorAll("button[data-ezeroTool]")){
   const label=b.dataset.ezeroTool;
@@ -224,7 +230,18 @@ new MutationObserver(records=>{
  }
 }).observe(root,{childList:true,subtree:true});
 route("home");
-// Keep the native HTML links visible unless the enhanced navigation fully initialized.
+// Use the native HTML links as the one visible bottom navigation. Their hrefs
+// remain a no-JS fallback; when this controller is live, taps switch real views.
 const staticFallback=$("ezeroStaticFallbackNav");
-if(staticFallback)staticFallback.hidden=true;
+if(staticFallback){
+ staticFallback.addEventListener("click",event=>{
+  const control=event.target.closest("a[data-ezero-route]");
+  if(!control||!staticFallback.contains(control))return;
+  const destination=control.dataset.ezeroRoute;
+  if(!views[destination])return;
+  event.preventDefault();
+  route(destination);
+ });
+ nav.hidden=true;
+}
 })();
