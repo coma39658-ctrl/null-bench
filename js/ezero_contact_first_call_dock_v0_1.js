@@ -20,7 +20,7 @@ const copy={
     pending:"درخواست شروع ہو گئی؛ دوسرا فون قبول کرے گا تو رابطہ بنے گا۔",
     busy:"پچھلی کال یا درخواست ختم کریں۔",
     noService:"محفوظ دوستوں کی کال سروس دستیاب نہیں؛ QR استعمال کریں۔",
-    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",
+    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",confirmDelete:"صرف اسی دوست کا ریکارڈ حذف ہوگا۔ بلاک ریکارڈ برقرار رہے گا۔ جاری رکھیں؟",confirmBlock:"کیا صرف اسی دوست کو بلاک کرنا ہے؟",
     peerName:"دوست کا اپنا پروفائل نام",rename:"✎ اپنا رکھا نام",nickname:"اپنا نام رکھیں",saveName:"✓ نام محفوظ کریں",cancelName:"منسوخ",
     fresh:"🔁 نئی کال کا QR بنائیں",freshChoose:"آڈیو یا ویڈیو QR منتخب کریں",freshAudio:"📞 نیا آڈیو QR",freshVideo:"📹 نیا ویڈیو QR",freshBusy:"جاری کال ختم کرنے کے بعد نیا QR بنائیں۔"},
   en:{head:"👥 Choose a friend",hint:"Select a friend first; then call that friend by audio or video.",
@@ -32,7 +32,7 @@ const copy={
     pending:"Calling request started; your friend still needs to accept.",
     busy:"Finish the existing call or request first.",
     noService:"Saved-friend service unavailable; use QR instead.",
-    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",
+    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",confirmDelete:"Only this friend record will be deleted. Any block record remains. Continue?",confirmBlock:"Block only this friend?",
     peerName:"Friend's shared profile name",rename:"✎ My nickname",nickname:"Choose nickname",saveName:"✓ Save nickname",cancelName:"Cancel",
     fresh:"🔁 Create new call QR",freshChoose:"Choose an audio or video invitation",freshAudio:"📞 New audio QR",freshVideo:"📹 New video QR",freshBusy:"Hang up the current call before creating a new QR."},
   ar:{head:"👥 اختر صديقًا",hint:"اختر صديقًا أولاً، ثم اضغط الاتصال الصوتي أو المرئي بجواره.",
@@ -44,7 +44,7 @@ const copy={
     pending:"بدأ طلب المكالمة؛ يلزم قبول الطرف الآخر.",
     busy:"أنهِ المكالمة أو الطلب الجاري أولاً.",
     noService:"خدمة الأصدقاء غير متاحة؛ استخدم QR.",
-    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",
+    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",confirmDelete:"سيُحذف سجل هذا الصديق فقط وسيبقى الحظر محفوظاً. هل تريد المتابعة؟",confirmBlock:"هل تريد حظر هذا الصديق فقط؟",
     peerName:"اسم ملف الصديق",rename:"✎ الاسم لدي",nickname:"لقب محلي",saveName:"✓ حفظ الاسم",cancelName:"إلغاء",
     fresh:"🔁 إنشاء QR لمكالمة جديدة",freshChoose:"اختر دعوة صوتية أو فيديو",freshAudio:"📞 QR صوتي جديد",freshVideo:"📹 QR فيديو جديد",freshBusy:"أنهِ المكالمة الحالية قبل إنشاء QR جديد."}
 };
@@ -56,7 +56,8 @@ function contacts(){
     const seen=new Set();
     return saved.slice(0,50).filter(x=>{
       if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-         !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
+         !x.name.trim()||x.name.length>40||seen.has(x.fp)||
+         window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)===true)return false;
       seen.add(x.fp);return true;
     }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
@@ -203,10 +204,12 @@ function paint(){
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
   const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
+  let allSaved=[];try{const raw=JSON.parse(localStorage.getItem(KEY)||"[]");if(Array.isArray(raw))allSaved=raw;}catch(_){}
   if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
   for(const fp of blocked){
     const row=el("div",null,"ezero-blocked-row");
-    const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
+    const hint=el("code");const savedName=allSaved.find(x=>x&&x.fp===fp)?.name;
+    hint.textContent=(typeof savedName==="string"&&savedName.trim()?savedName.trim()+" · ":"")+fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
     undo.addEventListener("click",()=>{
       if(window.EZERO_FRIEND_ACCESS?.unblock?.(fp))paint();
@@ -279,6 +282,8 @@ saveNickname.addEventListener("click",()=>{
 });
 function updateSelectedAccess(action){
   if(!selected)return;
+  if(action==="remove"&&!confirm(tr("confirmDelete")))return;
+  if(action==="block"&&!confirm(tr("confirmBlock")))return;
   const fp=selected;
   const api=window.EZERO_FRIEND_ACCESS;
   if(!api?.[action]?.(fp)){message("actionError");return;}

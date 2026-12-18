@@ -187,6 +187,7 @@
       entries=friends().filter(x=>x.name.toLocaleLowerCase().includes(search)||
         x.fp.includes(search)).map(x=>{
         const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",t("friends"),"");
+        item.dataset.friendFingerprint=x.fp;
         const remove=el("button","ezero-friend-remove",sw("remove"));
         remove.type="button";
         remove.addEventListener("click",()=>{

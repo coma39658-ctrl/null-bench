@@ -122,7 +122,8 @@ function startRingtone(){
       const unique=new Set();
       return arr.slice(0,50).filter(x=>{
         if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-           !x.name.trim()||x.name.length>40||unique.has(x.fp))return false;
+           !x.name.trim()||x.name.length>40||unique.has(x.fp)||
+           window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)===true)return false;
         unique.add(x.fp);return true;
       });
     }catch(_){return[];}
