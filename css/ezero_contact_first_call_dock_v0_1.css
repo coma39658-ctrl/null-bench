@@ -274,3 +274,19 @@ body.communication-page.ezero-one-lab .ezero-peer-fingerprint{
 body.communication-page.ezero-one-lab .ezero-friend-names .ezero-peer-fingerprint{
   margin-top:2px;font-size:10px;color:#d7f5e2
 }
+
+
+/* Friend picker opens in the page flow below its button, never as a side drawer. */
+body.ezero-one-lab #ezeroFriendBackdrop{display:none!important}
+body.ezero-one-lab #ezeroFriendSidePanel:not([hidden]){
+  position:relative!important;inset:auto!important;
+  display:flex!important;flex-direction:column;gap:8px;
+  box-sizing:border-box;width:100%!important;max-width:100%!important;
+  max-height:min(42dvh,340px);overflow-y:auto;overscroll-behavior:contain;
+  padding:10px!important;margin:0;
+  border:1px solid #78bd97;border-radius:13px;
+  border-inline:1px solid #78bd97;
+  box-shadow:none!important;
+}
+body.ezero-one-lab #ezeroFriendSidePanel[hidden]{display:none!important}
+body.ezero-one-lab .ezero-friend-side-list{max-height:24dvh;min-height:0}

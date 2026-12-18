@@ -13,7 +13,7 @@ const labels={
 };
 const panel=document.createElement("section");
 panel.className="ezero-simple-home";panel.setAttribute("aria-label","E-ZERO Secure App quick actions");
-panel.innerHTML='<p class="ezero-simple-hint" id="ezeroSimpleHint"></p><label class="ezero-simple-search-label" for="ezeroSimpleSearch"></label><input id="ezeroSimpleSearch" type="search" autocomplete="off" maxlength="40"><div class="ezero-simple-tiles"><button type="button" data-ezero-home="add"><span aria-hidden="true">＋</span><strong></strong></button><button type="button" data-ezero-home="friends"><span aria-hidden="true">👥</span><strong></strong></button></div><div class="ezero-simple-actions"><button type="button" data-ezero-home="chat">💬 <span></span></button><button type="button" data-ezero-home="voice">🎙️ <span></span></button></div><p class="ezero-simple-call-hint">آڈیو اور ویڈیو کال کے بٹن منتخب دوست کے ساتھ نیچے ایک ہی جگہ موجود ہیں۔</p><p id="ezeroSimpleStatus" role="status" aria-live="polite"></p><button type="button" class="ezero-simple-more" data-ezero-home="more"></button>';
+panel.innerHTML='<p class="ezero-simple-hint" id="ezeroSimpleHint"></p><label class="ezero-simple-search-label" for="ezeroSimpleSearch"></label><input id="ezeroSimpleSearch" type="search" autocomplete="off" maxlength="40"><div class="ezero-simple-tiles"><button type="button" data-ezero-home="add"><span aria-hidden="true">＋</span><strong></strong></button><button type="button" data-ezero-home="friends"><span aria-hidden="true">👥</span><strong></strong></button></div><div class="ezero-simple-actions"><button type="button" data-ezero-home="chat">💬 <span></span></button><button type="button" data-ezero-home="voice">🎙️ <span></span></button></div><div id="ezeroSimpleFeatureSlot" class="ezero-simple-feature-slot" aria-live="polite"></div><p class="ezero-simple-call-hint">آڈیو اور ویڈیو کال کے بٹن منتخب دوست کے ساتھ نیچے ایک ہی جگہ موجود ہیں۔</p><p id="ezeroSimpleStatus" role="status" aria-live="polite"></p><button type="button" class="ezero-simple-more" data-ezero-home="more"></button>';
 heading.after(panel);
 const sections=[...root.children].filter(e=>e!==heading&&e!==panel);
 // Start in the actual simplified home, not the legacy QR wall. Preserve
@@ -42,17 +42,23 @@ const dock=document.getElementById("ezeroContactFirstDock");
 const select=document.getElementById("language");
 const simpleSearch=panel.querySelector("#ezeroSimpleSearch");
 function lang(){return labels[select?.value]||labels.ur;}
+const featureSlot=panel.querySelector("#ezeroSimpleFeatureSlot");
+if(dock&&featureSlot&&featureSlot.parentElement!==dock)dock.appendChild(featureSlot);
+const commonWorkspace=document.getElementById("modernFeatureTitle")?.closest("section");
+const callPanel=document.getElementById("modernCallPanel");
+const chatPanel=document.getElementById("modernChatPanel");
+const voicePanel=document.getElementById("modernVoicePanel");
 function show(target){
- // Never hide the incoming-call acceptance UI or active WebRTC media.
- const protectedIds=new Set(["ezeroOneJoinPanel","ezeroTrustedFriendsLab","ezeroFrontQrHub"]);
-
- for(const e of sections){
-   if(e===dock||protectedIds.has(e.id))continue;
-   e.classList.toggle("ezero-simple-collapsed",!!target&&e!==target);
-   if(!target)e.classList.remove("ezero-simple-collapsed");
+ // Place the real feature workspace directly beneath the tapped controls.
+ // Moving existing nodes preserves their original handlers and media elements.
+ if(!featureSlot||!target)return;
+ const nodes=[commonWorkspace,target].filter((node,index,array)=>node&&array.indexOf(node)===index);
+ for(const node of nodes){
+   node.classList.remove("ezero-simple-collapsed");
+   featureSlot.appendChild(node);
  }
- if(target){target.classList.remove("ezero-simple-collapsed");target.scrollIntoView({block:"nearest",behavior:"instant"});}
- else panel.scrollIntoView({block:"start",behavior:"instant"});
+ target.hidden=false;
+ featureSlot.dataset.activeFeature=target.id||"feature";
 }
 function translate(){
  const t=lang();
@@ -104,6 +110,15 @@ simpleSearch.addEventListener("input",()=>{
  if(search){search.value=simpleSearch.value;search.dispatchEvent(new Event("input",{bubbles:true}));}
  const list=document.getElementById("ezeroFriendSidePanel");
  if(simpleSearch.value.trim()&&list?.hidden)find(["ezeroFriendListToggle"])?.click();
+});
+const featureGrid=root.querySelector(".modern-feature-grid");
+featureGrid?.addEventListener("click",event=>{
+ const button=event.target.closest?.("[data-modern-select]");
+ if(!button)return;
+ const type=button.dataset.modernSelect;
+ if(type==="audio"||type==="video")show(callPanel);
+ else if(type==="chat")show(chatPanel);
+ else if(type==="voice")show(voicePanel);
 });
 select?.addEventListener("change",translate);
 translate();
