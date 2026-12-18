@@ -35,3 +35,22 @@
 #ezeroSelectedFriendRename,#ezeroBlockSelectedFriend,#ezeroFreshQrToggle,#ezeroFreshQrModes{display:none!important}
 .ezero-simple-home .ezero-simple-more{background:transparent;border:0;color:#536c5d;text-decoration:underline;min-height:40px}
 @media(max-width:420px){.ezero-simple-home{padding:.8rem}.ezero-contact-call-actions button{min-height:50px}}
+
+
+/* Inline feature workspace: one tap opens the real panel immediately under
+   the home actions; no page jump, side drawer, cloned controls, or new consent. */
+.ezero-simple-feature-slot{display:grid;gap:8px;min-width:0;scroll-margin:0}
+.ezero-simple-feature-slot:empty{display:none}
+.ezero-simple-feature-slot>.modern-workspace,
+.ezero-simple-feature-slot>#ezeroOneJoinPanel,
+.ezero-simple-feature-slot>#ezeroAutoPilot{margin:0!important;min-width:0}
+.ezero-simple-feature-slot>.modern-workspace:not([hidden]),
+.ezero-simple-feature-slot>#ezeroOneJoinPanel:not([hidden]),
+.ezero-simple-feature-slot>#ezeroAutoPilot:not([hidden]){display:block}
+.ezero-simple-feature-slot .modern-panel-title{margin-top:0}
+.ezero-simple-feature-slot button{touch-action:manipulation}
+@media(max-width:420px){
+ .ezero-simple-feature-slot{gap:6px}
+ .ezero-simple-feature-slot>.modern-workspace,
+ .ezero-simple-feature-slot>#ezeroOneJoinPanel{padding:10px!important}
+}
