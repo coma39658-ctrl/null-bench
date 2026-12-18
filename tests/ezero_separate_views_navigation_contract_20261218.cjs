@@ -84,3 +84,16 @@ assert.ok(css.includes("focus-visible"),"keyboard and assistive focus indicator 
 assert.ok(css.includes("prefers-reduced-motion"),"reduced-motion preference must be respected");
 assert.ok(css.includes("Brand statement is a quiet trust cue"),"large green brand strip must be replaced with a restrained blue trust cue");
 console.log("E-ZERO semantic color system contract: PASS");
+
+const compact=fs.readFileSync("js/ezero_compact_icon_controls_v1_20261218.js","utf8");
+const compactCss=fs.readFileSync("css/ezero_compact_icon_controls_v1_20261218.css","utf8");
+assert.ok(html.includes("ezero_compact_icon_controls_v1_20261218.js"),"compact icon controls script must load after navigation");
+assert.ok(html.includes("ezero_compact_icon_controls_v1_20261218.css"),"compact icon controls stylesheet must load");
+assert.ok(compact.includes('set($("ezeroSaveConnectedFriend"),"✓","save")'),"Save Friend button must be icon-first and concise");
+assert.ok(compact.includes('details.id="ezeroFriendPrivacyDetails"')&&compact.includes('details.append(summary,help)'),"long Save Friend privacy explanation must move into a separate Privacy disclosure");
+assert.ok(compact.includes('set(n,"☎","audio")')&&compact.includes('set(n,"▣","video")'),"audio/video controls must use consistent compact icons");
+assert.ok(compact.includes('set(n,"🚫","block")')&&compact.includes('set(n,"🔓","unblock")')&&compact.includes('set(n,"🗑","delete")'),"per-friend block/unblock/delete controls must remain individually labeled");
+assert.ok(compact.includes('new MutationObserver')&&compact.includes('addEventListener("change",apply)'),"dynamic friend controls and language changes must stay localized");
+assert.ok(!/localStorage\.(removeItem|clear|setItem)\(|getUserMedia|RTCPeerConnection|openOwnerInbox|setFriendTrust|fetch\(/.test(compact),"compact presentation layer must not alter storage, permissions, signaling or calls");
+assert.ok(compactCss.includes(".modern-feature-note{display:none!important}")&&compactCss.includes(".ezero-privacy-details"),"home feature descriptions must be hidden and Privacy copy must have its own section");
+console.log("E-ZERO compact icon-first controls contract: PASS");
