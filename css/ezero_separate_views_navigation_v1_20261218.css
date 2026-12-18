@@ -20,3 +20,14 @@
 @keyframes ezero-view-in{from{opacity:.65;transform:translateY(3px)}to{opacity:1;transform:none}}
 @media(max-width:420px){.ezero-view-shell{padding:9px}.ezero-view-nav{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}.ezero-view-nav button{font-size:.68rem;padding:6px 2px;min-height:40px}}
 @media(prefers-reduced-motion:reduce){.ezero-view{animation:none}}
+
+
+/* Keep the Home view intentionally compact: Friends + Audio/Video only. */
+.ezero-view[data-ezero-view="home"]>.ezero-unified-heading{display:none!important}
+.ezero-view[data-ezero-view="home"] .modern-feature-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ezero-view[data-ezero-view="home"] .ezero-simple-tiles{grid-template-columns:1fr}
+.ezero-view[data-ezero-view="home"] .ezero-simple-actions,
+.ezero-view[data-ezero-view="home"] .ezero-simple-search-label,
+.ezero-view[data-ezero-view="home"] #ezeroSimpleSearch,
+.ezero-view[data-ezero-view="home"] .ezero-simple-call-hint,
+.ezero-view[data-ezero-view="home"] .ezero-simple-more{display:none!important}
