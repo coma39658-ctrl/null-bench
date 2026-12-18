@@ -553,3 +553,9 @@ body.communication-page.ezero-one-lab :where(.secondary,.muted,.text-muted){colo
   body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-friends:active,
   body.communication-page.ezero-one-lab #ezeroViewShell .ezero-home-add-friend:active{transform:translateY(1px)!important}
 }
+
+/* Safe navigation visibility correction: the Home-specific display rule must
+   not override the native hidden state when another view is active. */
+body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-view="home"][hidden]{
+  display:none!important;
+}

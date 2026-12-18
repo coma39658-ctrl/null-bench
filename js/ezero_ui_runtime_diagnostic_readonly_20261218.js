@@ -68,5 +68,7 @@ function render(){
  panel.append(heading,navLine,errTitle,errPre,assetTitle,assetPre,count,close);
  document.body.appendChild(panel);
 }
-if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",render,{once:true});else render();
+// All app scripts are deferred. Wait until every deferred script has executed so the
+// navigation shell exists before probing it.
+document.addEventListener("DOMContentLoaded",render,{once:true});
 })();
