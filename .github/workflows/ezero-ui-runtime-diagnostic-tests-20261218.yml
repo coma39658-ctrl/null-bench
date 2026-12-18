@@ -5,7 +5,9 @@ on:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_ui_runtime_diagnostic_readonly_20261218.js"
       - "js/ezero_separate_views_navigation_v1_20261218.js"
-      - "js/ezero_compact_icon_controls_v1_20261218.js"\n      - "css/ezero_separate_views_navigation_v1_20261218.css"\n      - "tests/ezero_ui_navigation_safe_fix_contract_20261218.cjs"
+      - "js/ezero_compact_icon_controls_v1_20261218.js"
+      - "css/ezero_separate_views_navigation_v1_20261218.css"
+      - "tests/ezero_ui_navigation_safe_fix_contract_20261218.cjs"
       - "tests/ezero_ui_runtime_diagnostic_contract_20261218.cjs"
       - ".github/workflows/ezero-ui-runtime-diagnostic-tests-20261218.yml"
   workflow_dispatch:
