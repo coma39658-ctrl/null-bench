@@ -36,6 +36,9 @@ assert.ok(js.includes("MutationObserver"),"late incoming call UI must be watched
 assert.ok(js.includes('navLabel:"بنیادی نیویگیشن"')&&js.includes('navLabel:"Primary navigation"')&&js.includes('navLabel:"التنقل الرئيسي"'),"primary navigation accessibility label must be localized in Urdu, English and Arabic");
 assert.ok(js.includes('shell.dir=activeLang==="en"?"ltr":"rtl"'),"navigation shell must switch LTR for English and RTL for Urdu/Arabic");
 assert.ok(js.includes('nav.setAttribute("aria-label",t.navLabel)'),"navigation landmark label must update with selected language");
+assert.ok(js.includes("toolsGrid.setAttribute(\"aria-label\",t.toolsLabel)")&&js.includes("strong.textContent=t[label]||label"),"secondary feature menu and accessible label must update in all three languages");
+assert.ok(js.includes("toolText.call")&&js.includes("toolText.voice")&&js.includes("toolText.security"),"secondary feature labels must not remain English-only");
+assert.ok(js.includes("identityPending:\"Preparing local SHA-256 identity…\"")&&js.includes("identityPending:\"جارٍ إعداد هوية SHA-256 المحلية…\""),"home identity placeholder must be localized in English and Arabic");
 assert.ok(js.includes('view.setAttribute("aria-label",t[id]||id)'),"screen accessibility labels must update with selected language");
 assert.ok(js.includes('back:"→ واپس"')&&js.includes('back:"→ رجوع"')&&js.includes('back:"← Back"'),"back control direction and label must match selected language");
 assert.ok(!js.includes("scrollIntoView"),"navigation must not scroll-jump");
