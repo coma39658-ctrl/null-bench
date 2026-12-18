@@ -117,6 +117,9 @@ const featureGrid=root.querySelector(".modern-feature-grid");
 featureGrid?.addEventListener("click",event=>{
  const button=event.target.closest?.("[data-modern-select]");
  if(!button)return;
+ // The separate-view controller owns these clicks after it removes this legacy panel.
+ // Keep the old handler only when the legacy panel is still part of the live document.
+ if(!panel.isConnected&&document.getElementById("ezeroViewShell"))return;
  const type=button.dataset.modernSelect;
  if(type==="audio"||type==="video")show(callPanel);
  else if(type==="chat")show(chatPanel);
