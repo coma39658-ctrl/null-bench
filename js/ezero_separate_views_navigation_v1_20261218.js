@@ -168,13 +168,18 @@ $("ezeroQuickProfile")?.addEventListener("click",()=>route("profile"));
 $("ezeroHomeFriends").addEventListener("click",()=>route("friends"));
 $("ezeroHomeAddFriend").addEventListener("click",()=>route("qr"));
 const langSelect=$("language");
-langSelect?.addEventListener("change",()=>{
- const t=labels[lang()]||labels.ur;
+function applyNavigationLanguage(){
+ const activeLang=lang(),t=labels[activeLang]||labels.ur;
+ shell.dir=activeLang==="en"?"ltr":"rtl";
+ nav.setAttribute("aria-label",t.navLabel);
  for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=t[k]||k;}
  $("ezeroHomeFriends").textContent=t.myFriends;
- $("ezeroHomeAddFriend").textContent=lang()==="en"?"＋ Add Friend":lang()==="ar"?"＋ إضافة صديق":"＋ دوست شامل کریں";
+ $("ezeroHomeAddFriend").textContent=activeLang==="en"?"＋ Add Friend":activeLang==="ar"?"＋ إضافة صديق":"＋ دوست شامل کریں";
+ for(const [id,view] of Object.entries(views))view.setAttribute("aria-label",t[id]||id);
  syncHomeProfile();route(current);
-});
+}
+langSelect?.addEventListener("change",applyNavigationLanguage);
+applyNavigationLanguage();
 // Existing call feature buttons retain their original click behavior; navigation
 // only changes the visible screen after the legacy selector has run.
 featureGrid?.addEventListener("click",e=>{
