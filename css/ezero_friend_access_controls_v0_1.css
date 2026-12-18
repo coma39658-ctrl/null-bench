@@ -11,3 +11,6 @@
 #resetSavedFriends,#resetSavedFriendsStatus{display:none!important}
 @media(max-width:380px){.ezero-friend-access-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.ezero-friend-access-actions button{min-height:42px;font-size:.86rem}}
 @media(prefers-reduced-motion:reduce){.ezero-friend-access-actions *{scroll-behavior:auto!important}}
+
+/* Keep the selected-friend Block control available in the compact dock. */
+#ezeroBlockSelectedFriend{display:inline-flex!important}
