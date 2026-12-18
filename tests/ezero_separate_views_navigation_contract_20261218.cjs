@@ -33,6 +33,11 @@ assert.ok(js.includes('v.hidden=(k!=="history")'),"History must show its dedicat
 assert.ok(js.includes('moveNode("history",hub)'),"Call History must move the live history hub into its own view");
 assert.ok(js.includes('optionsShell.remove()'),"empty legacy profile/friends wrapper must be removed after moving live panels");
 assert.ok(js.includes("MutationObserver"),"late incoming call UI must be watched");
+assert.ok(js.includes('navLabel:"بنیادی نیویگیشن"')&&js.includes('navLabel:"Primary navigation"')&&js.includes('navLabel:"التنقل الرئيسي"'),"primary navigation accessibility label must be localized in Urdu, English and Arabic");
+assert.ok(js.includes('shell.dir=activeLang==="en"?"ltr":"rtl"'),"navigation shell must switch LTR for English and RTL for Urdu/Arabic");
+assert.ok(js.includes('nav.setAttribute("aria-label",t.navLabel)'),"navigation landmark label must update with selected language");
+assert.ok(js.includes('view.setAttribute("aria-label",t[id]||id)'),"screen accessibility labels must update with selected language");
+assert.ok(js.includes('back:"→ واپس"')&&js.includes('back:"→ رجوع"')&&js.includes('back:"← Back"'),"back control direction and label must match selected language");
 assert.ok(!js.includes("scrollIntoView"),"navigation must not scroll-jump");
 assert.ok(!/localStorage\.(removeItem|clear)\(/.test(js),"navigation must not clear saved identity/friends");
 assert.ok(!/getUserMedia|RTCPeerConnection|openOwnerInbox|setFriendTrust/.test(js),"navigation must not start media/signaling/trust");
