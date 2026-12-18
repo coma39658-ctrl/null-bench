@@ -60,3 +60,14 @@ assert.ok(js.includes('const t=labels[lang()]||labels.ur;'),"home profile fallba
 assert.ok(css.includes(".top .back{display:none!important}"),"legacy top-level back bar must not occupy the new branded header");
 assert.ok(css.includes("position:fixed!important"),"bottom navigation must stay fixed and reachable");
 console.log("E-ZERO reference UI cleanup contract: PASS");
+
+assert.ok(css.includes("body.communication-page.ezero-one-lab .top{"),"reference blue header must override the legacy green header selector");
+assert.ok(css.includes(".top .ezero-header-identity{")&&css.includes("background:transparent!important"),"legacy mint logo panel must be removed");
+assert.ok(css.includes(".modern-feature-grid{")&&css.includes("background:transparent!important"),"legacy dark green call strip must be removed");
+assert.ok(css.includes(".modern-feature-button::before{display:none!important;content:none!important}"),"legacy numbered call badges must be removed");
+assert.ok(css.includes("grid-template-columns:repeat(2,minmax(0,1fr))!important;direction:ltr!important"),"Home order must match reference: Audio left, Video right");
+assert.ok(css.includes(".ezero-home-actions{")&&css.includes("direction:ltr!important"),"Friend action order must match reference: Friends left, Add Friend right");
+assert.ok(css.includes(".ezero-home-profile-button{")&&css.includes("direction:ltr!important"),"profile avatar must appear on the left as in the reference");
+assert.ok(css.includes("E-ZERO Secure Connect  ·  Do not assume the system. Measure the system."),"compact secure-brand strip must replace large legacy green panel");
+assert.ok(css.includes("#ezeroViewShell .ezero-view-nav{")&&css.includes("position:fixed!important"),"bottom navigation must remain fixed");
+console.log("E-ZERO pixel-fidelity v2 contract: PASS");
