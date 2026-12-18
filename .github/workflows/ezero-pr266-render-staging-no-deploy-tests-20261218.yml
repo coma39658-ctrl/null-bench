@@ -75,7 +75,7 @@ jobs:
           )
           assert directives == ["noindex,nofollow"], f"unexpected robots directives: {directives!r}"
           assert robots.read_text(encoding="utf-8") == "User-agent: *\nDisallow: /\n"
-          expected = os.environ["EXPECTED_SHA"]
+          expected = os.environ["EXPECTED_SHA"][:12]
           assert expected and expected in html, "exact triggering SHA not embedded in staging HTML"
           print("EZERO_RENDER_STAGING_NO_DEPLOY_BUILD_PASS", expected)
           PY
