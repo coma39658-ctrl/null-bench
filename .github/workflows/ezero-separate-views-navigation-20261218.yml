@@ -4,7 +4,7 @@ on:
     paths:
       - 'ezero_trusted_friends_staging_20261106.html'
       - 'js/ezero_separate_views_navigation_v1_20261218.js'
-      - 'css/ezero_separate_views_navigation_v1_20261218.css'
+      - 'css/ezero_separate_views_navigation_v1_20261218.css'\n      - 'js/ezero_compact_icon_controls_v1_20261218.js'\n      - 'css/ezero_compact_icon_controls_v1_20261218.css'
       - 'tests/ezero_separate_views_navigation_contract_20261218.cjs'
       - '.github/workflows/ezero-separate-views-navigation-20261218.yml'
   push:
@@ -18,5 +18,5 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-      - run: node --check js/ezero_separate_views_navigation_v1_20261218.js
+      - run: node --check js/ezero_separate_views_navigation_v1_20261218.js\n      - run: node --check js/ezero_compact_icon_controls_v1_20261218.js
       - run: node tests/ezero_separate_views_navigation_contract_20261218.cjs
