@@ -559,3 +559,22 @@ body.communication-page.ezero-one-lab :where(.secondary,.muted,.text-muted){colo
 body.communication-page.ezero-one-lab #ezeroViewShell .ezero-view[data-ezero-view="home"][hidden]{
   display:none!important;
 }
+
+/* Native navigation fallback: real same-page links exist before app JavaScript.
+   It remains visible if enhancement fails, and is hidden only after route init. */
+.ezero-static-fallback-nav{
+ position:fixed;left:0;right:0;bottom:0;z-index:999;
+ width:min(100%,560px);margin:0 auto;padding:8px 8px max(8px,env(safe-area-inset-bottom));
+ display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;
+ border-top:1px solid #d8e5f5;background:rgba(255,255,255,.98);
+ box-shadow:0 -5px 20px rgba(20,55,100,.09)
+}
+.ezero-static-fallback-nav[hidden]{display:none!important}
+.ezero-static-fallback-nav a{
+ display:flex;min-width:0;min-height:48px;align-items:center;justify-content:center;
+ flex-direction:column;gap:3px;border-radius:12px;color:#0755b5;
+ text-decoration:none;font-size:.72rem;font-weight:800;touch-action:manipulation
+}
+.ezero-static-fallback-nav a span:first-child{font-size:1.15rem;line-height:1}
+.ezero-static-fallback-nav a:focus-visible{outline:3px solid #f2bf45;outline-offset:2px}
+body.communication-page{padding-bottom:calc(82px + env(safe-area-inset-bottom))}
