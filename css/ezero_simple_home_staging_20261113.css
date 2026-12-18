@@ -54,3 +54,28 @@
  .ezero-simple-feature-slot>.modern-workspace,
  .ezero-simple-feature-slot>#ezeroOneJoinPanel{padding:10px!important}
 }
+
+
+/* 2026-12-18 compact single-home layout: one friend dock, one action row.
+   Legacy feature tiles remain in the DOM as hidden programmatic call targets. */
+#ezeroUnifiedCard>.ezero-unified-heading h1,
+#ezeroUnifiedCard>.ezero-unified-heading p,
+#ezeroUnifiedCard>.modern-feature-grid,
+#ezeroUnifiedCard>.ezero-quick-actions{display:none!important}
+.ezero-simple-home{margin:.45rem 0;padding:.7rem;gap:.5rem;border-radius:14px;box-shadow:none}
+.ezero-simple-home .ezero-simple-hint{display:none}
+.ezero-simple-home #ezeroSimpleSearch{min-height:42px}
+.ezero-simple-home .ezero-simple-tiles{gap:.4rem}
+.ezero-simple-home .ezero-simple-tiles button{min-height:44px;padding:.45rem}
+.ezero-simple-home .ezero-simple-actions{gap:.4rem}
+.ezero-simple-home .ezero-simple-actions button{min-height:42px;padding:.45rem}
+.ezero-simple-home .ezero-simple-call-hint{display:none}
+.ezero-simple-home #ezeroContactFirstDock{margin:0;padding:.55rem;border:1px solid #e0e9e2;border-radius:12px;background:#fbfdfb}
+.ezero-simple-home #ezeroContactFirstDock .buttonrow{margin:0}
+.ezero-simple-home #ezeroContactFirstDock #resetSavedFriends{min-height:34px;padding:.25rem .55rem;font-size:.78rem}
+.ezero-simple-home #ezeroContactFirstDock #resetSavedFriendsStatus{margin:.15rem 0;font-size:.72rem}
+.ezero-simple-feature-slot{margin-top:.35rem}
+.ezero-simple-home .ezero-contact-first-bar{gap:.4rem;flex-wrap:wrap}
+.ezero-simple-home .ezero-contact-call-actions{gap:.4rem}
+.ezero-simple-home .ezero-contact-call-actions button{min-height:44px}
+.ezero-simple-home .ezero-contact-first-status{margin:.25rem 0;font-size:.78rem}
