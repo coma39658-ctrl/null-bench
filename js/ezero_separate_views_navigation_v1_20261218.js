@@ -21,7 +21,7 @@ const heading=root.querySelector(".ezero-unified-heading");
 (heading||root.firstElementChild)?.after(shell);
 const stage=$("ezeroViewStage"),nav=$("ezeroViewNav");
 const routeDefs=[
- ["home","home","Home"],["friends","friends","Friends"],["chat","chat","Chat"],
+ ["home","home","Home"],["call","calls","Calls"],["friends","friends","Friends"],["chat","chat","Chat"],
  ["voice","voice","Voice"],["qr","qr","QR"],["profile","profile","Profile"],
  ["history","history","History"],["security","security","Security"],
  ["offline","offline","Offline"],["settings","settings","Settings"]
@@ -58,20 +58,15 @@ put("qr",["ezeroOneJoinPanel","secureAdvanced"]);
 put("profile",["ezeroProfileEditor"]);
 put("security",["ezeroEvidencePanel"]);
 put("offline",["modernOfflinePanel"]);
-put("settings",["ezeroSafeUpdateButton","ezeroSafeUpdateStatus"]);
 const safeWrap=document.querySelector(".ezero-safe-update-wrap");
 if(safeWrap)views.settings.appendChild(safeWrap);
 // Call view holds the existing invite, incoming-call and WebRTC media DOM.
 const common=$("modernFeatureTitle")?.closest("section");
 put("home",[]);
-if(common)views.call=views.call||document.createElement("section");
 put("call",["ezeroOneJoinPanel","ezeroAutoPilot","modernCallPanel","ezeroCallSetupSlot"]);
 if(common&&!views.call.contains(common)){
  common.classList.remove("ezero-simple-collapsed");views.call.appendChild(common);
 }
-const callNav=document.createElement("button");callNav.type="button";
-callNav.dataset.ezeroRoute="call";callNav.textContent=lang()==="en"?"Calls":lang()==="ar"?"المكالمات":"کالز";
-nav.insertBefore(callNav,nav.children[1]||null);
 function setPeopleTab(tab){
  const id=tab==="calls"?"ezeroTabCalls":tab==="missed"?"ezeroTabMissed":"ezeroTabFriends";
  $(id)?.click();
@@ -101,7 +96,7 @@ $("ezeroQuickProfile")?.addEventListener("click",()=>route("profile"));
 const langSelect=$("language");
 langSelect?.addEventListener("change",()=>{
  const t=labels[lang()]||labels.ur;
- for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=k==="call"?(lang()==="en"?"Calls":lang()==="ar"?"المكالمات":"کالز"):(t[k]||k);}
+ for(const b of nav.querySelectorAll("button")){const k=b.dataset.ezeroRoute;b.textContent=t[k]||k;}
  route(current);
 });
 // Intercept home-panel actions before the legacy compact-home click handler.
