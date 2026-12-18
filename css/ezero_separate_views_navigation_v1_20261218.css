@@ -31,3 +31,29 @@
 .ezero-view[data-ezero-view="home"] #ezeroSimpleSearch,
 .ezero-view[data-ezero-view="home"] .ezero-simple-call-hint,
 .ezero-view[data-ezero-view="home"] .ezero-simple-more{display:none!important}
+
+/* Home identity and primary actions: compact, touch-friendly, no scroll jump. */
+.ezero-home-profile{margin:8px 0 12px;padding:10px;border:1px solid rgba(115,145,137,.34);border-radius:14px;background:rgba(20,42,44,.82)}
+.ezero-home-profile-button{display:flex;width:100%;align-items:center;gap:11px;border:0;background:transparent;color:inherit;text-align:start;padding:2px;min-height:58px}
+.ezero-home-avatar{display:grid;place-items:center;flex:0 0 46px;width:46px;height:46px;overflow:hidden;border-radius:50%;background:#29484a;border:1px solid #8caa9e;color:#f6e7bd;font-weight:800}
+.ezero-home-avatar img{width:100%;height:100%;object-fit:cover}
+.ezero-home-profile-copy{display:grid;gap:4px;min-width:0;flex:1}
+.ezero-home-profile-copy strong{font-size:.96rem;overflow-wrap:anywhere}
+.ezero-home-profile-copy small{font-size:.76rem;opacity:.72}
+.ezero-home-profile-arrow{font-size:1.35rem;opacity:.75}
+.ezero-home-friends{display:block;width:100%;min-height:44px;margin:8px 0 2px;border:1px solid #78978b;border-radius:12px;background:#203d3d;color:#f5f5ed;font-weight:700}
+.ezero-view[data-ezero-view="home"] .modern-feature-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ezero-view[data-ezero-view="home"] .modern-feature-button{min-height:76px}
+.ezero-view[data-ezero-view="qr"] #secureAdvanced{display:block}
+.ezero-view[data-ezero-view="qr"] #secureAdvanced>summary{display:none}
+.ezero-view[data-ezero-view="call"] #ezeroOneJoinPanel,
+.ezero-view[data-ezero-view="call"] #ezeroAutoPilot,
+.ezero-view[data-ezero-view="call"] #modernCallPanel,
+.ezero-view[data-ezero-view="call"] #ezeroCallSetupSlot{display:block}
+.ezero-view[data-ezero-view="friends"] #ezeroContactFirstDock{display:block}
+@media(max-width:420px){
+ .ezero-home-profile{padding:8px}
+ .ezero-home-profile-button{min-height:54px}
+ .ezero-home-avatar{flex-basis:42px;width:42px;height:42px}
+ .ezero-home-friends{min-height:46px}
+}
