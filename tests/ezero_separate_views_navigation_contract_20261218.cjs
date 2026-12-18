@@ -6,23 +6,34 @@ const js=fs.readFileSync("js/ezero_separate_views_navigation_v1_20261218.js","ut
 const css=fs.readFileSync("css/ezero_separate_views_navigation_v1_20261218.css","utf8");
 const routes=["home","call","friends","chat","voice","qr","profile","history","security","offline","settings"];
 for(const route of routes)assert.ok(js.includes('["'+route+'"'),"missing route "+route);
-for(const id of ["ezeroPeopleHub","ezeroFriendSavePanel","ezeroContactFirstDock","modernChatPanel","modernVoicePanel","ezeroProfileEditor","ezeroEvidencePanel","modernOfflinePanel","secureAdvanced","ezeroOneJoinPanel","modernCallPanel"])
+for(const id of ["ezeroPeopleHub","ezeroContactFirstDock","modernChatPanel","modernVoicePanel","ezeroProfileEditor","ezeroEvidencePanel","modernOfflinePanel","secureAdvanced","ezeroOneJoinPanel","modernCallPanel","ezeroAutoPilot","ezeroCallSetupSlot"])
  assert.ok(js.includes('"'+id+'"'),"existing feature node not routed: "+id);
 assert.ok(js.includes("appendChild(node)"),"must move original DOM nodes rather than clone them");
-assert.ok(js.includes("stopImmediatePropagation"),"home shortcuts must avoid duplicate legacy actions");
-assert.ok(js.includes("MutationObserver"),"incoming call panels must route into visible call/friend screen");
+assert.ok(js.includes("moveNode(\"qr\",identityQrSection)"),"QR view must host the active identity QR workflow");
+assert.ok(js.includes('put("call",["ezeroOneJoinPanel"'),"call invite QR must remain in Calls, not Add Friend");
+assert.ok(!/put\("qr",\["ezeroOneJoinPanel/.test(js),"do not place incoming-call QR in the Add Friend view");
+assert.ok(js.includes('put("friends",["ezeroContactFirstDock","ezeroPeopleHub"'),"Friends view must own the saved-friends dock and people hub");
+assert.ok(js.includes('put("profile",["ezeroProfileEditor"])'),"Profile must have its own screen");
+assert.ok(js.includes('put("security",["ezeroEvidencePanel"])'),"Security must have its own screen");
+assert.ok(js.includes('put("offline",["modernOfflinePanel"])'),"Offline must have its own screen");
+assert.ok(js.includes('put("chat",["modernChatPanel"])')&&js.includes('put("voice",["modernVoicePanel"])'),"Chat and Voice must have dedicated panels");
+assert.ok(js.includes('views.home.appendChild(homeProfile)'),"Home must display a compact profile identity card");
+assert.ok(js.includes('id="ezeroHomeFriends"'),"Home must have a direct My Friends action");
+assert.ok(js.includes('data-modern-select="'+type+'"'),"Home call actions must use the existing feature buttons");
+assert.ok(js.includes('moveNode("call",node)'),"incoming trusted call UI must be moved into Calls");
+assert.ok(js.includes('v.hidden=(k!==id)'),"navigation must show only the selected view");
+assert.ok(js.includes('v.hidden=(k!=="history")'),"History must show its dedicated view");
+assert.ok(js.includes('views.history'),"History must have a dedicated screen");
+assert.ok(js.includes('optionsShell.remove()'),"empty legacy profile/friends wrapper must be removed after moving live panels");
+assert.ok(js.includes("MutationObserver"),"late incoming call UI must be watched");
 assert.ok(!js.includes("scrollIntoView"),"navigation must not scroll-jump");
 assert.ok(!/localStorage\.(removeItem|clear)\(/.test(js),"navigation must not clear saved identity/friends");
 assert.ok(!/getUserMedia|RTCPeerConnection|openOwnerInbox|setFriendTrust/.test(js),"navigation must not start media/signaling/trust");
 assert.ok(!/resetSavedFriends|ezero_secure_connect_staging_fingerprints/.test(js),"navigation must not trigger reset or alter friend storage");
-assert.ok(html.includes('ezero_separate_views_navigation_v1_20261218.css'));
-assert.ok(html.includes('ezero_separate_views_navigation_v1_20261218.js'));
-assert.ok(html.indexOf('ezero_saved_friends_reset_staging_v0_1.js')<html.indexOf('ezero_separate_views_navigation_v1_20261218.js'));
+assert.ok(html.includes("ezero_separate_views_navigation_v1_20261218.css"));
+assert.ok(html.includes("ezero_separate_views_navigation_v1_20261218.js"));
+assert.ok(html.indexOf("ezero_saved_friends_reset_staging_v0_1.js")<html.indexOf("ezero_separate_views_navigation_v1_20261218.js"));
 assert.ok(css.includes(".ezero-view[hidden]{display:none!important}"));
-console.log("E-ZERO separate-view navigation contract: PASS");
-
-assert.ok(js.includes('if(id==="chat"||id==="voice")'),"Chat and Voice routes must reveal their existing hidden panels");
-assert.ok(js.includes("if(panel)panel.hidden=false"),"dedicated Chat/Voice views must not remain blank");
-assert.ok(js.includes('views.history.appendChild(hub)'),"Call History must use its own view, not the Friends view");
-assert.ok(js.includes('v.hidden=(k!=="history")'),"Call History route must show a dedicated screen");
-assert.ok(css.includes('.ezero-view[data-ezero-view="home"] .modern-feature-grid'),"Home must show a compact call-only action grid");
+assert.ok(css.includes(".ezero-home-profile"),"Home identity card must have dedicated responsive styling");
+assert.ok(css.includes(".ezero-home-friends"),"Home My Friends action must have dedicated styling");
+console.log("E-ZERO separate-view navigation contract v2: PASS");
