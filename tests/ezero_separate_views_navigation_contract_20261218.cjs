@@ -19,6 +19,7 @@ assert.ok(js.includes('put("offline",["modernOfflinePanel"])'),"Offline must hav
 assert.ok(js.includes('put("chat",["modernChatPanel"])')&&js.includes('put("voice",["modernVoicePanel"])'),"Chat and Voice must have dedicated panels");
 assert.ok(js.includes('views.home.appendChild(homeProfile)'),"Home must display a compact profile identity card");
 assert.ok(js.includes('friendsButton.id="ezeroHomeFriends"'),"Home must have a direct My Friends action");
+assert.ok(js.includes("ezeroHomeIdentity")&&js.includes("fingerprint.slice(0,16)"),"Home must show a clearly labeled short local identity fingerprint");
 assert.ok(js.includes('data-modern-select="'+type+'"'),"Home call actions must use the existing feature buttons");
 assert.ok(js.includes('moveNode("call",node)'),"incoming trusted call UI must be moved into Calls");
 assert.ok(js.includes('v.hidden=(k!==id)'),"navigation must show only the selected view");
