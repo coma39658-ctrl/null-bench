@@ -1,0 +1,10 @@
+"use strict";
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+const js=fs.readFileSync("js/ezero_ui_runtime_diagnostic_readonly_20261218.js","utf8");
+assert.ok(js.includes('panel.style.pointerEvents="none"'),"diagnostic overlay must pass mobile taps through");
+assert.ok(js.includes('pointer-events:auto'),"only the diagnostic close button may receive pointer input");
+assert.ok(js.includes('document.addEventListener("pointerdown",noteInput,true)'),"real pointer/touch target must be observed");
+assert.ok(js.includes('document.addEventListener("touchstart",noteInput,{capture:true,passive:true})'),"touchstart must be observed passively");
+assert.ok(!/localStorage|indexedDB|getUserMedia|RTCPeerConnection|fetch\(/.test(js),"diagnostic must remain read-only and must not access identity, media or network");
+console.log("E-ZERO diagnostic mobile touch pass-through contract: PASS");

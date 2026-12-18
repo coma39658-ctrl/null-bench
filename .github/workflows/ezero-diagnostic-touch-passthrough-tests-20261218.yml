@@ -1,0 +1,26 @@
+name: E-ZERO diagnostic mobile touch pass-through
+on:
+  pull_request:
+    paths:
+      - "js/ezero_ui_runtime_diagnostic_readonly_20261218.js"
+      - "tests/ezero_diagnostic_touch_passthrough_contract_20261218.cjs"
+      - ".github/workflows/ezero-diagnostic-touch-passthrough-tests-20261218.yml"
+  push:
+    branches:
+      - "ezero-pr266-handshake-timeout-experiment-20261202"
+    paths:
+      - "js/ezero_ui_runtime_diagnostic_readonly_20261218.js"
+      - "tests/ezero_diagnostic_touch_passthrough_contract_20261218.cjs"
+      - ".github/workflows/ezero-diagnostic-touch-passthrough-tests-20261218.yml"
+permissions:
+  contents: read
+jobs:
+  diagnostic-touch-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --check js/ezero_ui_runtime_diagnostic_readonly_20261218.js
+      - run: node tests/ezero_diagnostic_touch_passthrough_contract_20261218.cjs
