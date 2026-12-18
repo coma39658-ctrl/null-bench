@@ -97,3 +97,13 @@ assert.ok(compact.includes('new MutationObserver')&&compact.includes('addEventLi
 assert.ok(!/localStorage\.(removeItem|clear|setItem)\(|getUserMedia|RTCPeerConnection|openOwnerInbox|setFriendTrust|fetch\(/.test(compact),"compact presentation layer must not alter storage, permissions, signaling or calls");
 assert.ok(compactCss.includes(".modern-feature-note{display:none!important}")&&compactCss.includes(".ezero-privacy-details"),"home feature descriptions must be hidden and Privacy copy must have its own section");
 console.log("E-ZERO compact icon-first controls contract: PASS");
+
+const fallbackStart=html.indexOf('<nav id="ezeroStaticFallbackNav"');
+const fallbackEnd=html.indexOf("</nav>",fallbackStart);
+const fallbackNav=html.slice(fallbackStart,fallbackEnd);
+assert.ok(fallbackStart>=0&&fallbackEnd>fallbackStart,"native HTML fallback navigation must exist before JavaScript runs");
+for(const target of ["ezeroUnifiedHeading","ezeroOneJoinPanel","ezeroPeopleHub","ezeroProfileEditor","secureAdvanced"])
+ assert.ok(fallbackNav.includes('href="#'+target+'"'),"fallback link must target a real existing section: "+target);
+assert.ok(js.includes('const staticFallback=$("ezeroStaticFallbackNav")'),"fallback must only be hidden after enhanced route initialization");
+assert.ok(js.indexOf('route("home");')<js.indexOf('if(staticFallback)staticFallback.hidden=true'),"fallback must remain visible if enhanced navigation fails");
+console.log("E-ZERO native HTML navigation fallback contract: PASS");
