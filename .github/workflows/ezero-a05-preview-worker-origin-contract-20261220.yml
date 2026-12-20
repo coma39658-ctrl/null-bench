@@ -1,0 +1,33 @@
+name: E-ZERO a05 isolated Preview Worker-Origin Contract
+
+on:
+  workflow_dispatch:
+    inputs:
+      preview_origin:
+        description: "New dedicated Render Preview origin (HTTPS origin only; no path)"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  static-origin-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout only the isolated contract branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-a05-preview-origin-contract-20261220
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check contract syntax
+        run: node --check tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
+      - name: Verify exact Preview Origin and isolated Worker bindings
+        env:
+          EZERO_PREVIEW_ORIGIN: \${{ inputs.preview_origin }}
+        run: node tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
