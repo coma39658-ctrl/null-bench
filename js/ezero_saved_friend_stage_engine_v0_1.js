@@ -872,6 +872,17 @@
       detail:{peerFingerprint:fp,peerSpki:s.pub,signalType:type,signatureVerified:true}
     }));
   }
+  function assertFriendAccessAllowed(fp) {
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.isBlocked!=="function")
+      throw Error("FRIEND_ACCESS_UNAVAILABLE");
+    try {
+      if(access.isBlocked(fp)!==false)throw Error("FRIEND_BLOCKED");
+    } catch(error) {
+      if(error?.message==="FRIEND_BLOCKED")throw error;
+      throw Error("FRIEND_ACCESS_UNAVAILABLE");
+    }
+  }
   async function parseSignal(type) {
     const raw=$("remoteSignal").value.trim();
     if (!raw || raw.length>145000)throw Error("INVALID_CODE");
@@ -892,8 +903,7 @@
         options.expectedOfferNonce=activeCallChallenge.offerNonce;
       }
       const verified=await api.verifySignedCallChallengeV2(s,options);
-      if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.from_fp)===true)
-        throw Error("FRIEND_BLOCKED");
+      assertFriendAccessAllowed(verified.from_fp);
       if(type==="offer"){
         activeCallChallenge={
           version:2,role:"answerer",callId:verified.call_id,
@@ -915,8 +925,7 @@
     const pub=await crypto.subtle.importKey("spki",spki,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
     if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},pub,fromB64(s.sig),
       te.encode(signedSignalText(s.type,s.sdp,s.issued,s.nonce))))throw Error("BAD_SIGNATURE");
-    if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(s.fp)===true)
-      throw Error("FRIEND_BLOCKED");
+    assertFriendAccessAllowed(s.fp);
     if(expectedPeerFingerprint&&expectedPeerFingerprint!==s.fp)throw Error("FRIEND_ID_MISMATCH");
     if(type==="offer")activeCallChallenge={version:1,role:"answerer",peerFp:s.fp};
     dispatchVerifiedPeer(type,s);
