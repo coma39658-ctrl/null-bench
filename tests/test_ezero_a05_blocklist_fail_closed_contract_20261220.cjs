@@ -183,7 +183,7 @@ test('friend UI treats malformed saved-friend data as unavailable, not empty', (
 });
 
 test('friend UI disables saved-friend calling when storage is unavailable', () => {
-  assert.equal(DOCK_SOURCE.includes('audio.disabled=video.disabled=!person||!peopleReady;'), true);
+  assert.equal(DOCK_SOURCE.includes('audio.disabled=video.disabled=!person||!peopleReady||!accessReady;'), true);
   assert.equal(DOCK_SOURCE.includes('if(savedContacts===null){e.preventDefault();e.stopImmediatePropagation();message("actionError");return;}'), true);
 });
 
