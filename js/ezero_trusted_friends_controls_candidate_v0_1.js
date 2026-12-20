@@ -29,6 +29,9 @@ function unlockRingtone(){
     return ringContext.resume().then(()=>ringContext.state==="running").catch(()=>false);
   }catch(_){return Promise.resolve(false);}
 }
+// Called synchronously from the explicit Save Friend click, before storage/key
+// awaits can consume the browser's transient user activation.
+window.EZERO_TRUSTED_RINGTONE_UNLOCK=unlockRingtone;
 function playBellBurst(){
   if(!ringContext||ringContext.state!=="running")return;
   const base=ringContext.currentTime;
