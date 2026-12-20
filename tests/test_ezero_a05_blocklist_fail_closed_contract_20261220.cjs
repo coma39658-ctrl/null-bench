@@ -31,7 +31,8 @@ function makeHarness(seed = {}, options = {}) {
       return data.has(key) ? data.get(key) : null;
     },
     setItem(key, value) {
-      if (options.failSet) throw new Error('storage write denied');
+      if (options.failSet || options.failSetKey === key)
+        throw new Error('storage write denied');
       data.set(key, String(value));
     },
     removeItem(key) { data.delete(key); }
@@ -152,6 +153,40 @@ test('block preserves other friends and denies only the selected fingerprint', (
   assert.deepEqual(JSON.parse(h.data.get(FRIEND_KEY)), [{ fp: FP_B, name: 'B' }]);
   assert.equal(h.api.isBlocked(FP_A), true);
   assert.equal(h.api.isBlocked(FP_B), false);
+});
+
+test('block remains denied but reports incomplete cleanup when friend storage write fails', () => {
+  const friends = [{ fp: FP_A, name: 'A' }, { fp: FP_B, name: 'B' }];
+  const h = makeHarness({
+    [BLOCK_KEY]: '[]',
+    [FRIEND_KEY]: JSON.stringify(friends)
+  }, { failSetKey: FRIEND_KEY });
+  assert.equal(h.api.block(FP_A), false,
+    'Block must not report full success when saved-friend cleanup fails');
+  assert.equal(h.api.isBlocked(FP_A), true,
+    'The already-written deny-list entry must remain active');
+  assert.equal(h.api.isBlocked(FP_B), false,
+    'The other friend must remain unaffected');
+  assert.deepEqual(JSON.parse(h.data.get(FRIEND_KEY)), friends,
+    'Failed cleanup must not corrupt the saved-friend list');
+  assert.equal(h.events.some(event =>
+    event.type === 'ezero:friend-access-updated' &&
+    event.detail?.action === 'blocked-cleanup-failed'), true,
+    'The UI must be notified to clear any now-blocked selection');
+});
+
+test('delete does not report success when saved-friend storage write fails', () => {
+  const friends = [{ fp: FP_A, name: 'A' }, { fp: FP_B, name: 'B' }];
+  const h = makeHarness({
+    [BLOCK_KEY]: '[]',
+    [FRIEND_KEY]: JSON.stringify(friends)
+  }, { failSetKey: FRIEND_KEY });
+  assert.equal(h.api.remove(FP_A), false,
+    'Delete must report failure if the storage write cannot be verified');
+  assert.deepEqual(JSON.parse(h.data.get(FRIEND_KEY)), friends,
+    'The original friend list must remain intact after a failed write');
+  assert.equal(h.events.length, 0,
+    'A failed delete must not emit a success event');
 });
 
 test('a05 page loads Blocklist API before saved-friend engine and dock', () => {
