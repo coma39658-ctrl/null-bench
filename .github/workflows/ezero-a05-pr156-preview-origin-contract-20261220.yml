@@ -1,0 +1,30 @@
+name: E-ZERO a05 PR156 Preview Origin Contract
+
+on:
+  push:
+    branches:
+      - ezero-a05-pr156-origin-contract-deployed-source-20261220
+    paths:
+      - 'tests/ezero_a05_pr156_preview_origin_contract_20261220.cjs'
+      - '.github/workflows/ezero-a05-pr156-preview-origin-contract-20261220.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  pr156-static-origin-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated contract branch
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax check
+        run: node --check tests/ezero_a05_pr156_preview_origin_contract_20261220.cjs
+      - name: Run PR156 static-only origin contract
+        run: node tests/ezero_a05_pr156_preview_origin_contract_20261220.cjs
