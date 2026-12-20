@@ -109,9 +109,12 @@ test('Add Friend only opens the name form after verified permanent QR data', () 
   assert.match(QR, /if\(!pendingFriend\)/);
 });
 
-test('Add Friend rejects self, blocked peers, blank names and unreadable storage', () => {
+test('Add Friend rejects self, blocked peers, missing Blocklist API, blank names and unreadable storage', () => {
   assert.match(QR, /local\.fingerprint===verified\.fingerprint\)throw Error\("SELF_ID"\)/);
-  assert.match(QR, /EZERO_FRIEND_ACCESS\?\.isBlocked\?\.\(verified\.fingerprint\)===true/);
+  assert.match(QR, /const access=window\.EZERO_FRIEND_ACCESS/);
+  assert.match(QR, /!access\|\|typeof access\.isBlocked!=="function"\|\|access\.isBlocked\(verified\.fingerprint\)!==false/);
+  assert.match(QR, /throw Error\("FRIEND_ACCESS_UNAVAILABLE"\)/);
+  assert.match(QR, /"FRIEND_ACCESS_UNAVAILABLE"/);
   assert.match(QR, /if\(!clean\)throw Error\("FRIEND_NAME_REQUIRED"\)/);
   assert.match(QR, /catch\(_\)\{throw Error\("FRIEND_STORE_UNAVAILABLE"\);\}/);
   assert.match(QR, /throw Error\("BAD_FRIEND_STORE"\)/);
