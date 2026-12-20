@@ -181,7 +181,6 @@ function paint(){
   if(!peopleReady)selected=null;
   if(peopleReady&&selected&&!people.some(x=>x.fp===selected))selected=null;
   const safePeople=peopleReady?people:[];
-  const person=safePeople.find(x=>x.fp===selected);
   heading.textContent=tr("head");toggle.textContent=tr("select");
   sideTitle.textContent=tr("select");close.textContent="✕";
   search.placeholder=tr("search");search.setAttribute("aria-label",tr("search"));
@@ -206,12 +205,15 @@ function paint(){
   fresh.textContent=tr("fresh");
   freshAudio.textContent=tr("freshAudio");
   freshVideo.textContent=tr("freshVideo");
-  audio.disabled=video.disabled=!person||!peopleReady;
+  audio.disabled=video.disabled=!person||!peopleReady||!accessReady;
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
   const access=window.EZERO_FRIEND_ACCESS;
   const blocked=access&&typeof access.listBlocked==="function"?access.listBlocked():null;
+  const accessReady=Array.isArray(blocked);
+  if(!accessReady||(selected&&blocked.includes(selected)))selected=null;
+  const person=safePeople.find(x=>x.fp===selected);
   if(!Array.isArray(blocked)){
     const error=el("small");error.textContent=tr("actionError");blockedList.append(error);
   }else if(!blocked.length){
@@ -228,9 +230,9 @@ function paint(){
     row.append(hint,undo);blockedList.append(row);
   }
   const query=search.value.trim().toLocaleLowerCase();
-  const found=safePeople.filter(x=>
-    x.name.toLocaleLowerCase().includes(query)||
-    x.profileName.toLocaleLowerCase().includes(query));
+  const found=safePeople.filter(x=>(!accessReady||!blocked.includes(x.fp))&&
+    (x.name.toLocaleLowerCase().includes(query)||
+    x.profileName.toLocaleLowerCase().includes(query)));
   list.replaceChildren();
   if(!peopleReady){
     const error=el("p");error.className="ezero-contact-empty";
