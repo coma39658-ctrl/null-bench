@@ -181,6 +181,11 @@ function paint(){
   if(!peopleReady)selected=null;
   if(peopleReady&&selected&&!people.some(x=>x.fp===selected))selected=null;
   const safePeople=peopleReady?people:[];
+  const access=window.EZERO_FRIEND_ACCESS;
+  const blocked=access&&typeof access.listBlocked==="function"?access.listBlocked():null;
+  const accessReady=Array.isArray(blocked);
+  if(!accessReady||(selected&&blocked.includes(selected)))selected=null;
+  const person=safePeople.find(x=>x.fp===selected);
   heading.textContent=tr("head");toggle.textContent=tr("select");
   sideTitle.textContent=tr("select");close.textContent="✕";
   search.placeholder=tr("search");search.setAttribute("aria-label",tr("search"));
@@ -209,11 +214,6 @@ function paint(){
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
-  const access=window.EZERO_FRIEND_ACCESS;
-  const blocked=access&&typeof access.listBlocked==="function"?access.listBlocked():null;
-  const accessReady=Array.isArray(blocked);
-  if(!accessReady||(selected&&blocked.includes(selected)))selected=null;
-  const person=safePeople.find(x=>x.fp===selected);
   if(!Array.isArray(blocked)){
     const error=el("small");error.textContent=tr("actionError");blockedList.append(error);
   }else if(!blocked.length){
