@@ -1,0 +1,31 @@
+name: E-ZERO a05 Isolated Blocklist Safety Tests
+
+on:
+  push:
+    branches:
+      - ezero-a05-isolated-staging-safety-20261220
+    paths:
+      - "tests/test_ezero_a05_blocklist_fail_closed_contract_20261220.cjs"
+      - "js/ezero_friend_blocklist_v0_1.js"
+      - "js/ezero_saved_friend_stage_engine_v0_1.js"
+      - ".github/workflows/ezero-a05-blocklist-safety-tests-20261220.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  blocklist-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated safety branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-a05-isolated-staging-safety-20261220
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run fake-storage Blocklist contract tests
+        run: node tests/test_ezero_a05_blocklist_fail_closed_contract_20261220.cjs
