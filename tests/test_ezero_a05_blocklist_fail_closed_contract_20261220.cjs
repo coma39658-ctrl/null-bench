@@ -204,6 +204,38 @@ test('saved-friend UI hides blocked contacts and disables calls when Blocklist i
     'Blocked contacts must not remain selectable in the saved-friend list');
 });
 
+
+test('friend dock initializes Blocklist and selected person before first paint reads them', () => {
+  function node() {
+    return {
+      hidden: false, dataset: {}, children: [], value: '',
+      append(...items) { this.children.push(...items); },
+      replaceChildren(...items) { this.children = [...items]; },
+      setAttribute() {}, addEventListener() {}, focus() {},
+      contains() { return false; },
+      querySelector() { return null; }
+    };
+  }
+  const root = node();
+  const featureGrid = node();
+  const document = {
+    documentElement: { lang: 'en' },
+    getElementById(id) { return id === 'ezeroContactFirstDock' ? root : null; },
+    querySelector() { return featureGrid; },
+    createElement() { return node(); },
+    addEventListener() {}, dispatchEvent() { return true; }
+  };
+  const window = {
+    EZERO_FRIEND_ACCESS: { listBlocked() { return []; } },
+    addEventListener() {}
+  };
+  const localStorage = { getItem() { return null; }, setItem() {} };
+  assert.doesNotThrow(() => vm.runInNewContext(DOCK_SOURCE, {
+    window, document, localStorage, console
+  }, { timeout: 1000 }),
+  'Initial paint must not throw when there are no saved friends');
+});
+
 const failed = cases.filter(item => item.status === 'FAIL');
 for (const item of cases) {
   process.stdout.write(item.status + ' ' + item.name +
