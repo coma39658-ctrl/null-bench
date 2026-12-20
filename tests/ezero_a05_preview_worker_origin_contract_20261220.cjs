@@ -76,7 +76,7 @@ const wsOrigins = connectSrc.split(/\s+/).filter(x => /^wss:\/\//i.test(x));
 assert.deepEqual(wsOrigins.sort(), [signalingWs, inboxWs].sort(),
   "CSP must allow only the two dedicated staging Workers");
 
-const workflow = read(".github/workflows/ezero-a05-preview-origin-contract-20261220.yml");
+const workflow = read(".github/workflows/ezero-a05-preview-worker-origin-contract-20261220.yml");
 assert.match(workflow, /workflow_dispatch:/,
   "The gate is manually invoked only after the Preview hostname is assigned");
 assert.doesNotMatch(workflow, /cloudflare\/wrangler-action|wrangler\s+deploy|CLOUDFLARE_API_TOKEN/,
