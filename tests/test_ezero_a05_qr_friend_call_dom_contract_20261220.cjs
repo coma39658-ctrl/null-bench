@@ -96,7 +96,7 @@ test('permanent QR token carries public identity proof, not private key material
   assert.match(QR, /async function verifyToken\(token\)/);
   assert.match(QR, /await verifyProof\(row,parts\[3\]\)/);
   assert.doesNotMatch(QR, /JSON\.stringify\([^)]*privateKey/);
-  assert.match(IDENTITY, /extractable:\s*false|false,\s*\["sign"\]/,
+  assert.match(IDENTITY, /privateKey\.extractable===false/,
     'device private key should be non-extractable');
 });
 
@@ -134,7 +134,7 @@ test('saved-friend Audio and Video controls are present in the main page', () =>
 test('saved-friend call routes selected fingerprint and explicit media mode only', () => {
   assert.match(DOCK, /if\(!api\.prepare\(selected,kind\)\)return message\("busy"\)/);
   assert.match(DOCK, /featureGrid\.querySelector\('\[data-modern-select="'\+kind\+'"\]'\)/);
-  assert.match(DOCK, /if\(!person\|\|!peopleReady\|\|!accessReady\)/);
+  assert.match(DOCK, /audio\.disabled=video\.disabled=!person\|\|!peopleReady\|\|!accessReady;/);
   assert.match(ENGINE, /function assertFriendAccessAllowed\(fp\)/);
   assert.match(ENGINE, /assertFriendAccessAllowed\(verified\.from_fp\)/);
   assert.match(ENGINE, /assertFriendAccessAllowed\(s\.fp\)/);
