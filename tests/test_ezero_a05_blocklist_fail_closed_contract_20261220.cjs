@@ -13,6 +13,14 @@ const FP_A = 'a'.repeat(64);
 const FP_B = 'b'.repeat(64);
 const BLOCK_KEY = 'ezero_secure_connect_blocked_peer_fingerprints_v0_1';
 const FRIEND_KEY = 'ezero_secure_connect_staging_fingerprints_v0_1';
+const PAGE_SOURCE = fs.readFileSync(
+  require('node:path').join(__dirname, '../ezero_trusted_friends_staging_20261106.html'),
+  'utf8'
+);
+const DOCK_SOURCE = fs.readFileSync(
+  require('node:path').join(__dirname, '../js/ezero_contact_first_call_dock_v0_1.js'),
+  'utf8'
+);
 
 function makeHarness(seed = {}, options = {}) {
   const data = new Map(Object.entries(seed));
@@ -120,6 +128,51 @@ test('missing access API is not treated as an unblocked friend', () => {
     'Both signed signal versions must use a mandatory access-control check');
   assert.equal(source.split('assertFriendAccessAllowed(').length - 1, 3,
     'The helper must guard both v2 and v1 verified signal paths');
+});
+
+
+test('delete removes only the selected saved friend', () => {
+  const friends = [{ fp: FP_A, name: 'A' }, { fp: FP_B, name: 'B' }];
+  const h = makeHarness({
+    [BLOCK_KEY]: '[]',
+    [FRIEND_KEY]: JSON.stringify(friends)
+  });
+  assert.equal(h.api.remove(FP_A), true);
+  assert.deepEqual(JSON.parse(h.data.get(FRIEND_KEY)), [{ fp: FP_B, name: 'B' }]);
+  assert.equal(h.api.isBlocked(FP_B), false);
+});
+
+test('block preserves other friends and denies only the selected fingerprint', () => {
+  const friends = [{ fp: FP_A, name: 'A' }, { fp: FP_B, name: 'B' }];
+  const h = makeHarness({
+    [BLOCK_KEY]: '[]',
+    [FRIEND_KEY]: JSON.stringify(friends)
+  });
+  assert.equal(h.api.block(FP_A), true);
+  assert.deepEqual(JSON.parse(h.data.get(FRIEND_KEY)), [{ fp: FP_B, name: 'B' }]);
+  assert.equal(h.api.isBlocked(FP_A), true);
+  assert.equal(h.api.isBlocked(FP_B), false);
+});
+
+test('a05 page loads Blocklist API before saved-friend engine and dock', () => {
+  const blocklist = PAGE_SOURCE.indexOf('js/ezero_friend_blocklist_v0_1.js');
+  const engine = PAGE_SOURCE.indexOf('js/ezero_saved_friend_stage_engine_v0_1.js');
+  const dock = PAGE_SOURCE.indexOf('js/ezero_contact_first_call_dock_v0_1.js');
+  assert.ok(blocklist >= 0, 'Blocklist module must be loaded by the actual a05 page');
+  assert.ok(engine >= 0 && blocklist < engine,
+    'Blocklist API must load before signed saved-friend signaling');
+  assert.ok(dock >= 0 && blocklist < dock,
+    'Blocklist API must load before the friend-management UI');
+});
+
+test('friend UI does not show unreadable Blocklist as an empty blocked list', () => {
+  assert.equal(DOCK_SOURCE.includes('listBlocked?.()||[]'), false,
+    'A null Blocklist state must be displayed as an error, not an empty list');
+});
+
+test('friend UI does not silently show unreadable saved-friend storage as empty', () => {
+  assert.equal(DOCK_SOURCE.includes('catch(_){return[];}'), false,
+    'Storage read failure must be distinguishable from a genuinely empty friend list');
 });
 
 const failed = cases.filter(item => item.status === 'FAIL');
