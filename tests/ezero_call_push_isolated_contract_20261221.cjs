@@ -19,6 +19,7 @@ const checks = [
   ["service worker handles notification clicks", /addEventListener\(["']notificationclick["']/.test(sw)],
   ["secure app registers a push worker", /serviceWorker\.register\(/.test(app + pushClient)],
   ["friend save event is emitted after verified local save", /ezero:friend-local-saved/.test(friendSave)],
+  ["verified friend save automatically starts foreground inbox", /addEventListener\(["\x27]ezero:friend-local-saved["\x27]/.test(foreground) && /openOwnerInbox\(\)\.catch/.test(foreground)],
   ["incoming call UI retains explicit Accept", /id=["']ezeroAutoAccept["']/.test(app)],
   ["foreground inbox does not auto-accept incoming calls", /confirmIncomingVisible/.test(foreground) && !/getUserMedia\(/.test(foreground)],
   ["service worker never requests microphone or camera", !/getUserMedia|mediaDevices|RTCPeerConnection/.test(sw)]
