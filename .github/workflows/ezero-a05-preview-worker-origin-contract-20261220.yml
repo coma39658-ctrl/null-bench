@@ -29,5 +29,5 @@ jobs:
         run: node --check tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
       - name: Verify exact Preview Origin and isolated Worker bindings
         env:
-          EZERO_PREVIEW_ORIGIN: \${{ inputs.preview_origin }}
+          EZERO_PREVIEW_ORIGIN: ${{ inputs.preview_origin }}
         run: node tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
