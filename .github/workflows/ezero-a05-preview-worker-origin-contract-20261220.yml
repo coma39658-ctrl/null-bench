@@ -1,6 +1,12 @@
 name: E-ZERO a05 isolated Preview Worker-Origin Contract
 
 on:
+  push:
+    branches:
+      - ezero-a05-preview-origin-contract-20261220
+    paths:
+      - "tests/ezero_a05_preview_worker_origin_contract_20261220.cjs"
+      - ".github/workflows/ezero-a05-preview-worker-origin-contract-20261220.yml"
   workflow_dispatch:
     inputs:
       preview_origin:
@@ -28,6 +34,7 @@ jobs:
       - name: Check contract syntax
         run: node --check tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
       - name: Verify exact Preview Origin and isolated Worker bindings
+        if: github.event_name == 'workflow_dispatch'
         env:
           EZERO_PREVIEW_ORIGIN: ${{ inputs.preview_origin }}
         run: node tests/ezero_a05_preview_worker_origin_contract_20261220.cjs
