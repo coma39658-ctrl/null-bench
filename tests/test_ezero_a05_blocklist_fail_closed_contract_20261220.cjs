@@ -175,6 +175,24 @@ test('friend UI does not silently show unreadable saved-friend storage as empty'
     'Storage read failure must be distinguishable from a genuinely empty friend list');
 });
 
+
+test('friend UI treats malformed saved-friend data as unavailable, not empty', () => {
+  assert.equal(DOCK_SOURCE.includes('if(!Array.isArray(saved)||saved.length>500)return null;'), true);
+  assert.equal(DOCK_SOURCE.includes('catch(_){return null;}'), true);
+  assert.equal(DOCK_SOURCE.includes('if(!peopleReady){'), true);
+});
+
+test('friend UI disables saved-friend calling when storage is unavailable', () => {
+  assert.equal(DOCK_SOURCE.includes('audio.disabled=video.disabled=!person||!peopleReady;'), true);
+  assert.equal(DOCK_SOURCE.includes('if(savedContacts===null){e.preventDefault();e.stopImmediatePropagation();message("actionError");return;}'), true);
+});
+
+test('friend UI displays Blocklist storage uncertainty as an error', () => {
+  assert.equal(DOCK_SOURCE.includes('const blocked=access&&typeof access.listBlocked==="function"?access.listBlocked():null;'), true);
+  assert.equal(DOCK_SOURCE.includes('if(!Array.isArray(blocked)){'), true);
+  assert.equal(DOCK_SOURCE.includes('listBlocked?.()||[]'), false);
+});
+
 const failed = cases.filter(item => item.status === 'FAIL');
 for (const item of cases) {
   process.stdout.write(item.status + ' ' + item.name +
