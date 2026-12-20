@@ -282,6 +282,19 @@
     state.pendingReceipts.clear();
     try{ws?.close();}catch(_){}
   }
+  // A verified local friend-save is the user's explicit setup action.
+  // Start the foreground inbox automatically after that event; this does not
+  // request media, accept calls, or claim background/push availability.
+  let autoInboxStarting=false;
+  document.addEventListener("ezero:friend-local-saved",event=>{
+    const fp=event.detail?.fp;
+    if(!FP.test(fp||"")||autoInboxStarting||state.owner?.readyState===WebSocket.OPEN)return;
+    autoInboxStarting=true;
+    emit("inbox-starting",{});
+    openOwnerInbox().catch(()=>emit("inbox-unavailable",{reason:"foreground-inbox-unavailable"}))
+      .finally(()=>{autoInboxStarting=false;});
+  });
+
   // No WebSocket or persistent identity initialization happens on page load.
   window.EZERO_TRUSTED_FRIEND_LAB=Object.freeze({
     enabled:ready,
