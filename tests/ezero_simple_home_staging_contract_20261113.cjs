@@ -38,12 +38,12 @@ const checks=[
    const blockIndex=page.indexOf('js/ezero_friend_blocklist_v0_1.js');
    const dockIndex=page.indexOf('js/ezero_contact_first_call_dock_v0_1.js');
    assert.ok(blockIndex>=0&&dockIndex>blockIndex,'blocklist must load before the saved-friend dock');
-   assert.match(friendAccess,/window\\.EZERO_FRIEND_ACCESS=Object\\.freeze/);
-   assert.match(friendAccess,/function block\\(fp\\)/);
-   assert.match(friendAccess,/function unblock\\(fp\\)/);
-   assert.match(contactDock,/window\\.EZERO_FRIEND_ACCESS/);
-   assert.match(contactDock,/updateSelectedAccess\\("block"\\)/);
-   assert.match(contactDock,/updateSelectedAccess\\("remove"\\)/);
+   assert.match(friendAccess,/window\.EZERO_FRIEND_ACCESS=Object\.freeze/);
+   assert.match(friendAccess,/function block\(fp\)/);
+   assert.match(friendAccess,/function unblock\(fp\)/);
+   assert.match(contactDock,/window\.EZERO_FRIEND_ACCESS/);
+   assert.match(contactDock,/updateSelectedAccess\("block"\)/);
+   assert.match(contactDock,/updateSelectedAccess\("remove"\)/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
  ['new JS is referenced',()=>assert.match(page,/js\/ezero_simple_home_staging_20261113\.js/)],
