@@ -61,9 +61,9 @@ assert.ok(page.includes("ezero_trusted_inbox_stage_config_20261106.js"));
 assert.ok(page.includes(inboxUrl), "Page CSP must allow only the intended PR156 inbox endpoint");
 assert.ok(page.includes("wss://ezero-browser-signaling-pilot.coma39658.workers.dev"),
   "The source page's existing QR/WebRTC signaling endpoint must remain intact before preview build");
-assert.ok(builder.includes('const old_ws = "' + "wss://ezero-browser-signaling-pilot.coma39658.workers.dev" + '"'));
-assert.ok(builder.includes('const new_ws = "' + signalingUrl + '"'));
-assert.ok(builder.includes('const new_inbox = "' + inboxUrl + '"'));
+assert.ok(builder.includes('old_ws = "' + "wss://ezero-browser-signaling-pilot.coma39658.workers.dev" + '"'));
+assert.ok(builder.includes('new_ws = "' + signalingUrl + '"'));
+assert.ok(builder.includes('new_inbox = "' + inboxUrl + '"'));
 assert.ok(builder.includes("new_inbox"));
 assert.ok(builder.includes("enabled:true"));
 
