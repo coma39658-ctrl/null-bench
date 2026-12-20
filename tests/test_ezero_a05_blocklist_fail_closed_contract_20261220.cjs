@@ -118,7 +118,7 @@ test('missing access API is not treated as an unblocked friend', () => {
     'Outgoing verification must not turn a missing access API into permission');
   assert.equal(source.includes('function assertFriendAccessAllowed(fp)'), true,
     'Both signed signal versions must use a mandatory access-control check');
-  assert.equal((source.match(/assertFriendAccessAllowed\\(/g) || []).length, 3,
+  assert.equal(source.split('assertFriendAccessAllowed(').length - 1, 3,
     'The helper must guard both v2 and v1 verified signal paths');
 });
 
