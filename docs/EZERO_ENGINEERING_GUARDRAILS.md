@@ -110,3 +110,41 @@ No test gate may be marked PASS without its matching evidence. Use UNKNOWN when 
 ## 11. Operating rule for future reviews
 
 At the start of each review, restate the protected baseline, current SHA, scope, known risks, and whether the work is read-only or a proposed change. Prefer IMPLEMENT NOW only for safe, evidence-backed, reversible work; otherwise classify as DEFER, FUTURE, or REJECT with a reason. Ask for clarification only when a genuinely necessary detail is missing. A general request to improve the product does not authorize a risky deployment or destructive action.
+
+
+## 12. Current audit snapshot — 2026-12-20
+
+This is a dated evidence snapshot, not a permanent claim that the same deployment remains live. Re-check exact SHAs and service versions before every release decision.
+
+### Verified recovery and Worker evidence
+
+- Render service: `ezero-connect-clean-preview-20261120`, service ID `srv-dbvnfpm1egvs73aqr0bg`; observed live deploy `dep-dciodgc9v7es73c0dab0`, branch `ezero-recovery-a05c500-20261218`, source SHA `a05c500531893b5f1b1d94ba4a81d397d0a29742`. Auto-deploy is disabled. This is a staging page, not global production.
+- Trusted Inbox Worker PR261: manual staging deployment on 2026-12-17 succeeded; Worker version `2b1c1740-37d0-462f-a464-ccf1fd958ea4`. Its synthetic live smoke passed both allowed Origins, authenticated ECDSA owner handshake, active-tab invitation delivery/receipt, replay rejection, cooldown, offline response, and trust revocation. This proves the isolated Worker path under synthetic tests, not physical phone ringing.
+- Trusted Inbox is foreground-only: owner page must remain open/connected; offline recipient returns `RECIPIENT_OFFLINE`; no offline call queue or push delivery exists.
+- PR266 browser-signaling Worker: the a05 page config points to `ezero-browser-signaling-pr266-staging-20261206`. The recorded 2026-12-06 deployment attempt failed at Cloudflare authentication (errors 10000 / 9109); health and synthetic relay steps were skipped. No later successful PR266 manual deployment was found in the reviewed workflow history. Treat this endpoint as UNKNOWN/UNVERIFIED until a staging-only deployment and live health/origin/synthetic relay checks pass.
+- The PR261 Trusted Inbox Worker and PR266 WebRTC signaling Worker are separate services. A passing inbox test does not prove the WebRTC signaling endpoint is deployed or working.
+
+### Confirmed source gaps and user-data hazards
+
+- The a05 page loads `ezero_contact_first_call_dock_v0_1.js`, which calls `window.EZERO_FRIEND_ACCESS`, but does not load the existing `js/ezero_friend_blocklist_v0_1.js` module. Block/delete/unblock controls therefore fail closed when the API is absent. A focused draft fix is tracked in PR #306; it is not merged or deployed.
+- The a05 page contains a visible `resetSavedFriends` control. It clears only this browser's saved-friend list/fingerprint records after confirmation; it does not clear device identity, profile, call history, block list, or calling system. Do not use it during recovery or phone testing.
+- Call history is opt-in and local: only genuinely connected completed-call metadata is retained for 10 minutes, with a maximum of 40 entries. Audio, video, photos, chat, SDP, IP addresses, and invitations are not stored by this history feature. Missed calls cannot be reliably recorded until incoming-call delivery is implemented and evidenced.
+- The WebRTC engine configures only an optional Cloudflare STUN server when the user enables the relevant control; no TURN server is configured in the reviewed a05 source. Cross-carrier/NAT connectivity may therefore fail. Do not alter STUN/TURN without explicit approval and privacy review.
+- The a05 page includes 31 deferred script references. Static inspection found several scoped MutationObservers and timers, but no touch/pointer event listeners in the reviewed page modules. This does not prove a performance defect; profile on a real phone before attributing the earlier frozen UI to any one script.
+- A `service-worker.js` file exists, but the a05 page does not register it and the reviewed page/source has no Push API subscription or push-event handling. No native Android or iOS project was found in the reviewed repository tree. Background/locked-screen calling is therefore not implemented/proven in this source baseline.
+
+### Public website and release boundary
+
+- The current `main` homepage E-ZERO button points to `/ezero-connect.html`, not the verified a05 Secure Connect page. PR #304 proposes changing the link to a05 but remains open/unmerged in this snapshot. Do not describe the public homepage as restored until the PR is reviewed, merged, and the public page is checked.
+- Engineering policy PR #305 and blocklist wiring PR #306 are drafts. Their contents are proposed; they do not change the live Render page until separately reviewed, merged to the intended recovery branch, and manually deployed.
+- The user's reported 2026-12-16 two-phone audio test is historical user/device evidence: second phone rang, two-way audio was heard, and the call was manually ended. It is not a fresh test of the current deployment or of background calling.
+
+### Required next gates
+
+1. Keep a05 untouched as the recovery reference; do not press the visible reset control.
+2. Review and run the PR #306 static/build contract before any staging rollout; then perform per-friend block, unblock, delete, and re-add tests on two real phones.
+3. Obtain explicit approval before manually deploying the isolated PR266 staging signaling Worker; if approved, verify exact Worker version, health, allowed/invalid Origin gates, synthetic two-peer relay, and then real two-phone audio/video.
+4. Implement native Android push/call integration only after the foreground saved-friend route is stable; then test locked screen, background, Doze/battery restrictions, denied notification permission, offline, and force-stop states separately.
+5. Keep iOS PushKit/CallKit as a separate platform gate requiring a physical iPhone.
+6. Do not extend call-history retention or enable telemetry/recording without a documented privacy/retention decision and applicable Saudi PDPL review.
+7. Run multi-network/cross-carrier tests; any TURN decision requires a separate privacy, IP-exposure, and cost review.
