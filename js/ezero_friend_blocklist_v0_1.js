@@ -48,7 +48,10 @@ function removeLocal(fp){
    if(!Array.isArray(source))return false;
    const next=source.filter(x=>x?.fp!==fp);
    localStorage.setItem(FRIENDS,JSON.stringify(next));
-   return true;
+   // Confirm the write actually reached storage before reporting cleanup success.
+   const checkRaw=localStorage.getItem(FRIENDS);
+   const check=JSON.parse(checkRaw);
+   return Array.isArray(check)&&!check.some(x=>x?.fp===fp);
  }catch(_){return false;}
 }
 function block(fp){
@@ -59,14 +62,16 @@ function block(fp){
    if(state.list.length>=LIMIT)return false;
    if(!writeList([fp,...state.list]))return false;
  }
- removeLocal(fp);
+ const friendRemoved=removeLocal(fp);
  try{
    const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
    if(peer?.connected()===true&&peer.peerFingerprint()===fp)
      document.getElementById("hangup")?.click();
  }catch(_){}
- emit(fp,"blocked");
- return true;
+ // The deny-list is already active even if friend-record cleanup failed.
+ // Notify the UI so the blocked contact is immediately removed from selection.
+ emit(fp,friendRemoved?"blocked":"blocked-cleanup-failed");
+ return friendRemoved;
 }
 function unblock(fp){
  if(!FP.test(fp))return false;
