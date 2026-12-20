@@ -271,7 +271,9 @@ async function saveFriend(token,name){
  const local=await store.read();
  if(!local)throw Error("LOCAL_IDENTITY_NOT_SAVED");
  if(local.fingerprint===verified.fingerprint)throw Error("SELF_ID");
- if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.fingerprint)===true)throw Error("FRIEND_BLOCKED");
+ const access=window.EZERO_FRIEND_ACCESS;
+ if(!access||typeof access.isBlocked!=="function"||access.isBlocked(verified.fingerprint)!==false)
+   throw Error("FRIEND_ACCESS_UNAVAILABLE");
  const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
  const contactKey="ezero_secure_connect_staging_fingerprints_v0_1";
@@ -348,7 +350,7 @@ saveFriendButton.addEventListener("click",async()=>{
      "DEVICE_IDENTITY_STORE_NOT_LOADED","STORAGE_UNAVAILABLE","STORAGE_OPEN_FAILED",
      "STORAGE_BLOCKED","STORAGE_TRANSACTION_FAILED","INVALID_DEVICE_IDENTITY",
      "LOCAL_IDENTITY_NOT_SAVED","FRIEND_STORE_UNAVAILABLE","BAD_FRIEND_STORE",
-     "FRIEND_KEY_CHANGED","FRIEND_BLOCKED","FRIEND_NAME_REQUIRED","FRIEND_SAVE_READBACK_FAILED","SELF_ID",
+     "FRIEND_KEY_CHANGED","FRIEND_BLOCKED","FRIEND_ACCESS_UNAVAILABLE","FRIEND_NAME_REQUIRED","FRIEND_SAVE_READBACK_FAILED","SELF_ID",
      "QuotaExceededError","SecurityError","InvalidStateError","NotAllowedError"
    ]);
    const safe=allowed.has(code)?code:"SAVE_FAILED";
