@@ -193,6 +193,17 @@ test('friend UI displays Blocklist storage uncertainty as an error', () => {
   assert.equal(DOCK_SOURCE.includes('listBlocked?.()||[]'), false);
 });
 
+test('saved-friend UI hides blocked contacts and disables calls when Blocklist is unavailable', () => {
+  assert.equal(DOCK_SOURCE.includes('const accessReady=Array.isArray(blocked);'), true,
+    'The UI must distinguish a readable Blocklist from missing or corrupt storage');
+  assert.equal(DOCK_SOURCE.includes('if(!accessReady||(selected&&blocked.includes(selected)))selected=null;'), true,
+    'A selected friend must be cleared when access state is uncertain or blocked');
+  assert.equal(DOCK_SOURCE.includes('audio.disabled=video.disabled=!person||!peopleReady||!accessReady;'), true,
+    'Saved-friend calls must be disabled when Blocklist state cannot be read');
+  assert.equal(DOCK_SOURCE.includes('(!accessReady||!blocked.includes(x.fp))'), true,
+    'Blocked contacts must not remain selectable in the saved-friend list');
+});
+
 const failed = cases.filter(item => item.status === 'FAIL');
 for (const item of cases) {
   process.stdout.write(item.status + ' ' + item.name +
