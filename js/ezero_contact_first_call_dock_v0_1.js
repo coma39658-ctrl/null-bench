@@ -51,20 +51,23 @@ const copy={
 const tr=k=>(copy[document.documentElement.lang]||copy.ur)[k];
 function contacts(){
   try{
-    const saved=JSON.parse(localStorage.getItem(KEY)||"[]");
-    if(!Array.isArray(saved))return[];
+    const raw=localStorage.getItem(KEY);
+    if(raw===null)return[];
+    const saved=JSON.parse(raw);
+    if(!Array.isArray(saved)||saved.length>500)return null;
     const seen=new Set();
-    return saved.slice(0,50).filter(x=>{
+    for(const x of saved){
       if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-         !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
-      seen.add(x.fp);return true;
-    }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
+         !x.name.trim()||x.name.length>40||seen.has(x.fp))return null;
+      seen.add(x.fp);
+    }
+    return saved.slice(0,50).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
       nickname:x.nickname===true,
       avatar:typeof x.avatar==="string"&&x.avatar.length<=12000&&
         /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(x.avatar)?
           x.avatar:""}));
-  }catch(_){return[];}
+  }catch(_){return null;}
 }
 let selected=null,open=false;
 const el=(tag,id,cls)=>{
@@ -166,14 +169,19 @@ function friendAvatar(holder,friend){
   }else holder.textContent=friend?.name?.charAt(0).toLocaleUpperCase()||"?";
 }
 const pickFriend=fp=>{
-  const person=contacts().find(x=>x.fp===fp);
+  const people=contacts();
+  if(!people)return;
+  const person=people.find(x=>x.fp===fp);
   if(!person)return;
   selected=fp;message("");nameEditPanel.hidden=true;paint();showSide(false);
 };
 function paint(){
   const people=contacts();
-  if(selected&&!people.some(x=>x.fp===selected))selected=null;
-  const person=people.find(x=>x.fp===selected);
+  const peopleReady=Array.isArray(people);
+  if(!peopleReady)selected=null;
+  if(peopleReady&&selected&&!people.some(x=>x.fp===selected))selected=null;
+  const safePeople=peopleReady?people:[];
+  const person=safePeople.find(x=>x.fp===selected);
   heading.textContent=tr("head");toggle.textContent=tr("select");
   sideTitle.textContent=tr("select");close.textContent="✕";
   search.placeholder=tr("search");search.setAttribute("aria-label",tr("search"));
@@ -198,13 +206,18 @@ function paint(){
   fresh.textContent=tr("fresh");
   freshAudio.textContent=tr("freshAudio");
   freshVideo.textContent=tr("freshVideo");
-  audio.disabled=video.disabled=!person;
+  audio.disabled=video.disabled=!person||!peopleReady;
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
-  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
-  if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
-  for(const fp of blocked){
+  const access=window.EZERO_FRIEND_ACCESS;
+  const blocked=access&&typeof access.listBlocked==="function"?access.listBlocked():null;
+  if(!Array.isArray(blocked)){
+    const error=el("small");error.textContent=tr("actionError");blockedList.append(error);
+  }else if(!blocked.length){
+    const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);
+  }
+  for(const fp of Array.isArray(blocked)?blocked:[]){
     const row=el("div",null,"ezero-blocked-row");
     const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
@@ -215,13 +228,16 @@ function paint(){
     row.append(hint,undo);blockedList.append(row);
   }
   const query=search.value.trim().toLocaleLowerCase();
-  const found=people.filter(x=>
+  const found=safePeople.filter(x=>
     x.name.toLocaleLowerCase().includes(query)||
     x.profileName.toLocaleLowerCase().includes(query));
   list.replaceChildren();
-  if(!found.length){
+  if(!peopleReady){
+    const error=el("p");error.className="ezero-contact-empty";
+    error.textContent=tr("actionError");list.append(error);
+  }else if(!found.length){
     const p=el("p");p.className="ezero-contact-empty";
-    p.textContent=people.length?tr("pick"):tr("empty");list.append(p);
+    p.textContent=safePeople.length?tr("pick"):tr("empty");list.append(p);
   }
   for(const friend of found){
     const button=el("button",null,"ezero-friend-option");
@@ -261,7 +277,8 @@ function contactCall(kind){
   if(feature)feature.click();
 }
 editName.addEventListener("click",()=>{
-  const friend=contacts().find(x=>x.fp===selected);if(!friend)return;
+  const saved=contacts();if(!Array.isArray(saved))return message("actionError");
+   const friend=saved.find(x=>x.fp===selected);if(!friend)return;
   nameInput.value=friend.name;nameEditPanel.hidden=false;
   nameInput.focus();
 });
@@ -346,7 +363,9 @@ featureGrid.addEventListener("click",e=>{
   if(explicitQrIntent===target.dataset.modernSelect)return;
   const api=window.EZERO_TRUSTED_SAVED_CALL;
   if(api?.isPending?.())return; // already prepared by nearby contact button
-  if(!contacts().length)return; // first QR pairing still works
+  const savedContacts=contacts();
+   if(savedContacts===null){e.preventDefault();e.stopImmediatePropagation();message("actionError");return;}
+   if(!savedContacts.length)return; // first QR pairing still works
   if(!selected){
     e.preventDefault();e.stopImmediatePropagation();message("pick");showSide(true);return;
   }
