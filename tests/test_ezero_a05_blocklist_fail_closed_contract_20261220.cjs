@@ -14,12 +14,18 @@ const FP_B = 'b'.repeat(64);
 const BLOCK_KEY = 'ezero_secure_connect_blocked_peer_fingerprints_v0_1';
 const FRIEND_KEY = 'ezero_secure_connect_staging_fingerprints_v0_1';
 
-function makeHarness(seed = {}) {
+function makeHarness(seed = {}, options = {}) {
   const data = new Map(Object.entries(seed));
   const events = [];
   const storage = {
-    getItem(key) { return data.has(key) ? data.get(key) : null; },
-    setItem(key, value) { data.set(key, String(value)); },
+    getItem(key) {
+      if (options.failGet) throw new Error('storage read denied');
+      return data.has(key) ? data.get(key) : null;
+    },
+    setItem(key, value) {
+      if (options.failSet) throw new Error('storage write denied');
+      data.set(key, String(value));
+    },
     removeItem(key) { data.delete(key); }
   };
   const document = {
@@ -78,6 +84,29 @@ test('wrong-shaped Blocklist storage fails closed', () => {
     'Unexpected storage shape must deny call authorization');
 });
 
+test('invalid entries fail closed without being silently discarded', () => {
+  const raw = JSON.stringify([FP_A, 'not-a-fingerprint']);
+  const h = makeHarness({ [BLOCK_KEY]: raw });
+  assert.equal(h.api.isBlocked(FP_B), true);
+  assert.equal(h.api.block(FP_B), false);
+  assert.equal(h.data.get(BLOCK_KEY), raw);
+});
+
+test('storage read exception fails closed and prevents writes', () => {
+  const h = makeHarness({}, { failGet: true });
+  assert.equal(h.api.isBlocked(FP_A), true);
+  assert.equal(h.api.block(FP_A), false);
+  assert.equal(h.api.unblock(FP_A), false);
+  assert.equal(h.data.has(BLOCK_KEY), false);
+});
+
+test('storage write exception prevents block and unblock success', () => {
+  const h = makeHarness({ [BLOCK_KEY]: JSON.stringify([FP_A]) }, { failSet: true });
+  assert.equal(h.api.block(FP_B), false);
+  assert.equal(h.api.unblock(FP_A), false);
+  assert.equal(h.api.isBlocked(FP_A), true);
+});
+
 test('missing access API is not treated as an unblocked friend', () => {
   const source = fs.readFileSync(
     require('node:path').join(__dirname, '../js/ezero_saved_friend_stage_engine_v0_1.js'),
@@ -87,6 +116,10 @@ test('missing access API is not treated as an unblocked friend', () => {
     'Incoming verification must not turn a missing access API into permission');
   assert.equal(source.includes('EZERO_FRIEND_ACCESS?.isBlocked?.(s.fp)===true'), false,
     'Outgoing verification must not turn a missing access API into permission');
+  assert.equal(source.includes('function assertFriendAccessAllowed(fp)'), true,
+    'Both signed signal versions must use a mandatory access-control check');
+  assert.equal((source.match(/assertFriendAccessAllowed\\(/g) || []).length, 3,
+    'The helper must guard both v2 and v1 verified signal paths');
 });
 
 const failed = cases.filter(item => item.status === 'FAIL');
