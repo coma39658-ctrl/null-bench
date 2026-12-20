@@ -23,7 +23,10 @@ const checks = [
   ["saved friend is automatically trusted after inbox connects", /openOwnerInbox\(\)\.then\(async\(\)=>\s*\{[\s\S]*?await setFriendTrust\(fp,true\)/.test(foreground)],
   ["incoming call UI retains explicit Accept", /id=["']ezeroAutoAccept["']/.test(app)],
   ["foreground inbox does not auto-accept incoming calls", /confirmIncomingVisible/.test(foreground) && !/getUserMedia\(/.test(foreground)],
-  ["service worker never requests microphone or camera", !/getUserMedia|mediaDevices|RTCPeerConnection/.test(sw)]
+  ["service worker never requests microphone or camera", !/getUserMedia|mediaDevices|RTCPeerConnection/.test(sw)],
+  ["friend-save gesture unlocks ringtone before async save work", /EZERO_TRUSTED_RINGTONE_UNLOCK/.test(friendSave) && /EZERO_TRUSTED_RINGTONE_UNLOCK\?\.\(\);[\s\S]*?savingFriend=true/.test(friendSave)],
+  ["trusted incoming call starts ringtone only after visible verified invite", /api\.on\(["']incoming["']/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /startRingtone\(\)/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js"))],
+  ["explicit Accept remains required before opening invite", /const review=button\(t\("review"\)/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /ezeroAutoAccept/.test(app)]
 ];
 
 let failed = 0;
