@@ -291,7 +291,13 @@
     if(!FP.test(fp||"")||autoInboxStarting||state.owner?.readyState===WebSocket.OPEN)return;
     autoInboxStarting=true;
     emit("inbox-starting",{});
-    openOwnerInbox().catch(()=>emit("inbox-unavailable",{reason:"foreground-inbox-unavailable"}))
+    openOwnerInbox().then(async()=>{
+      // Saving a verified friend is also the user's explicit trust choice.
+      // Persist that exact fingerprint in the inbox Worker before reporting
+      // readiness; failure remains visible and never grants a false success.
+      await setFriendTrust(fp,true);
+      emit("friend-inbox-ready",{fp});
+    }).catch(()=>emit("inbox-unavailable",{reason:"foreground-inbox-unavailable"}))
       .finally(()=>{autoInboxStarting=false;});
   });
 
