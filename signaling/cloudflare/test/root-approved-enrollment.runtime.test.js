@@ -114,6 +114,21 @@ describe("Root-approved Android enrollment Worker — workerd runtime", () => {
   });
 
 
+  it("atomically allows twenty requests and rejects the twenty-first for one client IP", async () => {
+    const id = env.ENROLLMENT.idFromName("rate-limit-runtime-" + crypto.randomUUID());
+    const stub = env.ENROLLMENT.get(id);
+    const outcomes = await runInDurableObject(stub, async (instance) => {
+      const request = new Request(endpoint("/rate-limit-test"), {
+        headers: { "X-Client-IP": "198.51.100.44" }
+      });
+      const results = [];
+      for (let i = 0; i < 21; i++) results.push(await instance.rateLimit(request));
+      return results;
+    });
+    expect(outcomes.filter(Boolean)).toHaveLength(20);
+    expect(outcomes[20]).toBe(false);
+  });
+
   it("accepts a valid P-256 device proof and atomically advances the challenge", async () => {
     const result = await invokeDeviceProof();
     expect(result.status).toBe(200);
