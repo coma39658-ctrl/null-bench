@@ -14,6 +14,9 @@
         android:label="E-ZERO Connect"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
         <activity
             android:name=".QrCameraScanActivity"
             android:exported="false" />
