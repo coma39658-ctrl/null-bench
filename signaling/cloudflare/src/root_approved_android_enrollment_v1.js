@@ -15,7 +15,7 @@ const FP = /^[a-f0-9]{64}$/;
 const ID = /^[A-Za-z0-9_-]{22,64}$/;
 const B64 = /^[A-Za-z0-9_-]+$/;
 const enc = new TextEncoder();
-const CHALLENGE_ORDER = ["challenge_id","nonce","root_fp","owner_id","device_fp","package_name","cert_sha256","capabilities","audience","issued_at","expires_at"];
+const CHALLENGE_ORDER = ["challenge_id","nonce","root_fp","owner_id","device_fp","package_name","cert_sha256","capabilities","client_nonce","audience","issued_at","expires_at"];
 const APPROVAL_ORDER = CHALLENGE_ORDER;
 
 function json(body, status=200) {
