@@ -35,10 +35,18 @@ test("device proof and Root approval use distinct P-256 signature checks",()=>{
  assert.match(worker,/ROOT_SIGNATURE_INVALID/);
 });
 
-test("device proof and Root approval use atomic Durable Object transactions",()=>{
- assert.match(worker,/async submitProof[\s\S]*?storage\.transaction\(tx=>\{/);
- assert.match(worker,/async rootApprove[\s\S]*?storage\.transaction\(tx=>\{/);
- assert.match(worker,/tx\.delete\(key\)/);
+test("rate limit, device proof and Root approval await transactional storage operations",()=>{
+ assert.match(worker,/async rateLimit[\s\S]*?storage\.transaction\(async tx=>\{/);
+ assert.match(worker,/const old=await tx\.get\(key\)/);
+ assert.match(worker,/await tx\.put\(key,\{window_start:windowStart,count:count\+1\}\)/);
+ assert.match(worker,/async submitProof[\s\S]*?storage\.transaction\(async tx=>\{/);
+ assert.match(worker,/const current=await tx\.get\(key\)/);
+ assert.match(worker,/await tx\.put\(key,current\)/);
+ assert.match(worker,/async rootApprove[\s\S]*?storage\.transaction\(async tx=>\{/);
+ assert.match(worker,/const existingDevice=await tx\.get\(deviceKey\)/);
+ assert.match(worker,/await tx\.delete\(key\)/);
+ assert.match(worker,/await tx\.put\(deviceKey/);
+ assert.match(worker,/await tx\.put\("enrollment:"\+enrollmentId/);
  assert.match(worker,/APPROVED_PENDING_FID/);
  assert.match(worker,/CHALLENGE_ALREADY_USED_OR_DEVICE_EXISTS/);
 });
