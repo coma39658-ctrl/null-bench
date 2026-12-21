@@ -5,12 +5,17 @@ import java.io.File
 import java.security.cert.CertificateFactory
 import java.io.ByteArrayInputStream
 import java.util.Base64
+import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
 
 class AndroidAttestationVerifierTest {
-    private val verifier = AndroidAttestationVerifier(revokedSerials = { emptySet() })
+    private val verifier = AndroidAttestationVerifier(
+        revokedSerials = { emptySet() },
+        // The pinned Google fixture's leaf certificate is valid only from Nov 7–21, 2026.
+        now = { Instant.parse("2026-11-10T00:00:00Z") },
+    )
 
     @Test
     fun rejectsMalformedChallengeAndCertificateChain() {
@@ -67,9 +72,10 @@ class AndroidAttestationVerifierTest {
     @Test
     fun rejectsWhenRevocationStatusCannotBeObtained() {
         val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
-        val failClosed = AndroidAttestationVerifier(revokedSerials = {
-            throw IllegalStateException("revocation source unavailable")
-        })
+        val failClosed = AndroidAttestationVerifier(
+            revokedSerials = { throw IllegalStateException("revocation source unavailable") },
+            now = { Instant.parse("2026-11-10T00:00:00Z") },
+        )
         val result = failClosed.verify(
             fixtureRequest(fixture),
             AndroidAttestationVerifier.Policy(
