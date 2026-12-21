@@ -148,10 +148,10 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     const ip=request.headers.get("X-Client-IP")||"unknown";
     const key="rate:"+await sha(enc.encode(ip));
     const now=Date.now(), windowStart=Math.floor(now/60_000)*60_000;
-    return this.ctx.storage.transaction(tx=>{
-      const old=tx.get(key),count=old?.window_start===windowStart?old.count:0;
+    return this.ctx.storage.transaction(async tx=>{
+      const old=await tx.get(key),count=old?.window_start===windowStart?old.count:0;
       if(count>=20)return false;
-      tx.put(key,{window_start:windowStart,count:count+1});return true;
+      await tx.put(key,{window_start:windowStart,count:count+1});return true;
     });
   }
   async scheduleChallengeCleanup(expiresAt) {
@@ -216,11 +216,11 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     if(!sig||sig.length!==64||!spki)return json({error:"BAD_DEVICE_PROOF"},400);
     let valid=false;try{valid=await verifyP256(spki,sig,canonical("EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1",c,CHALLENGE_ORDER));}catch{}
     if(!valid)return json({error:"DEVICE_PROOF_INVALID"},403);
-    const changed=await this.ctx.storage.transaction(tx=>{
-      const current=tx.get(key);
+    const changed=await this.ctx.storage.transaction(async tx=>{
+      const current=await tx.get(key);
       if(!current||current.status!=="AWAITING_DEVICE_PROOF"||Number(current.challenge.expires_at)<=Date.now())return false;
       current.status="AWAITING_ROOT_APPROVAL";current.device_proof=body.device_proof;
-      tx.put(key,current);return true;
+      await tx.put(key,current);return true;
     });
     return changed?json({ok:true,status:"AWAITING_ROOT_APPROVAL",challenge_id:c.challenge_id}):json({error:"CHALLENGE_ALREADY_USED"},409);
   }
@@ -238,18 +238,19 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     let valid=false;try{valid=await verifyP256(session.root_spki,sig,canonical("EZERO_ROOT_APPROVE_ANDROID_DEVICE_V1",c,APPROVAL_ORDER));}catch{}
     if(!valid)return json({error:"ROOT_SIGNATURE_INVALID"},403);
     const enrollmentId=b64u(crypto.getRandomValues(new Uint8Array(24)));
-    const committed=await this.ctx.storage.transaction(tx=>{
-      const current=tx.get(key);
+    const committed=await this.ctx.storage.transaction(async tx=>{
+      const current=await tx.get(key);
       if(!current||current.status!=="AWAITING_ROOT_APPROVAL"||current.challenge.owner_id!==session.owner_id||
          current.challenge.root_fp!==session.root_fp||Number(current.challenge.expires_at)<=Date.now())return false;
       const deviceKey="device:"+current.challenge.owner_id+":"+current.challenge.device_fp;
-      if(tx.get(deviceKey)?.status==="ACTIVE"||tx.get(deviceKey)?.status==="APPROVED_PENDING_FID")return false;
-      tx.delete(key);
-      tx.put(deviceKey,{enrollment_id:enrollmentId,owner_id:current.challenge.owner_id,root_fp:current.challenge.root_fp,
+      const existingDevice=await tx.get(deviceKey);
+      if(existingDevice?.status==="ACTIVE"||existingDevice?.status==="APPROVED_PENDING_FID")return false;
+      await tx.delete(key);
+      await tx.put(deviceKey,{enrollment_id:enrollmentId,owner_id:current.challenge.owner_id,root_fp:current.challenge.root_fp,
         device_fp:current.challenge.device_fp,device_spki:current.device_spki,package_name:current.challenge.package_name,
         cert_sha256:current.challenge.cert_sha256,capabilities:current.challenge.capabilities,
         approved_at:Date.now(),status:"APPROVED_PENDING_FID"});
-      tx.put("enrollment:"+enrollmentId,{owner_id:current.challenge.owner_id,device_fp:current.challenge.device_fp,
+      await tx.put("enrollment:"+enrollmentId,{owner_id:current.challenge.owner_id,device_fp:current.challenge.device_fp,
         root_fp:current.challenge.root_fp,status:"APPROVED_PENDING_FID"});
       return true;
     });
