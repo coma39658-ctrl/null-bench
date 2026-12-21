@@ -1,0 +1,3 @@
+[submodule "signaling/vendor/android-keyattestation"]
+	path = signaling/vendor/android-keyattestation
+	url = https://github.com/android/keyattestation.git
