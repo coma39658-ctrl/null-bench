@@ -96,7 +96,7 @@ function validInvite(value, kind, origin) {
   return u.origin === origin &&
     u.pathname === "/ezero_trusted_friends_staging_20261106.html" &&
     u.searchParams.size === 1 && u.searchParams.get("mode") === kind &&
-    /^#room=[A-Za-z0-9_-]{32}\\.[A-Za-z0-9_-]{43}$/.test(u.hash);
+    /^#room=[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(u.hash);
 }
 
 export default {
