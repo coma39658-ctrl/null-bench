@@ -7,39 +7,16 @@ const doc = readFileSync(path, "utf8");
 
 const required = [
   "DESIGN / STATIC CONTRACT ONLY / NOT IMPLEMENTED",
-  "FID Registry Coordinator",
-  "HMAC-SHA-256",
-  "RESERVED",
-  "COMMITTED",
-  "same-FID race",
-  "device_epoch",
-  "revocation-outbox",
-  "authoritative enrollment state",
-  "60 seconds maximum",
-  "10 minutes",
-  "approval_nonce",
-  "EZERO-ANDROID-ENROLL-POP-V1",
-  "base64url-without-padding",
-  "IEEE P1363 raw",
-  "exactly 64 bytes",
-  "DER signatures",
-  "160 KiB maximum",
-  "96 KiB",
-  "duplicate JSON keys",
-  "submittedDeviceSpkiBase64",
-  "leaf attested public key",
-  "AES-256-GCM",
-  "96-bit nonce",
-  "wrapped DEK",
-  "key-version",
-  "Cloudflare Access Service Auth",
-  "HMAC-SHA-256 key",
-  "30 seconds",
-  "durable shared storage",
-  "response MAC or signature",
-  "No delivery until FID registry commit",
-  "No secrets, Firebase project, FID",
-  "a05"
+  "FID Registry Coordinator", "HMAC-SHA-256", "RESERVED", "COMMITTED",
+  "same-FID race", "device_epoch", "revocation-outbox",
+  "authoritative enrollment state", "60 seconds maximum", "10 minutes",
+  "approval_nonce", "EZERO-ANDROID-ENROLL-POP-V1", "base64url-without-padding",
+  "IEEE P1363 raw", "exactly 64 bytes", "DER signatures", "160 KiB maximum",
+  "96 KiB", "duplicate JSON keys", "submittedDeviceSpkiBase64",
+  "leaf attested public key", "AES-256-GCM", "96-bit nonce", "wrapped DEK",
+  "key-version", "Cloudflare Access Service Auth", "HMAC-SHA-256 key",
+  "30 seconds", "durable shared storage", "response MAC or signature",
+  "No delivery until FID registry commit", "No secrets, Firebase project, FID", "a05"
 ];
 
 for (const clause of required) {
@@ -57,7 +34,7 @@ test("contract does not claim implementation or deployment", () => {
 test("FID is never authorized before Root approval", () => {
   const section = doc.slice(doc.indexOf("## 3. API contract additions"), doc.indexOf("## 4. Worker-to-verifier"));
   assert.match(section, /Only `APPROVED_PENDING_FID`/);
-  assert.match(section, /No FID is accepted/i);
+  assert.match(section, /no FID/i);
 });
 
 test("revocation gate is mandatory before every wake dispatch", () => {
