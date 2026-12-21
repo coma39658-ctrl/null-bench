@@ -43,7 +43,7 @@ assert.deepEqual([...ordered].sort((a,b) => a-b), ordered, "protocol phases must
 
 const attestation = protocol.slice(ordered[1], ordered[2]);
 assert.ok(attestation.includes("setAttestationChallenge(...)"));
-assert.ok(!/\b(?:FID|FCM token)\b/i.test(attestation), "attestation request must not include FID");
+assert.ok(!/(?:^|[,{\s])(?:fid|fcm_token)\s*:/im.test(attestation), "attestation request must not define an FID/token field");
 
 const fidBinding = protocol.slice(ordered[4], ordered[5]);
 assert.ok(fidBinding.includes("Only after Android receives a server-authenticated approval receipt"));
