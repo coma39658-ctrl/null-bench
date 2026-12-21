@@ -75,3 +75,21 @@ test("canonical approval signs every trust-binding field with deterministic LF e
  assert.equal(bytes.at(-1),10);
  assert.equal(bytes.includes(13),false);
 });
+
+test("request body is bounded while streaming, before full allocation or JSON parsing",()=>{
+ assert.match(worker,/req\.body\?\.getReader\(\)/);
+ assert.match(worker,/total\+=value\.byteLength/);
+ assert.match(worker,/total>MAX_BODY/);
+ assert.match(worker,/reader\.cancel\("body too large"\)/);
+ assert.doesNotMatch(worker,/await req\.text\(\)/);
+});
+
+test("challenge records are cleaned by a Durable Object alarm and earliest expiry is rescheduled",()=>{
+ assert.match(worker,/async scheduleChallengeCleanup\(expiresAt\)/);
+ assert.match(worker,/await this\.ctx\.storage\.setAlarm\(expiresAt\)/);
+ assert.match(worker,/async alarm\(\)/);
+ assert.match(worker,/this\.ctx\.storage\.list\(\{prefix:"challenge:"\}\)/);
+ assert.match(worker,/await this\.ctx\.storage\.delete\(key\)/);
+ assert.match(worker,/await this\.ctx\.storage\.setAlarm\(nextExpiry\)/);
+ assert.match(worker,/await this\.ctx\.storage\.deleteAlarm\(\)/);
+});
