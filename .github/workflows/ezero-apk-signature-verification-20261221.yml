@@ -1,0 +1,59 @@
+name: E-ZERO APK Signature Verification (isolated)
+
+on:
+  push:
+    branches:
+      - ezero-apk-signature-verification-20261221
+    paths:
+      - ".github/workflows/ezero-apk-signature-verification-20261221.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  verify-apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download exact prior staging artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ezero-android-host-debug-staging
+          repository: ${{ github.repository }}
+          run-id: 50817189018
+          github-token: ${{ github.token }}
+          path: artifact
+      - name: Extract APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          find artifact -maxdepth 3 -type f -print
+          APK="$(find artifact -type f -name 'app-debug.apk' -print -quit)"
+          test -n "$APK"
+          mkdir -p verified
+          cp "$APK" verified/app-debug.apk
+          echo "APK_PATH=verified/app-debug.apk" >> "$GITHUB_ENV"
+      - name: Install official Android Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          accept-android-sdk-licenses: true
+          packages: "platform-tools build-tools;35.0.0"
+      - name: Verify APK hash, package, and Android signatures
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$APK_PATH"
+          echo "=== APK SHA-256 ==="
+          sha256sum "$APK"
+          EXPECTED_SHA="90fdd1d8241b1b63477a0d13c07cd425b996d26f63649e9267bf958afac42ca9"
+          ACTUAL_SHA="$(sha256sum "$APK" | awk '{print $1}')"
+          test "$ACTUAL_SHA" = "$EXPECTED_SHA"
+          echo "=== Package identity ==="
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -m1 "^package:"
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -q "name='com.ezero.connect'"
+          echo "=== apksigner verification ==="
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
+          echo "APK_SIGNATURE_VERIFICATION=PASS"
