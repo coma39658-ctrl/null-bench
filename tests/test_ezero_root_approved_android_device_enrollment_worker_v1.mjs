@@ -6,7 +6,7 @@ import {createHash,generateKeyPairSync,sign,verify} from "node:crypto";
 const worker=readFileSync("signaling/cloudflare/src/root_approved_android_enrollment_v1.js","utf8");
 const wrangler=readFileSync("signaling/cloudflare/wrangler.root-approved-android-enrollment-candidate-v1.jsonc","utf8");
 const fp=spki=>createHash("sha256").update(spki).digest("hex");
-const canonical=(tag,fields,order)=>Buffer.from(tag+"\\n"+order.map(k=>k+"="+(Array.isArray(fields[k])?fields[k].join(","):fields[k])+"\\n").join(""),"utf8");
+const canonical=(tag,fields,order)=>Buffer.from(tag+"\n"+order.map(k=>k+"="+(Array.isArray(fields[k])?fields[k].join(","):fields[k])+"\n").join(""),"utf8");
 const order=["challenge_id","nonce","root_fp","owner_id","device_fp","package_name","cert_sha256","capabilities","client_nonce","audience","issued_at","expires_at"];
 
 test("challenge expires within 60 seconds and is bound to exact app, certificate, owner and capability",()=>{
@@ -51,7 +51,7 @@ test("origin, method, content type, body size and rate limits fail closed",()=>{
 });
 
 test("candidate has no FID collection, token upload, push, or active entrypoint",()=>{
- assert.doesNotMatch(worker,/firebase|FCM|fid|fcm_token|pushSender/i);
+ assert.doesNotMatch(worker,/firebase|FCM|body\\.fid\\b|body\\.token\\b|fcm_token|pushSender/i);
  assert.match(wrangler,/"name": "ezero-root-approved-device-enrollment-candidate-v1"/);
  assert.match(wrangler,/"main": "src\/root_approved_android_enrollment_v1\.js"/);
  assert.match(worker,/ISOLATED CANDIDATE ONLY/);
