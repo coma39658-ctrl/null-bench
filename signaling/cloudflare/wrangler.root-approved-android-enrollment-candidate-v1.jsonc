@@ -1,0 +1,11 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-root-approved-device-enrollment-candidate-v1",
+  "main": "src/root_approved_android_enrollment_v1.js",
+  "compatibility_date": "2026-12-21",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [{ "name": "ENROLLMENT", "class_name": "RootApprovedAndroidEnrollment" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["RootApprovedAndroidEnrollment"] }]
+}
