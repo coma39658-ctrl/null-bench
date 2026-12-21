@@ -157,8 +157,10 @@ export default {
         headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
     if (url.pathname === "/v1/dispatch" && request.method === "POST") {
-      if (!env.PUSH_DISPATCH_TOKEN ||
-          !equalSecret(request.headers.get("Authorization")?.replace(/^Bearer\s+/i, ""), env.PUSH_DISPATCH_TOKEN))
+      const authorization = request.headers.get("Authorization") || "";
+      const tokenMatch = /^Bearer ([A-Za-z0-9_-]{32,256})$/.exec(authorization);
+      if (!env.PUSH_DISPATCH_TOKEN || !tokenMatch ||
+          !equalSecret(tokenMatch[1], env.PUSH_DISPATCH_TOKEN))
         return json({ error: "UNAUTHORIZED" }, 401);
       if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY || !env.VAPID_SUBJECT)
         return json({ error: "PUSH_NOT_CONFIGURED" }, 503);
