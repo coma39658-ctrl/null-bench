@@ -89,6 +89,15 @@ function configured(env) {
   return !!(env.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY &&
     env.VAPID_SUBJECT && env.PUSH_DISPATCH_TOKEN);
 }
+function validInvite(value, kind, origin) {
+  if (typeof value !== "string" || value.length > 240) return false;
+  let u;
+  try { u = new URL(value); } catch (_) { return false; }
+  return u.origin === origin &&
+    u.pathname === "/ezero_trusted_friends_staging_20261106.html" &&
+    u.searchParams.size === 1 && u.searchParams.get("mode") === kind &&
+    /^#room=[A-Za-z0-9_-]{32}\\.[A-Za-z0-9_-]{43}$/.test(u.hash);
+}
 
 export default {
   async fetch(request, env) {
@@ -168,13 +177,29 @@ export default {
       try { body = await readJson(request); } catch (e) {
         return json({ error: e.message }, e.message === "BODY_TOO_LARGE" ? 413 : 400);
       }
-      if (!FP.test(body?.fingerprint || "") || !CALL_REF.test(body?.callRef || ""))
+      if (!FP.test(body?.fingerprint || "") || !FP.test(body?.callerFingerprint || "") ||
+          !CALL_REF.test(body?.callRef || "") || !["audio", "video"].includes(body?.kind) ||
+          !validInvite(body?.invite, body.kind, env.PUBLIC_ORIGIN))
         return json({ error: "INVALID_DISPATCH" }, 400);
       const stub = env.PUSH_REGISTRY.get(env.PUSH_REGISTRY.idFromName(body.fingerprint));
       const reserve = await stub.fetch("https://registry.internal/reserve-dispatch", { method: "POST" });
       if (!reserve.ok) return new Response(reserve.body, { status: reserve.status });
+      const pending = await stub.fetch("https://registry.internal/store-pending", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          callRef: body.callRef, callerFingerprint: body.callerFingerprint,
+          kind: body.kind, invite: body.invite
+        })
+      });
+      if (!pending.ok) return new Response(pending.body, { status: pending.status });
       const stored = await stub.fetch("https://registry.internal/subscription");
-      if (!stored.ok) return json({ error: "SUBSCRIPTION_NOT_FOUND" }, 404);
+      if (!stored.ok) {
+        await stub.fetch("https://registry.internal/delete-pending", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callRef: body.callRef })
+        });
+        return json({ error: "SUBSCRIPTION_NOT_FOUND" }, 404);
+      }
       const subscription = await stored.json();
       try {
         const result = await WebPush.send({
@@ -191,10 +216,18 @@ export default {
         });
         if (result.kind === "gone") {
           await stub.fetch("https://registry.internal/revoke-stale", { method: "POST" });
+          await stub.fetch("https://registry.internal/delete-pending", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ callRef: body.callRef })
+          });
           return json({ status: "stale-subscription" }, 410);
         }
         return json({ status: "push-accepted-by-provider" }, 202);
       } catch (_) {
+        await stub.fetch("https://registry.internal/delete-pending", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ callRef: body.callRef })
+        });
         // Never return or log the subscription endpoint, provider response body,
         // VAPID material, or encrypted payload.
         return json({ error: "PUSH_PROVIDER_FAILED" }, 502);
@@ -229,7 +262,8 @@ export class PushRegistry extends DurableObject {
     }
     if (request.method === "POST" && ["/register", "/revoke"].includes(url.pathname)) {
       const body = await request.json().catch(() => null);
-      const action = url.pathname === "/register" ? "register" : "revoke";
+      const action = url.pathname === "/register" ? "register" :
+        url.pathname === "/revoke" ? "revoke" : "claim";
       const now = Date.now();
       const challenges = (await this.ctx.storage.get("challenges") || []);
       const challengeIndex = challenges.findIndex(x => x?.nonce === body?.nonce &&
@@ -267,6 +301,10 @@ export class PushRegistry extends DurableObject {
         subDigest = hex(new Uint8Array(await crypto.subtle.digest(
           "SHA-256", encoder.encode(JSON.stringify(canonicalSubscription)))));
         subscription = canonicalSubscription;
+      } else if (action === "claim") {
+        if (!CALL_REF.test(body.callRef || ""))
+          return json({ error: "BAD_CALL_REFERENCE" }, 400);
+        subDigest = body.callRef;
       }
       const canonical = [
         "EZERO-WEBPUSH-REGISTER-1", action, challenge.origin, body.fingerprint,
@@ -287,9 +325,38 @@ export class PushRegistry extends DurableObject {
         await this.ctx.storage.put("registered-at", Date.now());
         return json({ status: "registered" }, 201);
       }
-      await this.ctx.storage.delete("subscription");
-      await this.ctx.storage.delete("registered-at");
-      return json({ status: "revoked" }, 200);
+      if (action === "revoke") {
+        await this.ctx.storage.delete("subscription");
+        await this.ctx.storage.delete("registered-at");
+        return json({ status: "revoked" }, 200);
+      }
+      const pendingKey = "pending:" + body.callRef;
+      const pendingCall = await this.ctx.storage.get(pendingKey);
+      if (!pendingCall || pendingCall.expiresAt <= Date.now())
+        return json({ error: "PENDING_CALL_NOT_FOUND" }, 404);
+      await this.ctx.storage.delete(pendingKey);
+      return json({ status: "pending-call", call: pendingCall }, 200);
+    }
+    if (request.method === "POST" && url.pathname === "/store-pending") {
+      const body = await request.json().catch(() => null);
+      if (!CALL_REF.test(body?.callRef || "") || !FP.test(body?.callerFingerprint || "") ||
+          !["audio", "video"].includes(body?.kind) ||
+          !validInvite(body?.invite, body.kind, ORIGINS.values().next().value))
+        return json({ error: "INVALID_PENDING_CALL" }, 400);
+      const now = Date.now();
+      const keys = await this.ctx.storage.list({ prefix: "pending:" });
+      if (keys.size >= 5) return json({ error: "PENDING_LIMIT" }, 429);
+      await this.ctx.storage.put("pending:" + body.callRef, {
+        callRef: body.callRef, callerFingerprint: body.callerFingerprint,
+        kind: body.kind, invite: body.invite, createdAt: now, expiresAt: now + 45_000
+      });
+      return json({ status: "stored" }, 201);
+    }
+    if (request.method === "POST" && url.pathname === "/delete-pending") {
+      const body = await request.json().catch(() => null);
+      if (!CALL_REF.test(body?.callRef || "")) return json({ error: "BAD_CALL_REFERENCE" }, 400);
+      await this.ctx.storage.delete("pending:" + body.callRef);
+      return json({ status: "deleted" });
     }
     if (request.method === "GET" && url.pathname === "/subscription") {
       const value = await this.ctx.storage.get("subscription");
