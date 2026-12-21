@@ -16,7 +16,7 @@ const FP=/^[a-f0-9]{64}$/;
 const B64=/^[A-Za-z0-9_-]+$/;
 const CALL_ID=/^[a-f0-9]{32}$/;
 const MAX_FRIENDS=50, MAX_CLIENTS=8;
-const HELLO_MS=20000, COOLDOWN_MS=30000, REPLAY_MS=600000;
+const HELLO_MS=20000, COOLDOWN_MS=30000, REPLAY_MS=600000, PENDING_CALL_TTL_MS=90000;
 const ROUTE=/^\/v1\/trusted\/([a-f0-9]{64})$/;
 const ALLOWED_ORIGINS = new Set([
   "https://ezero-saved-friend-inbox-pr261-staging.onrender.com"
@@ -169,6 +169,21 @@ export class TrustedInbox extends DurableObject {
       }
       ws.serializeAttachment({...person,target:a.target,origin:a.origin});
       send(ws,{t:"ready",role:person.role});
+      if(person.role==="owner"){
+        const pending=await this.ctx.storage.get("pendingCall");
+        const now=Date.now();
+        if(pending&&pending.expiresAt<=now){
+          await this.ctx.storage.delete("pendingCall");
+          await this.scheduleAlarm();
+        }else if(pending&&pending.to===person.fp&&
+          (await this.trusted()).includes(pending.from)&&
+          validInvite(pending.invite,pending.kind,a.origin)){
+          if(send(ws,{t:"incoming",from:pending.from,callId:pending.callId,
+            kind:pending.kind,invite:pending.invite})){
+            await this.ctx.storage.put("pendingCall",{...pending,deliveredAt:now});
+          }
+        }
+      }
       return;
     }
     if(a.role==="owner"){
@@ -177,15 +192,24 @@ export class TrustedInbox extends DurableObject {
         // browser parses, validates and surfaces this exact invitation.
         if(!CALL_ID.test(msg.callId||"")||!FP.test(msg.from||""))
           return send(ws,{t:"error",code:"BAD_RECEIPT"});
+        const pending=await this.ctx.storage.get("pendingCall");
+        if(!pending||pending.callId!==msg.callId||pending.from!==msg.from||
+           pending.to!==a.fp||pending.expiresAt<=Date.now()||
+           !(await this.trusted()).includes(msg.from))
+          return send(ws,{t:"error",code:"UNKNOWN_RECEIPT"});
+        await this.ctx.storage.delete("pendingCall");
+        await this.scheduleAlarm();
         const caller=this.members().find(client=>{
           const c=attach(client);
           return c?.role==="caller"&&c.fp===msg.from&&
             c.target===a.fp&&c.pendingAck===msg.callId;
         });
-        if(!caller)return send(ws,{t:"error",code:"UNKNOWN_RECEIPT"});
-        const callerState=attach(caller);
-        caller.serializeAttachment({...callerState,pendingAck:null});
-        send(caller,{t:"delivered-to-active-tab",callId:msg.callId});
+        if(caller){
+          const callerState=attach(caller);
+          caller.serializeAttachment({...callerState,pendingAck:null});
+          send(caller,{t:"delivered-to-active-tab",callId:msg.callId});
+        }
+        send(ws,{t:"received-ack",callId:msg.callId});
         return;
       }
       if(["trust","untrust"].includes(msg?.t)){
@@ -199,6 +223,11 @@ export class TrustedInbox extends DurableObject {
             await this.ctx.storage.put("trusted",[...current,msg.fp]);
         }else{
           await this.ctx.storage.put("trusted",current.filter(fp=>fp!==msg.fp));
+          const pending=await this.ctx.storage.get("pendingCall");
+          if(pending?.from===msg.fp){
+            await this.ctx.storage.delete("pendingCall");
+            await this.scheduleAlarm();
+          }
           for(const client of this.members()){
             if(attach(client)?.role==="caller"&&attach(client)?.fp===msg.fp)
               try{client.close(1000,"revoked");}catch(_){}
@@ -215,8 +244,6 @@ export class TrustedInbox extends DurableObject {
        !validInvite(msg.invite,msg.kind,a.origin))
       return send(ws,{t:"error",code:"BAD_INVITE"});
     if(a.called)return send(ws,{t:"error",code:"ONE_CALL_PER_SOCKET"});
-    const owner=this.owner();
-    if(!owner)return send(ws,{t:"error",code:"RECIPIENT_OFFLINE"});
     const current=await this.trusted();
     if(!current.includes(a.fp))return ws.close(1008,"revoked");
     const now=Date.now();
@@ -226,23 +253,47 @@ export class TrustedInbox extends DurableObject {
       return send(ws,{t:"error",code:"REPLAY"});
     if(prior?.nextAt>now)
       return send(ws,{t:"error",code:"COOLDOWN"});
+    const existing=await this.ctx.storage.get("pendingCall");
+    if(existing&&existing.expiresAt>now&&existing.callId!==msg.callId)
+      return send(ws,{t:"error",code:"PENDING_CALL_EXISTS"});
+    const expiresAt=now+PENDING_CALL_TTL_MS;
     await this.ctx.storage.put(id,{
       callId:msg.callId,nextAt:now+COOLDOWN_MS,expires:now+REPLAY_MS
     });
+    const pending={from:a.fp,to:a.target,callId:msg.callId,kind:msg.kind,
+      invite:msg.invite,createdAt:now,expiresAt,deliveredAt:null};
+    await this.ctx.storage.put("pendingCall",pending);
+    await this.scheduleAlarm();
     ws.serializeAttachment({...a,called:true,pendingAck:msg.callId});
-    // No offline storage: only deliver to a connected, consenting owner's tab.
+    const owner=this.owner();
+    if(!owner){
+      // Queue is not delivery. The sender may report "queued", never "delivered".
+      send(ws,{t:"queued",callId:msg.callId,expiresAt});
+      return;
+    }
     const forwarded=send(owner,{t:"incoming",from:a.fp,callId:msg.callId,
       kind:msg.kind,invite:msg.invite});
     if(!forwarded){
-      // The fresh attempt is still consumed by the existing abuse cooldown.
-      // Do not claim delivery if the owner's live socket rejects the send.
-      ws.serializeAttachment({...attach(ws),pendingAck:null});
-      send(ws,{t:"error",code:"DELIVERY_FAILED"});
+      send(ws,{t:"queued",callId:msg.callId,expiresAt});
       return;
     }
-    // A WebSocket frame being queued is not an application receipt.
-    // Await one owner-browser 'received' message for this exact callId.
-
+    await this.ctx.storage.put("pendingCall",{...pending,deliveredAt:now});
+    // The owner must acknowledge after the invite is actually rendered.
+  }
+    async scheduleAlarm(){
+    const pending=await this.ctx.storage.get("pendingCall");
+    if(pending&&Number.isSafeInteger(pending.expiresAt)&&pending.expiresAt>Date.now())
+      await this.ctx.storage.setAlarm(pending.expiresAt);
+    else{
+      if(pending)await this.ctx.storage.delete("pendingCall");
+      await this.ctx.storage.deleteAlarm();
+    }
+  }
+  async alarm(){
+    const pending=await this.ctx.storage.get("pendingCall");
+    if(pending&&pending.expiresAt<=Date.now())
+      await this.ctx.storage.delete("pendingCall");
+    await this.scheduleAlarm();
   }
   async webSocketClose(){}
   async webSocketError(ws){
