@@ -10,6 +10,7 @@ on:
       - ezero-root-enrollment-runtime-hardening-20261221
       - ezero-android-server-attestation-verifier-20261221
       - ezero-attestation-revocation-hardening-20261221
+      - ezero-attestation-revocation-boundary-tests-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
