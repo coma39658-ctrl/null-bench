@@ -1,6 +1,6 @@
 # E-ZERO Android Device Registration & Push Contract
 
-Status: PREPARATION SPECIFICATION. A local Android Keystore P-256 key primitive and SHA-256 public-key fingerprint helper now exist in staging. No enrollment API, root approval, FCM token registration, FCM sender, signed wake verification, or Worker deployment is active.
+Status: PREPARATION SPECIFICATION. A local Android Keystore P-256 key primitive and SHA-256 public-key fingerprint helper now exist in staging. No enrollment API, root approval, FID registration, FCM sender activation, signed wake verification, or Worker deployment is active.
 
 Scope: isolated branch `ezero-android-incoming-call-ringtone-staging-20261120`. The public QR/WebRTC engine, public site, and production Workers remain unchanged.
 
@@ -8,7 +8,7 @@ Scope: isolated branch `ezero-android-incoming-call-ringtone-staging-20261120`. 
 
 - The Android host can parse a short-lived wake-up hint and display a CallStyle notification when a Firebase message is delivered.
 - `google-services.json` is absent; Firebase initialization, token delivery, and push delivery are not active.
-- `IncomingCallMessagingService.onNewToken` does not register a token anywhere.
+- `IncomingCallMessagingService.onRegistered` now receives Firebase Installation IDs (FIDs), but deliberately does not upload them until root-approved enrollment and an authenticated device registry exist.
 - The PR156 Trusted Inbox candidate authenticates browser P-256 identities, enforces saved-friend trust/replay/cooldown, and delivers only to an already-connected owner browser tab. Its own source comment explicitly says there is no offline delivery.
 - Browser identity private keys are non-exportable WebCrypto keys in browser-origin IndexedDB. They are not available to the native Android app.
 - Android Telecom registration is only capability registration. It does not create an incoming call or bridge to WebRTC. The new Android Keystore helper is local key storage/signing groundwork only; no device is enrolled or trusted by creating this key.
@@ -24,7 +24,7 @@ Use two distinct key roles; never export either private key:
 The server-side device record must bind:
 - root identity fingerprint;
 - Android installation fingerprint and public SPKI;
-- FCM registration token (server-side only; never logged or exposed to other clients);
+- Firebase Installation ID (FID), stored server-side only after enrollment; never logged or exposed to other clients;
 - creation time, last token refresh time, expiry/revocation state;
 - a bounded, non-sensitive device label if the user chooses one.
 
@@ -32,13 +32,19 @@ Do not silently copy a browser private key into Android storage, reuse a fingerp
 
 ## 3. Enrollment protocol (must be implemented before token registration)
 
-1. Android generates its non-exportable signing key using `AndroidInstallationIdentity.getOrCreatePublicIdentity()` and can sign bounded canonical challenge bytes with `sign(...)`. The helper exposes only public SPKI Base64 and its SHA-256 fingerprint. This local primitive is not yet called by the app UI or network layer. Obtain an FCM token only after Firebase configuration is present.
+1. Android generates its non-exportable signing key using `AndroidInstallationIdentity.getOrCreatePublicIdentity()` and can sign bounded canonical challenge bytes with `sign(...)`. The helper exposes only public SPKI Base64 and its SHA-256 fingerprint. This local primitive is not yet called by the app UI or network layer. Obtain the FID through Firebase's current `onRegistered` callback only after Firebase configuration is present; treat it as an opaque routing identifier, not proof of identity.
 2. Android requests a short-lived enrollment challenge from the isolated backend using its public key and proof-of-possession signature.
 3. The existing trusted browser identity displays a one-time QR/code (target lifetime 90 seconds). The browser signs an explicit approval statement binding the exact Android public-key fingerprint, challenge nonce, intended root identity, and expiry.
 4. Backend verifies both proofs, one-time nonce, origin/audience, expiry and replay state; it then creates the device binding. The browser must show the user which device was approved.
 5. Revocation by the root identity immediately invalidates the device binding and prevents future push delivery.
 
-No enrollment based only on a caller-supplied fingerprint, display name, FCM token, or unsigned deep link is acceptable. A device must not be auto-trusted merely because it is logged into the same Google account.
+No enrollment based only on a caller-supplied fingerprint, display name, FID, or unsigned deep link is acceptable. A device must not be auto-trusted merely because it is logged into the same Google account.
+
+### Current Firebase API alignment (2026-12-21)
+- Firebase's current guidance transitions Android clients from deprecated registration tokens / `onNewToken` to Firebase Installation IDs (FIDs) / `onRegistered`.
+- The app manifest now enables `firebase_messaging_installation_id_enabled=true`; the service implements `onRegistered` and `onUnregistered` without logging or uploading the FID.
+- The Worker sender now targets the HTTP v1 `message.fid` field. The FID is treated as an opaque string; no fixed-length or token-format assumptions are made.
+- This is API alignment only. No Firebase project config, FID upload, root-approved enrollment, server registry, FCM secret, sender activation, or push delivery is present.
 
 ## 4. Device registration and token refresh
 
@@ -50,9 +56,9 @@ No enrollment based only on a caller-supplied fingerprint, display name, FCM tok
 - Every mutation must be authenticated with the Android installation key and bound to an active root-approved enrollment.
 - Token refresh is idempotent and replaces only the token for the authenticated installation.
 - Reject expired/revoked installations, malformed tokens, oversized bodies, wrong audience, replayed nonces, and unknown key fingerprints.
-- Never put FCM tokens, authorization secrets, private keys, invite URLs, SDP, media, messages, photos, or recordings in logs.
+- Never put FIDs, authorization secrets, private keys, invite URLs, SDP, media, messages, photos, or recordings in logs.
 - Server-side FCM credentials belong only in an isolated secret store (for example, a dedicated staging Worker secret or sender service), never in Git, APK assets, browser JavaScript, or FCM payloads.
-- Store only the minimum data needed for delivery; protect the FCM token at rest and support explicit device revocation/deletion.
+- Store only the minimum data needed for delivery; protect the FID at rest and support explicit device revocation/deletion.
 
 ## 5. Incoming-call wake-up contract
 
@@ -84,7 +90,7 @@ Automated backend/client contract tests must cover:
 - root approval required; unapproved Android key rejected;
 - key possession, wrong-key and wrong-root rejection;
 - enrollment nonce replay, expiry, wrong audience and signature tampering;
-- FCM token rotation, duplicate refresh, token secrecy in logs, and device revocation;
+- FID refresh/re-registration, duplicate refresh, FID secrecy in logs, and device revocation;
 - saved-friend trust, caller signature, replay, cooldown and rate limiting;
 - invalid server signature, altered payload, unknown version, expired wake-up and duplicate call ID;
 - no caller alias accepted from FCM;
