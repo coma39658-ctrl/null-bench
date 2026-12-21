@@ -25,7 +25,8 @@ const checks = [
   ["foreground inbox does not auto-accept incoming calls", /confirmIncomingVisible/.test(foreground) && !/getUserMedia\(/.test(foreground)],
   ["service worker never requests microphone or camera", !/getUserMedia|mediaDevices|RTCPeerConnection/.test(sw)],
   ["friend-save gesture unlocks ringtone before async save work", /EZERO_TRUSTED_RINGTONE_UNLOCK/.test(friendSave) && /EZERO_TRUSTED_RINGTONE_UNLOCK\?\.\(\);[\s\S]*?savingFriend=true/.test(friendSave)],
-  ["trusted incoming call starts ringtone only after visible verified invite", /api\.on\(["']incoming["']/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /startRingtone\(\)/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js"))],
+  ["incoming ringtone is unlocked through the actual immersive call AudioContext", /EZERO_INCOMING_RING_UNLOCK/.test(read("js/ezero_immersive_video_call_v0_1.js")) && /ringContext\.resume\(\)/.test(read("js/ezero_immersive_video_call_v0_1.js"))],
+  ["incoming ringtone still waits for a verified visible invite", /document\.addEventListener\(["']ezero:auto-incoming-open["'],showIncoming\)/.test(read("js/ezero_immersive_video_call_v0_1.js")) && /function showIncoming\(\)/.test(read("js/ezero_immersive_video_call_v0_1.js"))],
   ["explicit Accept remains required before opening invite", /const review=button\(t\("review"\)/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /ezeroAutoAccept/.test(app)]
 ];
 
