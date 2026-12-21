@@ -63,6 +63,47 @@ class AndroidAttestationVerifierTest {
         assertIs<AndroidAttestationVerifier.Outcome.Accepted>(result)
     }
 
+
+    @Test
+    fun rejectsWhenRevocationStatusCannotBeObtained() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val failClosed = AndroidAttestationVerifier(revokedSerials = {
+            throw IllegalStateException("revocation source unavailable")
+        })
+        val result = failClosed.verify(
+            fixtureRequest(fixture),
+            AndroidAttestationVerifier.Policy(
+                "com.google.android.attestation",
+                "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1",
+            ),
+        )
+        assertEquals(
+            AndroidAttestationVerifier.Outcome.Rejected(
+                AndroidAttestationVerifier.Reason.REVOCATION_UNAVAILABLE_OR_REJECTED,
+            ),
+            result,
+        )
+    }
+
+    @Test
+    fun rejectsWhenAttestedPublicKeyDoesNotMatchApprovedDeviceKey() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val wrongSpki = Base64.getEncoder().encodeToString(ByteArray(91) { 7 })
+        val result = verifier.verify(
+            fixtureRequest(fixture).copy(expectedDeviceSpkiBase64 = wrongSpki),
+            AndroidAttestationVerifier.Policy(
+                "com.google.android.attestation",
+                "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1",
+            ),
+        )
+        assertEquals(
+            AndroidAttestationVerifier.Outcome.Rejected(
+                AndroidAttestationVerifier.Reason.DEVICE_KEY_MISMATCH,
+            ),
+            result,
+        )
+    }
+
     private data class Fixture(val chain: List<ByteArray>, val leafSpki: ByteArray)
 
     private fun fixture(path: String): Fixture {
