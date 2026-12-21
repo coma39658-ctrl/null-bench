@@ -18,6 +18,15 @@ Date: 2026-12-21
 - A separate one-tap foreground inbox action has been wired in this isolated branch: one Accept validates the saved-friend invite, sets the expected fingerprint, opens the a05 invite, and calls the existing a05 accept() method. This is source-level work only; no physical phone proof.
 - First-time OS microphone permission may still be requested by Android/browser. Once granted, there must be no second in-app Accept/Continue/Connect action. Do not auto-answer before the explicit Accept.
 
+## Offline queue candidate (isolated, 2026-12-21)
+- A separate candidate change adds one pending invitation per recipient to the existing trusted-inbox Durable Object. It stores only caller fingerprint, recipient fingerprint, call ID, audio/video mode, the exact validated short a05 invitation URL, creation time, expiry, and delivery timestamp.
+- Queue expiry is 90 seconds. A Durable Object Alarm removes expired records. A new different invitation is rejected while an unexpired invitation is pending. Existing replay and cooldown checks remain.
+- When the owner reconnects and proves the same device identity, the Worker rechecks that the caller remains trusted and the a05 invitation URL still matches the expected origin/path/mode/room-token shape, then forwards the invitation. The record is removed only after the authenticated owner confirms that the invite was parsed and surfaced. Revoking the caller also removes that caller's pending invite.
+- The caller receives a distinct `queued` response when the recipient is offline. This is not a delivery receipt and does not mean the phone rang.
+- The invitation URL contains the a05 room and guest token, so it is held only in the isolated Durable Object storage for at most 90 seconds and is never placed in FCM. No SDP, audio, video, chat, or media is stored.
+- This first queue stage is reconnect delivery only. It does NOT yet wake a closed Android app or produce background/locked-screen ringing. FCM token registration, authenticated Android enrollment, one-time fetch/consume from native Accept, cancellation binding to a05 room lifecycle, and physical phone testing remain separate gates.
+- If the caller's a05 Host page/room has closed, the queued invite may no longer be joinable. The receiver must fail closed; the queue must never recreate a live call from an expired or closed room.
+
 ## Required behavior
 1. Saving a verified friend makes the device eligible for incoming-call alerts, subject to browser/OS permission.
 2. The caller's existing Audio or Video action initiates one signed call request.
