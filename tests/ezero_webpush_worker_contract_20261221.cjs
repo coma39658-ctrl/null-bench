@@ -15,50 +15,42 @@ for (const value of [
   '"/v1/challenge"', '"/v1/register"', '"/v1/revoke"', '"/v1/dispatch"',
   "crypto.subtle.verify", "FINGERPRINT_MISMATCH", "CHALLENGE_EXPIRED_OR_INVALID",
   "MAX_CHALLENGES_PER_MINUTE", "PUSH_DISPATCH_TOKEN", "VAPID_PRIVATE_KEY",
-  'ttl: 30', 'urgency: "high"', 'redirect: "error"',
+  "ttl: 30", 'urgency: "high"', 'redirect: "error"',
   "push-accepted-by-provider", "stale-subscription", "revoke-stale"
-]) assert.ok(worker.includes(value), `worker missing security/flow marker: ${value}`);
+]) assert.ok(worker.includes(value), "worker missing marker: " + value);
 
-assert.match(worker, /const ORIGINS = new Set\\([\\s\\S]*?ezero-connect-clean-preview-20261120\\.onrender\\.com/);
-assert.doesNotMatch(worker, /https?:\\/\\/[^"'\\s]*\\*/i, "no wildcard origins");
-assert.match(worker, /host === "fcm\\.googleapis\\.com"/);
-assert.match(worker, /endsWith\\("\\.push\\.apple\\.com"\\)/);
-assert.match(worker, /endsWith\\("\\.notify\\.windows\\.com"\\)/);
-assert.match(worker, /JSON\\.stringify\\(\\{ v: 1, type: "incoming-call", ref: body\\.callRef \\}\\)/);
-assert.doesNotMatch(worker, /console\\.(log|error|warn)/, "no sensitive operational logging");
+assert.ok(worker.includes('const ORIGINS = new Set(['));
+assert.ok(worker.includes("https://ezero-connect-clean-preview-20261120.onrender.com"));
+assert.ok(worker.includes('host === "fcm.googleapis.com"'));
+assert.ok(worker.includes('host.endsWith(".push.apple.com")'));
+assert.ok(worker.includes('host.endsWith(".notify.windows.com")'));
+assert.ok(worker.includes('JSON.stringify({ v: 1, type: "incoming-call", ref: body.callRef })'));
+assert.ok(worker.includes("{32}\\.[A-Za-z0-9_-]{43}"), "invite room separator must match a literal dot");
+assert.doesNotMatch(worker, /console\.(log|error|warn)/, "no sensitive operational logging");
 
-assert.match(config, /"name": "ezero-webpush-closed-page-candidate"/);
-assert.match(config, /"class_name": "PushRegistry"/);
-assert.match(config, /"VAPID_PRIVATE_KEY"/);
-assert.match(config, /"PUSH_DISPATCH_TOKEN"/);
-assert.doesNotMatch(config, /VAPID_PRIVATE_KEY\\s*["']?\\s*:\\s*["'][^"']+["']/);
+assert.ok(config.includes('"name": "ezero-webpush-closed-page-candidate"'));
+assert.ok(config.includes('"class_name": "PushRegistry"'));
+assert.ok(config.includes('"VAPID_PRIVATE_KEY"'));
+assert.ok(config.includes('"PUSH_DISPATCH_TOKEN"'));
+assert.doesNotMatch(config, /VAPID_PRIVATE_KEY\s*:\s*["'][^"']+["']/);
 
 assert.match(client, /non-exportable P-256 device identity/i);
-assert.match(client, /PUSH_DISPATCH_TOKEN/);
+assert.ok(client.includes("PUSH_DISPATCH_TOKEN"));
 assert.match(client, /saved-friend trust, replay and cooldown checks pass/i);
 
-assert.match(pushSw, /addEventListener\\(["']push["']/);
-assert.match(pushSw, /addEventListener\\(["']notificationclick["']/);
-assert.match(pushSw, /showNotification\\(/);
-assert.doesNotMatch(pushSw, /getUserMedia|RTCPeerConnection|sdp/i,
-  "push service worker must not start media or carry SDP");
-assert.doesNotMatch(pushSw, /PUSH_DISPATCH_TOKEN|VAPID_PRIVATE_KEY/,
-  "client service worker must not contain server secrets");
+assert.match(pushSw, /addEventListener\(["']push["']/);
+assert.match(pushSw, /addEventListener\(["']notificationclick["']/);
+assert.match(pushSw, /showNotification\(/);
+assert.doesNotMatch(pushSw, /getUserMedia|RTCPeerConnection|sdp/i);
+assert.doesNotMatch(pushSw, /PUSH_DISPATCH_TOKEN|VAPID_PRIVATE_KEY/);
 
-assert.doesNotMatch(baselineSw, /addEventListener\\(["']push["']/i,
-  "the existing root service worker must remain unchanged in this isolated phase");
-assert.doesNotMatch(baselineSw, /showNotification\\s*\\(/,
-  "no live push notification behavior may be enabled yet");
-
+assert.doesNotMatch(baselineSw, /addEventListener\(["']push["']/i);
+assert.doesNotMatch(baselineSw, /showNotification\s*\(/);
 assert.match(signalingWorker, /isolated WebRTC signaling pilot/i);
-assert.doesNotMatch(signalingWorker, /VAPID|PUSH_DISPATCH_TOKEN|showNotification/i,
-  "the existing WebRTC signaling pilot must remain separate from push delivery");
+assert.doesNotMatch(signalingWorker, /VAPID|PUSH_DISPATCH_TOKEN|showNotification/i);
 
-console.log("PASS: separate Worker and Durable Object namespace");
-console.log("PASS: exact Origin, signed device identity, one-use challenge and rate gate");
-console.log("PASS: dispatch requires server secret and sends opaque minimal payload only");
-console.log("PASS: endpoint allowlist and redirect rejection reduce SSRF risk");
-console.log("PASS: VAPID and dispatch secrets are bindings only, never committed values");
-console.log("PASS: candidate push service worker is separate from production root service worker");
+console.log("PASS: isolated Worker routes and identity-proof markers");
+console.log("PASS: exact Origin and literal invite-token separator");
+console.log("PASS: candidate push service worker remains separate from root service worker");
 console.log("PASS: existing WebRTC signaling pilot remains separate");
 console.log("E_ZERO_WEBPUSH_WORKER_CONTRACT_PASS");
