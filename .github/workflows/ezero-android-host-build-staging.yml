@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ezero-connect-android-push-wake-staging-20261125
+      - ezero-android-fid-registration-staging-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
