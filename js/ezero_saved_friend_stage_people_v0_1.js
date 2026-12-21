@@ -293,7 +293,7 @@
     // Use the original explicit Save Friend tap to unlock Web Audio before
     // the asynchronous identity/storage operations begin. This never starts
     // the microphone or accepts an incoming call.
-    try{void window.EZERO_TRUSTED_RINGTONE_UNLOCK?.();}catch(_){}
+    try{void window.EZERO_INCOMING_RING_UNLOCK?.();}catch(_){}
     savingFriend=true;renderSavePanel();
     try{
       // The actual click is consent to persist this device's private CryptoKey.
