@@ -10,7 +10,6 @@ import com.android.keyattestation.verifier.VerificationResult
 import com.android.keyattestation.verifier.VerifiedBootState
 import com.android.keyattestation.verifier.Verifier
 import com.android.keyattestation.verifier.challengecheckers.ChallengeMatcher
-import com.android.keyattestation.verifier.getGoogleRevocationStatusFromWeb
 import com.google.protobuf.ByteString
 import java.io.ByteArrayInputStream
 import java.math.BigInteger
@@ -26,7 +25,7 @@ import java.util.Base64
  * The caller must NOT copy these expected values from the untrusted request body.
  */
 class AndroidAttestationVerifier(
-    private val revokedSerials: () -> Set<String> = ::getGoogleRevocationStatusFromWeb,
+    private val revokedSerials: () -> Set<String> = GoogleRevocationStatusSource(),
     private val now: () -> Instant = Instant::now,
 ) {
     data class Policy(
@@ -137,12 +136,10 @@ class AndroidAttestationVerifier(
         if (!result.publicKey.encoded.contentEquals(expectedSpki)) {
             return Outcome.Rejected(Reason.DEVICE_KEY_MISMATCH)
         }
-        if (result.securityLevel.value < policy.minimumSecurityLevel.value ||
-            result.securityLevel == SecurityLevel.SOFTWARE
-        ) {
+        if (!isAcceptedSecurityLevel(result.securityLevel, policy.minimumSecurityLevel)) {
             return Outcome.Rejected(Reason.SECURITY_LEVEL_TOO_LOW)
         }
-        if (!result.deviceLocked || result.verifiedBootState != VerifiedBootState.VERIFIED) {
+        if (!isTrustedBoot(result.deviceLocked, result.verifiedBootState)) {
             return Outcome.Rejected(Reason.DEVICE_NOT_LOCKED_OR_BOOT_UNVERIFIED)
         }
         return Outcome.Accepted(result.securityLevel, result.verifiedBootState)
@@ -163,3 +160,14 @@ class AndroidAttestationVerifier(
         else value.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
     } catch (_: Exception) { null }
 }
+
+/** Isolated policy predicates keep negative security cases independently testable. */
+internal fun isAcceptedSecurityLevel(
+    actual: SecurityLevel,
+    minimum: SecurityLevel,
+): Boolean = actual != SecurityLevel.SOFTWARE && actual.value >= minimum.value
+
+internal fun isTrustedBoot(
+    deviceLocked: Boolean,
+    verifiedBootState: VerifiedBootState,
+): Boolean = deviceLocked && verifiedBootState == VerifiedBootState.VERIFIED
