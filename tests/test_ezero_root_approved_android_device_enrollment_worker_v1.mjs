@@ -35,8 +35,9 @@ test("device proof and Root approval use distinct P-256 signature checks",()=>{
  assert.match(worker,/ROOT_SIGNATURE_INVALID/);
 });
 
-test("approval consumes challenge and creates device record in one synchronous transaction",()=>{
- assert.match(worker,/transactionSync\(tx=>\{/);
+test("device proof and Root approval use atomic Durable Object transactions",()=>{
+ assert.match(worker,/async submitProof[\s\S]*?storage\.transaction\(tx=>\{/);
+ assert.match(worker,/async rootApprove[\s\S]*?storage\.transaction\(tx=>\{/);
  assert.match(worker,/tx\.delete\(key\)/);
  assert.match(worker,/APPROVED_PENDING_FID/);
  assert.match(worker,/CHALLENGE_ALREADY_USED_OR_DEVICE_EXISTS/);
