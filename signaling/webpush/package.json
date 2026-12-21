@@ -1,0 +1,8 @@
+{
+  "name": "ezero-webpush-closed-page-candidate",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@portable/web-push": "0.2.0"
+  }
+}
