@@ -5,6 +5,7 @@ on:
     paths:
       - "signaling/webpush/**"
       - "tests/ezero_webpush_closed_page_contract_20261221.cjs"
+      - "tests/ezero_webpush_worker_contract_20261221.cjs"
       - ".github/workflows/ezero-webpush-closed-page-contract-20261221.yml"
   push:
     branches:
@@ -12,6 +13,7 @@ on:
     paths:
       - "signaling/webpush/**"
       - "tests/ezero_webpush_closed_page_contract_20261221.cjs"
+      - "tests/ezero_webpush_worker_contract_20261221.cjs"
       - ".github/workflows/ezero-webpush-closed-page-contract-20261221.yml"
 
 permissions:
@@ -24,15 +26,23 @@ concurrency:
 jobs:
   isolated-contract:
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
-          node-version: "22"
-      - name: Syntax-check isolated contract test
-        run: node --check tests/ezero_webpush_closed_page_contract_20261221.cjs
-      - name: Run isolated contract test
-        run: node tests/ezero_webpush_closed_page_contract_20261221.cjs
+          node-version: "24"
+      - name: Install pinned Web Push sender dependency
+        working-directory: signaling/webpush
+        run: npm install --ignore-scripts --no-audit --no-fund
+      - name: Syntax-check isolated source and contracts
+        run: |
+          node --check signaling/webpush/src/worker.js
+          node --check tests/ezero_webpush_closed_page_contract_20261221.cjs
+          node --check tests/ezero_webpush_worker_contract_20261221.cjs
+      - name: Run isolated source contracts
+        run: |
+          node tests/ezero_webpush_closed_page_contract_20261221.cjs
+          node tests/ezero_webpush_worker_contract_20261221.cjs
