@@ -148,7 +148,7 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     const ip=request.headers.get("X-Client-IP")||"unknown";
     const key="rate:"+await sha(enc.encode(ip));
     const now=Date.now(), windowStart=Math.floor(now/60_000)*60_000;
-    return this.ctx.storage.transactionSync(tx=>{
+    return this.ctx.storage.transaction(tx=>{
       const old=tx.get(key),count=old?.window_start===windowStart?old.count:0;
       if(count>=20)return false;
       tx.put(key,{window_start:windowStart,count:count+1});return true;
@@ -238,7 +238,7 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     let valid=false;try{valid=await verifyP256(session.root_spki,sig,canonical("EZERO_ROOT_APPROVE_ANDROID_DEVICE_V1",c,APPROVAL_ORDER));}catch{}
     if(!valid)return json({error:"ROOT_SIGNATURE_INVALID"},403);
     const enrollmentId=b64u(crypto.getRandomValues(new Uint8Array(24)));
-    const committed=this.ctx.storage.transactionSync(tx=>{
+    const committed=await this.ctx.storage.transaction(tx=>{
       const current=tx.get(key);
       if(!current||current.status!=="AWAITING_ROOT_APPROVAL"||current.challenge.owner_id!==session.owner_id||
          current.challenge.root_fp!==session.root_fp||Number(current.challenge.expires_at)<=Date.now())return false;
