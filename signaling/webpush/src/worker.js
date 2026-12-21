@@ -150,6 +150,21 @@ export default {
       return new Response(response.body, { status: response.status,
         headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
     }
+    if (url.pathname === "/v1/pending/claim" && request.method === "POST") {
+      let body;
+      try { body = await readJson(request); } catch (e) {
+        return json({ error: e.message }, e.message === "BODY_TOO_LARGE" ? 413 : 400, headers);
+      }
+      if (!FP.test(body?.fingerprint || "") || !CALL_REF.test(body?.callRef || ""))
+        return json({ error: "INVALID_CLAIM" }, 400, headers);
+      const stub = env.PUSH_REGISTRY.get(env.PUSH_REGISTRY.idFromName(body.fingerprint));
+      const response = await stub.fetch("https://registry.internal/claim-pending", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...body, origin })
+      });
+      return new Response(response.body, { status: response.status,
+        headers: { ...headers, "Content-Type": "application/json", "Cache-Control": "no-store" } });
+    }
     if (url.pathname === "/v1/revoke" && request.method === "POST") {
       let body;
       try { body = await readJson(request); } catch (e) {
@@ -260,7 +275,7 @@ export class PushRegistry extends DurableObject {
       await this.ctx.storage.put("challenges", challenges.slice(-MAX_CHALLENGES_PER_MINUTE));
       return json({ nonce, expiresAt: now + CHALLENGE_TTL_MS });
     }
-    if (request.method === "POST" && ["/register", "/revoke"].includes(url.pathname)) {
+    if (request.method === "POST" && ["/register", "/revoke", "/claim"].includes(url.pathname)) {
       const body = await request.json().catch(() => null);
       const action = url.pathname === "/register" ? "register" :
         url.pathname === "/revoke" ? "revoke" : "claim";
