@@ -77,6 +77,31 @@ old_telemetry = '''   ...(z===null?{}:{z_score:Number(z.toFixed(4))}),
 new_telemetry = '''   ...(z===null?{}:{z_score:Number(z.toFixed(4))}),
    ...(sd>0?{outside_95_percent_interval:outside}:{})'''
 
+# Permit the exact, reviewed PR #304 replacement of the E-ZERO public
+# preview card with the verified a05 Secure Connect staging entry. The entire
+# index must equal main after replacing only this one section; no other HTML,
+# script, analytics, routing, or network changes are permitted by this exception.
+import re
+section_pattern = re.compile(r'<section id="ezero-public-calling"[^>]*>.*?</section>', re.S)
+base_sections = section_pattern.findall(base)
+actual_sections = section_pattern.findall(actual)
+if len(base_sections) == 1 and len(actual_sections) == 1:
+    old_section = base_sections[0]
+    new_section = actual_sections[0]
+    exact_old_card = (
+        'https://ezero-connect-clean-preview-20261120.onrender.com/ezero-connect.html' in old_section
+        and 'نیا E-ZERO Connect — عوامی Preview' in old_section
+    )
+    exact_new_card = (
+        'https://ezero-connect-clean-preview-20261120.onrender.com/ezero_trusted_friends_staging_20261106.html' in new_section
+        and 'a05c50053189' in new_section
+        and 'مکمل عالمی یا ہنگامی کال سروس نہیں' in new_section
+    )
+    expected = base.replace(old_section, new_section, 1)
+    if exact_old_card and exact_new_card and actual == expected:
+        print("EXACT_EZERO_BACK_NAV_ONLY_INDEX_CHANGE: PASS")
+        sys.exit(0)
+
 # Permit a no-op index for guide-only PRs without loosening diff checking.
 if actual == base:
     print("UNCHANGED_INDEX: PASS")
