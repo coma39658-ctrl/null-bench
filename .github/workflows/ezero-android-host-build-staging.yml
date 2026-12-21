@@ -19,6 +19,7 @@ on:
       - "signaling/cloudflare/package.json"
       - "signaling/cloudflare/vitest.config.mjs"
       - "signaling/cloudflare/test/**"
+      - "signaling/cloudflare/ANDROID_APP_IDENTITY_ATTESTATION_POLICY_V1.md"
       - "tests/test_ezero_root_approved_android_device_enrollment_worker_v1.mjs"
       - "js/ezero_connect_trusted_friend_call_controller_v1.mjs"
       - "tests/test_ezero_connect_rendezvous_v1.mjs"
