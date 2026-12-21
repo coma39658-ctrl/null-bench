@@ -30,7 +30,7 @@ class AndroidAttestationVerifierTest {
         val request = fixtureRequest(fixture)
         val result = verifier.verify(
             request,
-            AndroidAttestationVerifier.Policy("com.ezero.not-the-attested-app", "ed3928ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f"),
+            AndroidAttestationVerifier.Policy("com.ezero.not-the-attested-app", "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1"),
         )
         assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
     }
@@ -43,7 +43,7 @@ class AndroidAttestationVerifierTest {
         )
         val result = verifier.verify(
             request,
-            AndroidAttestationVerifier.Policy("com.google.android.attestation", "113938ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f"),
+            AndroidAttestationVerifier.Policy("com.google.android.attestation", "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1"),
         )
         assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
     }
@@ -56,7 +56,7 @@ class AndroidAttestationVerifierTest {
             request,
             AndroidAttestationVerifier.Policy(
                 "com.google.android.attestation",
-                "113938ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f",
+                "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1",
                 SecurityLevel.TRUSTED_ENVIRONMENT,
             ),
         )
