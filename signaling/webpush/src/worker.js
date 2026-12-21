@@ -217,18 +217,24 @@ export class PushRegistry extends DurableObject {
       if (times.length >= MAX_CHALLENGES_PER_MINUTE)
         return json({ error: "RATE_LIMITED" }, 429);
       const nonce = b64url(crypto.getRandomValues(new Uint8Array(24)));
+      const challenges = (await this.ctx.storage.get("challenges") || [])
+        .filter(x => x && typeof x.nonce === "string" &&
+          Number.isSafeInteger(x.created) && now - x.created < CHALLENGE_TTL_MS);
+      challenges.push({ nonce, origin: body.origin, created: now });
       await this.ctx.storage.put("challenge-times", [...times, now]);
-      await this.ctx.storage.put("challenge", { nonce, origin: body.origin, created: now });
+      await this.ctx.storage.put("challenges", challenges.slice(-MAX_CHALLENGES_PER_MINUTE));
       return json({ nonce, expiresAt: now + CHALLENGE_TTL_MS });
     }
     if (request.method === "POST" && ["/register", "/revoke"].includes(url.pathname)) {
       const body = await request.json().catch(() => null);
       const action = url.pathname === "/register" ? "register" : "revoke";
-      const challenge = await this.ctx.storage.get("challenge");
-      await this.ctx.storage.delete("challenge");
-      if (!challenge || challenge.origin !== body?.origin ||
-          Date.now() - challenge.created > CHALLENGE_TTL_MS ||
-          body?.nonce !== challenge.nonce ||
+      const now = Date.now();
+      const challenges = (await this.ctx.storage.get("challenges") || []);
+      const challengeIndex = challenges.findIndex(x => x?.nonce === body?.nonce &&
+        x?.origin === body?.origin && Number.isSafeInteger(x.created) &&
+        now - x.created <= CHALLENGE_TTL_MS);
+      const challenge = challengeIndex >= 0 ? challenges[challengeIndex] : null;
+      if (!challenge ||
           !Number.isSafeInteger(body?.issuedAt) ||
           Math.abs(Date.now() - body.issuedAt) > 30_000)
         return json({ error: "CHALLENGE_EXPIRED_OR_INVALID" }, 401);
@@ -272,6 +278,8 @@ export class PushRegistry extends DurableObject {
           { name: "ECDSA", hash: "SHA-256" }, publicKey, signature, encoder.encode(canonical));
       } catch (_) { verified = false; }
       if (!verified) return json({ error: "SIGNATURE_INVALID" }, 401);
+      challenges.splice(challengeIndex, 1);
+      await this.ctx.storage.put("challenges", challenges);
       if (action === "register") {
         await this.ctx.storage.put("subscription", subscription);
         await this.ctx.storage.put("registered-at", Date.now());
