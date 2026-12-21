@@ -20,6 +20,7 @@ on:
       - "tests/test_ezero_wake_cross_platform_v1.mjs"
       - "android/app/src/test/java/com/ezero/connect/IncomingCallWakeCrossPlatformSignatureTest.kt"
       - "tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs"
+      - "tests/test_ezero_root_attested_android_enrollment_protocol_v2.mjs"
       - "signaling/cloudflare/src/root_approved_android_enrollment_v1.js"
       - "signaling/cloudflare/wrangler.root-approved-android-enrollment-candidate-v1.jsonc"
       - "signaling/cloudflare/src/root_approved_android_enrollment_v1.js"
