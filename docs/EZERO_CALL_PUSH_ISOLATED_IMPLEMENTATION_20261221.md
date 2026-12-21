@@ -9,6 +9,15 @@ Date: 2026-12-21
 - Do not reset saved friends, fingerprints, identity keys, or change STUN/TURN settings.
 - Incoming call notification is not call acceptance. Microphone/camera must remain off until the recipient explicitly accepts.
 
+## Corrected integration finding (2026-12-21)
+- In the existing a05 call flow, the caller creates the Room and acts as the WebSocket Host; the invited recipient joins as Guest. Therefore, the first wake design must not assume that the recipient must recreate the Host. If the caller's Host remains connected, the recipient only needs to retrieve the original authenticated invitation and join that live room. If the caller/Host disconnects, the existing a05 room is terminal and a fresh call attempt is required.
+- The current trusted-inbox Worker has no offline queue: it returns RECIPIENT_OFFLINE when the owner's browser socket is absent and otherwise forwards the invite only to that active socket. The a05 root service worker has no push or notificationclick handler, and the a05 page has no push-worker registration.
+- PR #217 contains a separate Android scaffold (FCM receiver, CallStyle notification, Android Keystore identity, and Core-Telecom registration), but FCM token enrollment/sender wiring is not active. Its Accept path currently opens an external browser using callId only; the allowlisted hosts omit the current a05 Render host, and its JS waits for ezero:trusted-call-state, which the a05 flow does not emit.
+- Preferred Android route: authenticated short-lived queue in the trusted-inbox delivery layer (not the a05 signaling relay), then high-priority user-visible FCM wake containing only an opaque Wake ID. After the user's single Accept, the Android app authenticates and consumes the exact queued invitation, verifies the caller fingerprint and expiry, then opens the existing a05 Guest flow. Do not put Room/Guest Token in FCM. Keep the caller's existing a05 Host session alive while the invite is pending.
+- Use Android CallStyle/Core-Telecom for the native incoming-call surface. The existing PR #217 CallsManager registration alone does not add a live call; the implementation must add the incoming call and connect its onAnswer callback to the adapter, then report active only after the existing WebRTC engine confirms connection.
+- A separate one-tap foreground inbox action has been wired in this isolated branch: one Accept validates the saved-friend invite, sets the expected fingerprint, opens the a05 invite, and calls the existing a05 accept() method. This is source-level work only; no physical phone proof.
+- First-time OS microphone permission may still be requested by Android/browser. Once granted, there must be no second in-app Accept/Continue/Connect action. Do not auto-answer before the explicit Accept.
+
 ## Required behavior
 1. Saving a verified friend makes the device eligible for incoming-call alerts, subject to browser/OS permission.
 2. The caller's existing Audio or Video action initiates one signed call request.
@@ -36,7 +45,7 @@ F. Add static contracts, worker tests, replay/expiry/blocklist tests, permission
 - No VAPID public/private key pair or server-side secret binding has been provided or verified.
 - No dedicated push subscription registration endpoint exists in the a05 Secure App flow.
 - No durable pending-call retrieval path has been proven for the trusted inbox.
-- No Android native application/package is present in this web repository; this implementation must be treated as a PWA/Web Push path unless a separate native app is supplied.
+- PR #217 supplies a separate Android native scaffold, but it is not integrated with the a05 invitation protocol or an active FCM device registry. A PWA/Web Push path remains an alternative, not proof of native ringing.
 - No real-device background Push test has passed.
 
 ## Release gate
