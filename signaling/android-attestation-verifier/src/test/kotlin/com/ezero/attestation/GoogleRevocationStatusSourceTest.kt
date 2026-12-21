@@ -84,6 +84,39 @@ class GoogleRevocationStatusSourceTest {
     }
 
     @Test
+    fun negativeAgeHeaderDisablesCaching() {
+        var calls = 0
+        val source = GoogleRevocationStatusSource(
+            connectionProvider = {
+                calls++
+                FakeConnection(it, body, mapOf("Cache-Control" to "max-age=300", "Age" to "-1"))
+            },
+            monotonicMillis = { 10_000L },
+        )
+
+        source()
+        source()
+        assertEquals(2, calls)
+    }
+
+    @Test
+    fun rejectsOversizedStreamingBodyWhenContentLengthIsUnknown() {
+        val oversizedBody = ByteArray(1_048_577) { 'x'.code.toByte() }
+        val source = GoogleRevocationStatusSource(
+            connectionProvider = {
+                FakeConnection(
+                    it,
+                    oversizedBody,
+                    mapOf("Cache-Control" to "no-store"),
+                    declaredLength = -1L,
+                )
+            },
+        )
+
+        assertFailsWith<IOException> { source() }
+    }
+
+    @Test
     fun rejectsOversizedDeclaredResponseBeforeReadingBody() {
         val source = GoogleRevocationStatusSource(
             connectionProvider = {
