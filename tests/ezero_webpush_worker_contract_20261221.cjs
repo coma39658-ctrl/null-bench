@@ -35,7 +35,7 @@ assert.doesNotMatch(config, /VAPID_PRIVATE_KEY\s*["']?\s*:\s*["'][^"']+["']/);
 
 assert.match(client, /non-exportable P-256 device identity/i);
 assert.match(client, /PUSH_DISPATCH_TOKEN/);
-assert.match(inbox, /trust\.includes\(a\.fp\)/,
+assert.match(inbox, /trust\.includes\(person\.fp\)/,
   "the existing Trusted Inbox still requires a saved-friend relationship before delivery");
 assert.match(inbox, /REPLAY|COOLDOWN/,
   "existing call replay/cooldown protection remains separate and intact");
