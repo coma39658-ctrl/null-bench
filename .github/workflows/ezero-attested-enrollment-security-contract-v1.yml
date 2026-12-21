@@ -1,0 +1,28 @@
+name: E-ZERO Attested Enrollment Security Contract — Static Tests
+
+on:
+  push:
+    branches:
+      - ezero-attested-enrollment-security-contract-v1-20261221
+    paths:
+      - "android/EZERO_ATTESTED_ENROLLMENT_SECURITY_API_CONTRACT_REVISION_V1.md"
+      - "tests/test_ezero_attested_enrollment_security_api_contract_v1.mjs"
+      - ".github/workflows/ezero-attested-enrollment-security-contract-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated contract branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+      - name: Run attested enrollment security contract tests
+        run: node --test tests/test_ezero_attested_enrollment_security_api_contract_v1.mjs
