@@ -14,6 +14,10 @@ on:
       - "tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs"
       - "signaling/cloudflare/src/root_approved_android_enrollment_v1.js"
       - "signaling/cloudflare/wrangler.root-approved-android-enrollment-candidate-v1.jsonc"
+      - "signaling/cloudflare/src/root_approved_android_enrollment_v1.js"
+      - "signaling/cloudflare/package.json"
+      - "signaling/cloudflare/vitest.config.mjs"
+      - "signaling/cloudflare/test/**"
       - "tests/test_ezero_root_approved_android_device_enrollment_worker_v1.mjs"
       - "js/ezero_connect_trusted_friend_call_controller_v1.mjs"
       - "tests/test_ezero_connect_rendezvous_v1.mjs"
@@ -49,6 +53,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Install isolated Cloudflare runtime test dependencies
+        run: npm --prefix signaling/cloudflare install --no-package-lock
+      - name: Run Cloudflare Worker and Durable Object runtime tests
+        run: npm --prefix signaling/cloudflare run test:runtime
       - name: Run trusted rendezvous offline-call queue tests
         run: |
           node --check signaling/ezero-connect-v1/rendezvous.mjs
