@@ -7,6 +7,7 @@ on:
       - ezero-android-fid-registration-staging-20261221
       - ezero-android-root-device-enrollment-protocol-20261221
       - ezero-root-approved-device-enrollment-worker-v1-20261221
+      - ezero-root-enrollment-runtime-hardening-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
