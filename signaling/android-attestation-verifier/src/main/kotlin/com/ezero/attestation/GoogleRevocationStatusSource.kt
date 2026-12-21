@@ -96,7 +96,7 @@ class GoogleRevocationStatusSource(
                     it.trim().equals("no-cache", ignoreCase = true)
             }) return 0L
 
-        val maxAgeSeconds = Regex("""(?:^|,)\\s*max-age\\s*=\\s*"?([0-9]+)"?""", RegexOption.IGNORE_CASE)
+        val maxAgeSeconds = Regex("""(?:^|,)\s*max-age\s*=\s*"?([0-9]+)"?""", RegexOption.IGNORE_CASE)
             .find(directives)?.groupValues?.get(1)?.toLongOrNull() ?: return 0L
         val ageSeconds = ageHeader?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         val remainingSeconds = (maxAgeSeconds - ageSeconds).coerceAtLeast(0L)
