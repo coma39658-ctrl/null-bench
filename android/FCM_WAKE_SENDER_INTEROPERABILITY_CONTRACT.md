@@ -34,7 +34,7 @@ The FCM message must be data-only. The sender must not include caller names, pho
 
 Before sending, the backend must:
 1. Authenticate the initiating caller and verify the existing signed identity and saved-friend relationship.
-2. Confirm the recipient Android installation is root-approved, active, not revoked, and has a current FCM token.
+2. Confirm the recipient Android installation is root-approved, active, not revoked, and has a current FID.
 3. Enforce a maximum 120-second expiry, per-caller cooldown, per-device rate limit, and bounded payload size.
 4. Generate a fresh nonce and persist its one-time use state atomically with the call wake record.
 5. Sign only the canonical bytes above using a server-side private key held in the isolated staging secret store.
@@ -56,5 +56,11 @@ The server must never trust an FCM token as identity or authorization. FCM is on
 Use a deterministic test-only key pair and fixture, never a production secret. Backend and Android tests must independently assert the exact canonical byte array, DER signature verification, Base64URL encoding, altered-field rejection, invalid/expired timestamps, unknown version rejection, and duplicate nonce rejection.
 
 ## Release boundary
+
+### Current implementation alignment (2026-12-21)
+- Android enables FID-based registration and receives FIDs through `onRegistered`; it does not upload them before root-approved enrollment exists.
+- The sender helper targets `message.fid`, not the deprecated `message.token` field.
+- The sender validates only that the FID is a bounded non-empty opaque string; it does not infer its type from its length or format.
+- The automated sender test asserts that `fid` is present and `token` is absent.
 
 No Firebase project change, credential creation, secret-store mutation, Worker deployment, production change, public-site change, or release signing is authorized by this specification. Incoming ringing remains NOT ACTIVE until enrollment, sender, signed wake verification, invite handoff, and two-device physical acceptance all pass.
