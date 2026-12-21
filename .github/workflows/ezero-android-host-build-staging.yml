@@ -12,6 +12,7 @@ on:
       - ezero-attestation-revocation-hardening-20261221
       - ezero-attestation-revocation-boundary-tests-20261221
       - ezero-wake-cross-platform-signature-tests-20261221
+      - ezero-root-attested-enrollment-protocol-v2-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
@@ -78,6 +79,7 @@ jobs:
           node tests/test_ezero_connect_rendezvous_v1.mjs
           node tests/test_ezero_android_wake_v1.mjs
           node tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs
+          node tests/test_ezero_root_attested_android_enrollment_protocol_v2.mjs
           node --experimental-default-type=module --check signaling/cloudflare/src/root_approved_android_enrollment_v1.js
           node tests/test_ezero_root_approved_android_device_enrollment_worker_v1.mjs
       - name: Set up JDK 21 for server-side Android attestation verifier
