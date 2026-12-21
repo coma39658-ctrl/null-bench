@@ -5,10 +5,12 @@ on:
     branches:
       - ezero-connect-android-push-wake-staging-20261125
       - ezero-android-fid-registration-staging-20261221
+      - ezero-android-root-device-enrollment-protocol-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
       - "tests/test_ezero_android_wake_v1.mjs"
+      - "tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs"
       - "js/ezero_connect_trusted_friend_call_controller_v1.mjs"
       - "tests/test_ezero_connect_rendezvous_v1.mjs"
       - ".github/workflows/ezero-android-host-build-staging.yml"
@@ -51,6 +53,7 @@ jobs:
           node --check js/ezero_connect_first_call_handoff_v1.mjs
           node tests/test_ezero_connect_rendezvous_v1.mjs
           node tests/test_ezero_android_wake_v1.mjs
+          node tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs
       - name: Run Android unit tests
         run: gradle -p android :app:testDebugUnitTest
       - name: Compile debug APK
