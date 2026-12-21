@@ -66,11 +66,11 @@ test("canonical approval signs every trust-binding field with deterministic LF e
  const bytes=canonical("EZERO_ROOT_APPROVE_ANDROID_DEVICE_V1",fields,order);
  const sig=sign("sha256",bytes,{key:root.privateKey,dsaEncoding:"ieee-p1363"});
  assert.equal(sig.length,64);
- assert.equal(verify("sha256",bytes,root.publicKey,sig),true);
+ assert.equal(verify("sha256",bytes,{key:root.publicKey,dsaEncoding:"ieee-p1363"},sig),true);
  for(const patch of [{owner_id:"other-owner-1234"},{package_name:"com.attacker.app"},{cert_sha256:"d".repeat(64)},
   {device_fp:"e".repeat(64)},{audience:"https://attacker.example"},{capabilities:["INCOMING_CALL_WAKE","OTHER"]}]){
   const changed={...fields,...patch};
-  assert.equal(verify("sha256",canonical("EZERO_ROOT_APPROVE_ANDROID_DEVICE_V1",changed,order),root.publicKey,sig),false);
+  assert.equal(verify("sha256",canonical("EZERO_ROOT_APPROVE_ANDROID_DEVICE_V1",changed,order),{key:root.publicKey,dsaEncoding:"ieee-p1363"},sig),false);
  }
  assert.equal(bytes.at(-1),10);
  assert.equal(bytes.includes(13),false);
