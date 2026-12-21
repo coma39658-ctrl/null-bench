@@ -8,6 +8,7 @@ on:
       - ezero-android-root-device-enrollment-protocol-20261221
       - ezero-root-approved-device-enrollment-worker-v1-20261221
       - ezero-root-enrollment-runtime-hardening-20261221
+      - ezero-android-server-attestation-verifier-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
@@ -20,6 +21,8 @@ on:
       - "signaling/cloudflare/vitest.config.mjs"
       - "signaling/cloudflare/test/**"
       - "signaling/cloudflare/ANDROID_APP_IDENTITY_ATTESTATION_POLICY_V1.md"
+      - "signaling/android-attestation-verifier/**"
+      - ".gitmodules"
       - "tests/test_ezero_root_approved_android_device_enrollment_worker_v1.mjs"
       - "js/ezero_connect_trusted_friend_call_controller_v1.mjs"
       - "tests/test_ezero_connect_rendezvous_v1.mjs"
@@ -36,6 +39,8 @@ jobs:
     steps:
       - name: Checkout isolated staging branch
         uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
@@ -70,6 +75,18 @@ jobs:
           node tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs
           node --experimental-default-type=module --check signaling/cloudflare/src/root_approved_android_enrollment_v1.js
           node tests/test_ezero_root_approved_android_device_enrollment_worker_v1.mjs
+      - name: Set up JDK 21 for server-side Android attestation verifier
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - name: Run server-side Android Key Attestation verifier tests
+        run: gradle -p signaling/android-attestation-verifier test
+      - name: Restore JDK 17 for Android app tests and APK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
       - name: Run Android unit tests
         run: gradle -p android :app:testDebugUnitTest
       - name: Compile debug APK
