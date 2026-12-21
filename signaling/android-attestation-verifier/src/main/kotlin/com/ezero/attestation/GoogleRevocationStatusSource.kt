@@ -37,8 +37,12 @@ class GoogleRevocationStatusSource(
         val url = URL(REVOCATION_URL)
         val connection = connectionProvider(url)
         try {
-            require(connection.url.protocol.equals("https", ignoreCase = true)) {
-                "Revocation endpoint must use HTTPS"
+            require(
+                connection.url.protocol.equals("https", ignoreCase = true) &&
+                    connection.url.host.equals("android.googleapis.com", ignoreCase = true) &&
+                    connection.url.path == "/attestation/status",
+            ) {
+                "Revocation endpoint must be the pinned Google HTTPS status URL"
             }
             connection.instanceFollowRedirects = false
             connection.connectTimeout = connectTimeoutMillis
@@ -92,15 +96,16 @@ class GoogleRevocationStatusSource(
     private fun cacheTtlMillis(cacheControl: String?, ageHeader: String?): Long {
         val directives = cacheControl.orEmpty()
         if (directives.split(',').any {
-                it.trim().equals("no-store", ignoreCase = true) ||
-                    it.trim().equals("no-cache", ignoreCase = true)
+                val directive = it.trim().substringBefore('=').trim()
+                directive.equals("no-store", ignoreCase = true) ||
+                    directive.equals("no-cache", ignoreCase = true)
             }) return 0L
 
         val maxAgeSeconds = Regex("""(?:^|,)\s*max-age\s*=\s*"?([0-9]+)"?""", RegexOption.IGNORE_CASE)
             .find(directives)?.groupValues?.get(1)?.toLongOrNull() ?: return 0L
         val ageSeconds = ageHeader?.trim()?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
         val remainingSeconds = (maxAgeSeconds - ageSeconds).coerceAtLeast(0L)
-        return minOf(remainingSeconds * 1_000L, maxCacheMillis)
+        return minOf(remainingSeconds, maxCacheMillis / 1_000L) * 1_000L
     }
 
     companion object {
