@@ -27,11 +27,11 @@ No real secrets, Root key, owner record, package signing digest, or Cloudflare b
 ## Atomicity and cryptography
 
 - Cloudflare Web Crypto supports ECDSA P-256 verification; the Worker verifies fixed-width 64-byte IEEE-P1363 signatures.
-- The candidate Wrangler config declares a SQLite-backed Durable Object. `transactionSync` is used only for synchronous challenge consumption/device-record writes.
+- The candidate Wrangler config declares a SQLite-backed Durable Object. Read-modify-write state transitions use `storage.transaction(tx => ...)`; `transactionSync` is not used because this candidate uses the asynchronous key-value storage methods inside the transaction callback.
 - Challenge expiry is 60 seconds, and challenge IDs/nonces are cryptographically random.
 - Root session HMAC and Root ECDSA signature are both required; neither replaces the other.
 - The exact production origin is enforced. Foreign browser origins fail closed.
 
 ## Test boundary
 
-The Node contract tests check canonical field binding, signature tampering, Root/owner binding, app allowlist presence, challenge expiry, atomic consume path, request limits, and absence of an FID/push API. These are static/cryptographic contract tests, not a Cloudflare runtime integration test or a physical-device security test.
+The Node contract tests check canonical field binding, signature tampering, Root/owner binding, app allowlist presence, challenge expiry, atomic consume path, request limits, and absence of an FID/push API. The isolated Cloudflare workerd runtime suite exercises request routing, body limits, origin rejection, Durable Object challenge cleanup, and the P-256 device-proof success/rejection/replay paths. Neither suite is a deployed Cloudflare Worker test or a physical-device security test.
