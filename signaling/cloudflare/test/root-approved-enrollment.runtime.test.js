@@ -57,7 +57,7 @@ describe("Root-approved Android enrollment Worker — workerd runtime", () => {
   it("removes expired challenge records and reschedules the earliest live expiry", async () => {
     const id = env.ENROLLMENT.idFromName("alarm-runtime-" + crypto.randomUUID());
     const stub = env.ENROLLMENT.get(id);
-    const liveExpiry = Date.now() + 60000;
+    const liveExpiry = Date.now() + 120000;
 
     await runInDurableObject(stub, async (_instance, state) => {
       await state.storage.put("challenge:expired", {
@@ -66,7 +66,7 @@ describe("Root-approved Android enrollment Worker — workerd runtime", () => {
       await state.storage.put("challenge:live", {
         challenge: { expires_at: String(liveExpiry) }
       });
-      await state.storage.setAlarm(Date.now() + 1);
+      await state.storage.setAlarm(Date.now() + 60000);
     });
 
     await expect(runDurableObjectAlarm(stub)).resolves.toBe(true);
