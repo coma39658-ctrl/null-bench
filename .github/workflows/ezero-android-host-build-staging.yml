@@ -11,10 +11,13 @@ on:
       - ezero-android-server-attestation-verifier-20261221
       - ezero-attestation-revocation-hardening-20261221
       - ezero-attestation-revocation-boundary-tests-20261221
+      - ezero-wake-cross-platform-signature-tests-20261221
     paths:
       - "android/**"
       - "signaling/ezero-connect-v1/**"
       - "tests/test_ezero_android_wake_v1.mjs"
+      - "tests/test_ezero_wake_cross_platform_v1.mjs"
+      - "android/app/src/test/java/com/ezero/connect/IncomingCallWakeCrossPlatformSignatureTest.kt"
       - "tests/test_ezero_root_approved_android_enrollment_protocol_v1.mjs"
       - "signaling/cloudflare/src/root_approved_android_enrollment_v1.js"
       - "signaling/cloudflare/wrangler.root-approved-android-enrollment-candidate-v1.jsonc"
@@ -89,8 +92,17 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
-      - name: Run Android unit tests
+      - name: Prepare ephemeral cross-platform wake signature vector
+        run: node tests/test_ezero_wake_cross_platform_v1.mjs prepare --file /tmp/ezero-wake-cross-platform.properties
+      - name: Run Android unit tests including JavaScript signature verification
+        env:
+          EZERO_CROSS_PLATFORM_VECTOR: /tmp/ezero-wake-cross-platform.properties
         run: gradle -p android :app:testDebugUnitTest
+      - name: Verify Android-generated signature in JavaScript
+        run: node tests/test_ezero_wake_cross_platform_v1.mjs verify-android --file /tmp/ezero-wake-cross-platform.properties
+      - name: Remove temporary cross-platform private-key vector
+        if: always()
+        run: rm -f /tmp/ezero-wake-cross-platform.properties
       - name: Compile debug APK
         run: gradle -p android :app:assembleDebug
       - name: Upload debug APK (compile artifact only)
