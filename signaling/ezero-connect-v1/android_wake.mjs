@@ -134,9 +134,11 @@ async function getFcmAccessToken(serviceAccount, fetchImpl, now = Date.now()) {
  * SDP, chat data, and credentials are deliberately excluded from the payload.
  * This function is inert until the required Worker secrets are configured.
  */
-export async function sendFcmWake(env, fcmToken, payload, fetchImpl = fetch, now = Date.now()) {
-  if (typeof fcmToken !== "string" || fcmToken.length < 20 || fcmToken.length > 4096) {
-    throw new Error("FCM_DEVICE_TOKEN_INVALID");
+export async function sendFcmWake(env, fid, payload, fetchImpl = fetch, now = Date.now()) {
+  // Firebase Installation IDs are opaque routing identifiers. Do not infer
+  // validity from a token-like prefix or fixed length.
+  if (typeof fid !== "string" || fid.length < 1 || fid.length > 256) {
+    throw new Error("FCM_FID_INVALID");
   }
   if (!env?.FCM_SERVICE_ACCOUNT_JSON || !env?.EZERO_WAKE_PRIVATE_KEY_PKCS8_BASE64) {
     throw new Error("FCM_STAGING_SECRETS_MISSING");
@@ -160,7 +162,7 @@ export async function sendFcmWake(env, fcmToken, payload, fetchImpl = fetch, now
     },
     body: JSON.stringify({
       message: {
-        token: fcmToken,
+        fid,
         data: {
           wake_v: signed.wake_v,
           call_id: signed.call_id,
