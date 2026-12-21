@@ -27,7 +27,7 @@ const checks = [
   ["friend-save gesture unlocks ringtone before async save work", /EZERO_INCOMING_RING_UNLOCK/.test(friendSave) && /EZERO_INCOMING_RING_UNLOCK\?\.\(\);[\s\S]*?savingFriend=true/.test(friendSave)],
   ["incoming ringtone is unlocked through the actual immersive call AudioContext", /EZERO_INCOMING_RING_UNLOCK/.test(read("js/ezero_immersive_video_call_v0_1.js")) && /ringContext\.resume\(\)/.test(read("js/ezero_immersive_video_call_v0_1.js"))],
   ["incoming ringtone still waits for a verified visible invite", /document\.addEventListener\(["']ezero:auto-incoming-open["'],showIncoming\)/.test(read("js/ezero_immersive_video_call_v0_1.js")) && /function showIncoming\(\)/.test(read("js/ezero_immersive_video_call_v0_1.js"))],
-  ["explicit Accept remains required before opening invite", /const review=button\(t\("review"\)/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /ezeroAutoAccept/.test(app)]
+  ["one explicit Accept opens and starts the existing a05 invitation without a second in-page Accept", /const accept=button\(t\("accept"\),async\(\)=>/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /openInvite\(selected\.invite\)[\s\S]*?EZERO_AUTO_CALL\?\.accept/.test(read("js/ezero_trusted_friends_controls_candidate_v0_1.js")) && /ezeroAutoAccept/.test(app)]
 ];
 
 let failed = 0;
