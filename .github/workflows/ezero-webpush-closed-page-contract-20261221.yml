@@ -1,0 +1,38 @@
+name: E-ZERO Web Push closed-page isolated contract
+
+on:
+  pull_request:
+    paths:
+      - "signaling/webpush/**"
+      - "tests/ezero_webpush_closed_page_contract_20261221.cjs"
+      - ".github/workflows/ezero-webpush-closed-page-contract-20261221.yml"
+  push:
+    branches:
+      - "ezero-webpush-closed-page-isolated-20261221"
+    paths:
+      - "signaling/webpush/**"
+      - "tests/ezero_webpush_closed_page_contract_20261221.cjs"
+      - ".github/workflows/ezero-webpush-closed-page-contract-20261221.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-webpush-closed-page-contract
+  cancel-in-progress: true
+
+jobs:
+  isolated-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax-check isolated contract test
+        run: node --check tests/ezero_webpush_closed_page_contract_20261221.cjs
+      - name: Run isolated contract test
+        run: node tests/ezero_webpush_closed_page_contract_20261221.cjs
