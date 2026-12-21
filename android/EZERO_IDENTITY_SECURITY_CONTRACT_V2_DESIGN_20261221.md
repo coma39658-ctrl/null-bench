@@ -78,6 +78,40 @@
 - unsupported attestation کو کامیاب نہ دکھائیں؛ واضح متبادل verification یا محدود access دیں۔
 - Attestation فون/key کے ماحول کا ثبوت ہے؛ یہ انسان، Root approval یا محفوظ app behavior کا مکمل ثبوت نہیں۔
 
+### Root Session issuer اور enrollment کے لازمی blockers — V2.1 review
+
+یہ حصہ موجودہ source review کے نتائج درج کرتا ہے؛ یہ کسی candidate کو فعال یا محفوظ قرار نہیں دیتا۔
+
+**1. Root Session issuer — BLOCKED / UNKNOWN_NOT_PROVEN**
+- موجودہ `main` میں فعال Root Session issuer یا قابلِ تصدیق issuance endpoint ثابت نہیں۔
+- Root Session جاری کرنے والے service، اس کے مالک/اختیار، Root identity proof، Root registry bootstrap اور signing-key custody کی تحریری و source-level تصدیق پہلے لازم ہے۔
+- `ROOT_SESSION_HMAC_KEY` یا کوئی دوسرا secret بنا دینا issuer، Root ownership یا محفوظ session issuance کا متبادل نہیں۔
+- جب تک issuer اور registry کی authority ثابت نہ ہو، Root Session format، secret provisioning یا runtime implementation شروع نہ ہو۔
+
+**2. Challenge سے پہلے Root authentication — FAIL in reviewed candidate**
+- زیرِ جائزہ الگ Worker candidate میں `start()`، Root Session verify کیے بغیر Android enrollment challenge بنا سکتا ہے؛ `rootApprove()` پر بعد میں session check ہونا کافی نہیں۔
+- درست اصول: challenge جاری کرنے سے پہلے server-side account binding، valid Root Session، Root-to-account ownership، active Root status اور revocation لازماً verify ہوں۔
+- کوئی check ناکام، unavailable یا stale ہو تو default نتیجہ DENY ہو؛ challenge نہ بنے اور device pending/trusted نہ ہو۔
+- یہ finding candidate کے reviewed source سے متعلق ہے؛ اسے موجودہ active Worker کی خصوصیت نہ سمجھا جائے۔
+
+**3. ایک canonical signed transcript — FAIL / protocol mismatch**
+- زیرِ جائزہ historical browser signer اور Worker candidate کے domain tag اور signed fields مختلف ہیں؛ اس لیے انہیں ایک ہی compatible protocol نہیں سمجھا جا سکتا۔
+- implementation سے پہلے ایک versioned canonical transcript مقرر ہو، جس میں کم از کم protocol/version، purpose، account/Root binding، device public-key fingerprint، challenge/nonce، expiry، action اور key identifier واضح ہوں۔
+- Browser، Worker اور Android ایک ہی byte-level canonicalization، field ordering/encoding، domain separation اور signature profile استعمال کریں۔
+- unknown field، duplicate field، alternate encoding، missing binding، wrong purpose، expired/replayed nonce یا version mismatch کو reject کیا جائے۔
+- صرف tag یا header بدل کر مسئلہ حل شدہ نہ سمجھیں؛ مشترک positive/negative test vectors تینوں clients پر لازمی ہیں۔
+
+**4. Authority boundaries — implementation سے پہلے ثابت کریں**
+- Root registry کا پہلا اندراج کون بناتا ہے، Root key rotation/recovery کون منظور کرتا ہے، اور compromised Root کو کون revoke کر سکتا ہے—ہر عمل کا واضح owner اور audit trail ہو۔
+- Platform Admin operational service suspend کر سکتا ہے، مگر user Root کو خاموشی سے replace، impersonate یا user device approve نہیں کر سکتا۔
+- Root اپنے account کے devices approve/revoke کرتا ہے؛ مرکزی verification service ہر request پر ownership اور revocation چیک کرتی ہے۔
+- Root recovery یا registry migration میں کوئی emergency bypass نہ ہو؛ اگر محفوظ ثبوت دستیاب نہ ہو تو کارروائی روک دی جائے۔
+
+**5. Implementation gate**
+- پہلے issuer authority، registry bootstrap، revocation source، canonical transcript، session lifetime/rotation اور key custody کا منظور شدہ architecture record مکمل ہو۔
+- پھر الگ isolated implementation، protocol vectors، concurrency/replay/revocation tests اور independent review ہوں۔
+- یہ دستاویز کسی Worker candidate، API، secret، database، deployment یا main branch کو activate کرنے کی اجازت نہیں دیتی۔
+
 ## 6. Root اور Account recovery
 
 Recovery login کا آسان bypass نہیں؛ یہ الگ high-risk کارروائی ہے۔
@@ -224,6 +258,8 @@ Release evidence الگ label ہو:
 - OWASP SSRF: https://cheatsheetseries.owasp.org/cheatsheets/Server_Side_Request_Forgery_Prevention_Cheat_Sheet.html
 - OWASP Logging: https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html
 - Android Network Security Config: https://developer.android.com/privacy-and-security/security-config
+- W3C WebAuthn Level 3 Recommendation (2026): https://www.w3.org/TR/webauthn-3/
+- OWASP Key Management: https://cheatsheetseries.owasp.org/cheatsheets/Key_Management_Cheat_Sheet.html
 - Android Credential Manager / Restore Credentials: https://developer.android.com/identity/credential-manager
 
 **Evidence note:** یہ standards design کی رہنمائی ہیں؛ یہ E-ZERO implementation یا deployment کا ثبوت نہیں۔
