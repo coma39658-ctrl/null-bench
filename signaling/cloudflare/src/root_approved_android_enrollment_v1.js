@@ -51,7 +51,7 @@ async function verifyP256(spki,signature,bytes) {
 }
 async function readBody(req) {
   const declared=req.headers.get("Content-Length");
-  if(declared!==null&&(!/^\\d+$/.test(declared)||Number(declared)>MAX_BODY)) return null;
+  if(declared!==null&&(!/^\d+$/.test(declared)||Number(declared)>MAX_BODY)) return null;
   const reader=req.body?.getReader();
   if(!reader) return null;
   const chunks=[];
