@@ -26,7 +26,7 @@ function json(body, status=200) {
 }
 function b64u(bytes) {
   let s=""; for (const b of bytes) s+=String.fromCharCode(b);
-  return btoa(s).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+  return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");
 }
 function unb64u(value,max=1024) {
   if(typeof value!=="string"||!B64.test(value)||value.length>max||value.length%4===1) return null;
@@ -40,7 +40,7 @@ function unb64u(value,max=1024) {
 function hex(bytes){return Array.from(bytes,b=>b.toString(16).padStart(2,"0")).join("");}
 async function sha(bytes){return hex(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)));}
 function canonical(tag,fields,order){
-  return enc.encode(tag+"\\n"+order.map(k=>k+"="+(Array.isArray(fields[k])?fields[k].join(","):fields[k])+"\\n").join(""));
+  return enc.encode(tag+"\n"+order.map(k=>k+"="+(Array.isArray(fields[k])?fields[k].join(","):fields[k])+"\n").join(""));
 }
 async function importP256(spki) {
   return crypto.subtle.importKey("spki",spki,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
