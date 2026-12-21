@@ -47,7 +47,7 @@ assert.ok(!/(?:^|[,{\s])(?:fid|fcm_token)\s*:/im.test(attestation), "attestation
 
 const fidBinding = protocol.slice(ordered[4], ordered[5]);
 assert.ok(fidBinding.includes("Only after Android receives a server-authenticated approval receipt"));
-assert.ok(fidBinding.includes("fresh server challenge"));
+assert.ok(fidBinding.includes("fresh single-use FID-binding challenge"));
 assert.ok(fidBinding.includes("signs a canonical transcript"));
 
 assert.ok(!/IMPLEMENTED AND ACTIVE|FID upload is enabled|Root approval is automatic/i.test(protocol));
