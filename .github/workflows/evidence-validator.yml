@@ -41,6 +41,7 @@ jobs:
           node tests/test_ezero_web_sources_public_v0_1.js
           node tests/test_ezero_public_site_state_v0_1.js
           node tests/test_ezero_ai_video_frame_contract_v0_1.js
+          node tests/test_ezero_accept_media_order_contract_20261221.cjs
 
       - name: Preserve validation log
         if: always()
