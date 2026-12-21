@@ -1,6 +1,7 @@
 package com.ezero.attestation
 
 import com.android.keyattestation.verifier.SecurityLevel
+import com.android.keyattestation.verifier.VerifiedBootState
 import java.io.File
 import java.security.cert.CertificateFactory
 import java.io.ByteArrayInputStream
@@ -9,6 +10,7 @@ import java.time.Instant
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.test.assertFalse
 
 class AndroidAttestationVerifierTest {
     private val verifier = AndroidAttestationVerifier(
@@ -51,6 +53,51 @@ class AndroidAttestationVerifierTest {
             AndroidAttestationVerifier.Policy("com.google.android.attestation", "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1"),
         )
         assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
+    }
+
+    @Test
+    fun rejectsRevokedAttestationCertificateSerial() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val failClosed = AndroidAttestationVerifier(
+            revokedSerials = { setOf(fixture.leafSerialHex) },
+            now = { Instant.parse("2026-11-10T00:00:00Z") },
+        )
+        val result = failClosed.verify(
+            fixtureRequest(fixture),
+            AndroidAttestationVerifier.Policy(
+                "com.google.android.attestation",
+                "103938ee4537e59e8ee792f654504fb8346fc6b346d0bbc4415fc339fcfc8ec1",
+            ),
+        )
+        assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
+    }
+
+    @Test
+    fun rejectsWrongSigningCertificateDigest() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val result = verifier.verify(
+            fixtureRequest(fixture),
+            AndroidAttestationVerifier.Policy(
+                "com.google.android.attestation",
+                "0".repeat(64),
+            ),
+        )
+        assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
+    }
+
+    @Test
+    fun rejectsUnlockedDeviceEvenWhenBootStateIsVerified() {
+        assertFalse(isTrustedBoot(false, VerifiedBootState.VERIFIED))
+    }
+
+    @Test
+    fun rejectsUnverifiedBootEvenWhenDeviceIsLocked() {
+        assertFalse(isTrustedBoot(true, VerifiedBootState.UNVERIFIED))
+    }
+
+    @Test
+    fun rejectsSoftwareSecurityLevel() {
+        assertFalse(isAcceptedSecurityLevel(SecurityLevel.SOFTWARE, SecurityLevel.TRUSTED_ENVIRONMENT))
     }
 
     @Test
@@ -110,7 +157,7 @@ class AndroidAttestationVerifierTest {
         )
     }
 
-    private data class Fixture(val chain: List<ByteArray>, val leafSpki: ByteArray)
+    private data class Fixture(val chain: List<ByteArray>, val leafSpki: ByteArray, val leafSerialHex: String)
 
     private fun fixture(path: String): Fixture {
         val pem = File("../vendor/android-keyattestation/$path").readText()
@@ -121,7 +168,7 @@ class AndroidAttestationVerifierTest {
         require(certs.size >= 2)
         val factory = CertificateFactory.getInstance("X.509")
         val leaf = factory.generateCertificate(ByteArrayInputStream(certs.first())) as java.security.cert.X509Certificate
-        return Fixture(certs, leaf.publicKey.encoded)
+        return Fixture(certs, leaf.publicKey.encoded, leaf.serialNumber.toString(16))
     }
 
     private fun fixtureRequest(fixture: Fixture): AndroidAttestationVerifier.Request =
