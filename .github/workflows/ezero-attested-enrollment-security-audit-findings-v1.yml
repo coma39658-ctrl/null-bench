@@ -1,0 +1,28 @@
+name: E-ZERO Attested Enrollment Security Audit Findings — Static Tests
+
+on:
+  push:
+    branches:
+      - ezero-attested-enrollment-security-findings-20261221
+    paths:
+      - "android/EZERO_ATTESTED_ENROLLMENT_SECURITY_AUDIT_FINDINGS_V1.md"
+      - "tests/test_ezero_attested_enrollment_security_audit_findings_v1.mjs"
+      - ".github/workflows/ezero-attested-enrollment-security-audit-findings-v1.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  static-audit-findings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated findings branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22.19.0"
+      - name: Run security audit findings tests
+        run: node --test tests/test_ezero_attested_enrollment_security_audit_findings_v1.mjs
