@@ -2,7 +2,7 @@ package com.ezero.connect
 
 import java.nio.charset.StandardCharsets
 import java.nio.file.Files
-import java.nio.file.Path
+import java.nio.file.Paths
 import java.security.KeyFactory
 import java.security.Signature
 import java.security.spec.PKCS8EncodedKeySpec
@@ -16,7 +16,7 @@ class IncomingCallWakeCrossPlatformSignatureTest {
     @Test fun verifiesJavascriptSignatureAndExportsAndroidSignatureForJavascript() {
         val vectorPath = System.getenv("EZERO_CROSS_PLATFORM_VECTOR")
             ?: throw AssertionError("EZERO_CROSS_PLATFORM_VECTOR is required")
-        val path = Path.of(vectorPath)
+        val path = Paths.get(vectorPath)
         val values = Files.readAllLines(path, StandardCharsets.UTF_8).associate { line ->
             val separator = line.indexOf('=')
             line.substring(0, separator) to line.substring(separator + 1)
