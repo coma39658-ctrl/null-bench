@@ -81,7 +81,7 @@ function startRingtone(){
       sent:"درخواست سرور کو بھیجی؛ دوست کے فون پر پہنچنے کی تصدیق باقی ہے۔",
       delivered:"✓ دوست کے کھلے ہوئے صفحے تک دعوت پہنچی؛ کال ابھی قبول نہیں ہوئی۔",
       failed:"کال نہیں پہنچی۔ QR کوڈ یا شیئر لنک موجود ہے؛ اسی سے رابطہ کریں۔",
-      callIncoming:"📞 محفوظ دوست کی نئی کال",review:"دعوت کھولیں اور کال قبول کریں",
+      callIncoming:"📞 محفوظ دوست کی نئی کال",accept:"✓ کال وصول کریں",review:"دعوت کھولیں اور کال قبول کریں",
       dismiss:"✕ ابھی نہیں",notConnected:"صفحہ پہلے کال وصول کرنے کے لیے فعال کریں۔"},
     en:{head:"🔐 Trusted Friends — testing only",start:"✓ Enable incoming calls",
       note:"Calls arrive only while this page stays open and you opt in. Save a friend after verified QR pairing.",
@@ -98,7 +98,7 @@ function startRingtone(){
       sent:"Request sent; delivery to recipient not confirmed.",
       delivered:"✓ Delivered to recipient's open page, not accepted or connected.",
       failed:"Call not delivered. Use the existing QR or share link.",
-      callIncoming:"📞 New call from a trusted friend",review:"Open invitation and accept",
+      callIncoming:"📞 New call from a trusted friend",accept:"✓ Accept call",review:"Open invitation and accept",
       dismiss:"✕ Not now",notConnected:"Enable incoming calls first."},
     ar:{head:"🔐 الأصدقاء الموثوقون — تجريبي",start:"✓ تفعيل استقبال المكالمات",
       note:"تصل المكالمات فقط والصفحة مفتوحة وبعد موافقتك. احفظ الصديق بعد تحقق QR.",
@@ -113,7 +113,7 @@ function startRingtone(){
       preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
       failed:"لم تصل الدعوة. استخدم QR أو رابط المشاركة.",
-      callIncoming:"📞 مكالمة جديدة من صديق موثوق",
+      callIncoming:"📞 مكالمة جديدة من صديق موثوق",accept:"✓ قبول المكالمة",
       review:"افتح الدعوة ثم اقبل",dismiss:"✕ ليس الآن",
       notConnected:"فعّل استقبال المكالمات أولاً."}
   };
@@ -149,20 +149,28 @@ function startRingtone(){
     view.replaceChildren();view.hidden=!incoming;
     if(!incoming)return;
     const heading=$("strong");heading.textContent=t("callIncoming")+" · "+incoming.name;
-    const review=button(t("review"),()=>{
+    const accept=button(t("accept"),async()=>{
       const selected=incoming;
+      if(!selected)return;
       stopRingtone();
       incoming=null;paintIncoming();
-      // This is an EXPLICIT user click and only opens the existing
-      // validated invitation. The next page still requires Accept.
-      if(api.safeInvite(selected.invite,selected.kind)){
-        document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:selected.from}}));
-        if(window.EZERO_AUTO_CALL?.openInvite(selected.invite)!==true)
-          status("failed",true);
+      // One explicit Accept validates the saved-friend invite, opens the
+      // existing a05 invitation, and starts its guest signaling session.
+      if(!api.safeInvite(selected.invite,selected.kind)){
+        status("failed",true);return;
       }
+      document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:selected.from}}));
+      if(window.EZERO_AUTO_CALL?.openInvite(selected.invite)!==true){
+        status("failed",true);return;
+      }
+      const start=window.EZERO_AUTO_CALL?.accept;
+      if(typeof start!=="function"){
+        status("failed",true);return;
+      }
+      try{await start();}catch(_){status("failed",true);}
     });
     const dismiss=button(t("dismiss"),()=>{stopRingtone();incoming=null;paintIncoming();});
-    view.append(heading,review,dismiss);
+    view.append(heading,accept,dismiss);
   }
   // One call path for both the saved-friend row and the new adjacent
   // contact-first controls. The user must explicitly select a saved friend.
