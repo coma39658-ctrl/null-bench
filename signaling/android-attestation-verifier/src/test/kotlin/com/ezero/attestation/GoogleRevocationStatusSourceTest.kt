@@ -50,6 +50,25 @@ class GoogleRevocationStatusSourceTest {
     }
 
     @Test
+    fun doesNotUseExpiredCacheWhenRefreshFails() {
+        var now = 0L
+        var calls = 0
+        val source = GoogleRevocationStatusSource(
+            connectionProvider = {
+                calls++
+                if (calls > 1) throw IOException("network unavailable")
+                FakeConnection(it, body, mapOf("Cache-Control" to "max-age=1"))
+            },
+            monotonicMillis = { now },
+        )
+
+        assertEquals(setOf("deadbeef"), source())
+        now += 1_001L
+        assertFailsWith<IOException> { source() }
+        assertEquals(2, calls)
+    }
+
+    @Test
     fun appliesBoundedConnectAndReadTimeouts() {
         lateinit var connection: FakeConnection
         val source = GoogleRevocationStatusSource(
@@ -79,7 +98,7 @@ class GoogleRevocationStatusSourceTest {
         url: URL,
         private val body: ByteArray,
         private val headers: Map<String, String>,
-        private val status: Int = HTTP_OK,
+        private val status: Int = HttpURLConnection.HTTP_OK,
         private val declaredLength: Long = body.size.toLong(),
     ) : HttpURLConnection(url) {
         var observedConnectTimeout: Int = -1
