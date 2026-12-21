@@ -85,6 +85,18 @@
     bellButton.textContent=t("bell");
     ringStatus.textContent="";
   }
+  // Prime this exact ringtone AudioContext from a prior explicit Save Friend
+  // gesture. Keep it running but silent so a later incoming event can ring
+  // without a second button where the browser permits autoplay.
+  async function unlockIncomingRing(){
+    if(!AudioCtor)return false;
+    try{
+      if(!ringContext)ringContext=new AudioCtor();
+      await ringContext.resume();
+      return ringContext.state==="running";
+    }catch(_){return false;}
+  }
+  window.EZERO_INCOMING_RING_UNLOCK=unlockIncomingRing;
   async function startRing(){
     if(!AudioCtor||invite.hidden||shell.hidden)return;
     if(ringActive&&ringContext?.state==="running")return;
