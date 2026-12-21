@@ -11,6 +11,7 @@ const engine = read("js/ezero_saved_friend_stage_engine_v0_1.js");
 const signaling = read("js/ezero_trusted_stage_signaling_v0_1.js");
 const worker = read("service-worker.js");
 const foreground = read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
+const controls = read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
 
 const acceptStart = signaling.indexOf("async function accept()");
 const acceptEnd = signaling.indexOf('document.addEventListener("ezero:signal-ready"', acceptStart);
@@ -33,6 +34,8 @@ const checks = [
   ["WebRTC acquires microphone only inside initPeer after that path", /getUserMedia\(mediaConstraints\(\)\)/.test(initBody)],
   ["audio mode requests microphone and not camera", /audio:\{echoCancellation:true,noiseSuppression:true,autoGainControl:true\}[\s\S]*?video:requestedMode==="video"/.test(engine)],
   ["video mode requests camera only when selected", /video:requestedMode==="video"\?\{facingMode/.test(engine)],
+  ["incoming notification has one Accept action, not a review-then-Accept sequence", /const accept=button\(t\("accept"\),async\(\)=>/.test(controls) && !/const review=button\(t\("review"\)/.test(controls)],
+  ["one Accept validates the invite, pins the expected friend, opens a05 invite, then starts accept", /safeInvite\(selected\.invite,selected\.kind\)[\s\S]*?ezero:expected-peer-fingerprint[\s\S]*?openInvite\(selected\.invite\)[\s\S]*?const start=window\.EZERO_AUTO_CALL\?\.accept[\s\S]*?await start\(\)/.test(controls)],
   ["decline path remains separate from media acquisition", /function declineIncoming\(\)[\s\S]*?closeRoom\(\)/.test(signaling)],
   ["foreground inbox and service worker do not open call media", !/getUserMedia|mediaDevices/.test(foreground) && !/getUserMedia|mediaDevices|RTCPeerConnection/.test(worker)]
 ];
