@@ -54,7 +54,7 @@ jobs:
       - name: Set up Node for signaling contract tests
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22.19.0"
       - name: Install isolated Cloudflare runtime test dependencies
         run: npm --prefix signaling/cloudflare install --no-package-lock
       - name: Run Cloudflare Worker and Durable Object runtime tests
