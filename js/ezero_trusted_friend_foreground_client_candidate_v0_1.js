@@ -260,7 +260,12 @@
           let packet;try{packet=JSON.parse(event.data);}catch(_){return;}
           if(packet?.t==="delivered-to-active-tab"&&packet.callId===callId)
             finish(null);
-          else if(packet?.t==="error")
+          else if(packet?.t==="queued"&&packet.callId===callId&&
+            Number.isSafeInteger(packet.expiresAt)&&packet.expiresAt>Date.now()&&
+            packet.expiresAt<=Date.now()+90000){
+            emit("outgoing-queued",{to:fp,callId,expiresAt:packet.expiresAt});
+            finish(null);
+          }else if(packet?.t==="error")
             finish(Error(String(packet.code||"INBOX_DELIVERY_FAILED")));
         };
         const onClose=()=>finish(Error("INBOX_CLOSED_BEFORE_RECEIPT"));
