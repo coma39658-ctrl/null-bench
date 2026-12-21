@@ -50,10 +50,32 @@ async function verifyP256(spki,signature,bytes) {
   return crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},key,signature,bytes);
 }
 async function readBody(req) {
-  const declared=Number(req.headers.get("Content-Length")||0);
-  if(declared>MAX_BODY) return null;
-  const raw=await req.text();
-  if(raw.length>MAX_BODY) return null;
+  const declared=req.headers.get("Content-Length");
+  if(declared!==null&&(!/^\\d+$/.test(declared)||Number(declared)>MAX_BODY)) return null;
+  const reader=req.body?.getReader();
+  if(!reader) return null;
+  const chunks=[];
+  let total=0;
+  try {
+    while(true) {
+      const {done,value}=await reader.read();
+      if(done) break;
+      total+=value.byteLength;
+      if(total>MAX_BODY) {
+        await reader.cancel("body too large");
+        return null;
+      }
+      chunks.push(value);
+    }
+  } catch {
+    try { await reader.cancel(); } catch {}
+    return null;
+  }
+  const bytes=new Uint8Array(total);
+  let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  let raw;
+  try {raw=new TextDecoder("utf-8",{fatal:true}).decode(bytes);} catch {return null;}
   try{return JSON.parse(raw);}catch{return null;}
 }
 function parseJsonSecret(value) {
@@ -132,6 +154,25 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
       tx.put(key,{window_start:windowStart,count:count+1});return true;
     });
   }
+  async scheduleChallengeCleanup(expiresAt) {
+    const current=await this.ctx.storage.getAlarm();
+    if(current===null||expiresAt<current) await this.ctx.storage.setAlarm(expiresAt);
+  }
+  async alarm() {
+    const now=Date.now();
+    const pending=await this.ctx.storage.list({prefix:"challenge:"});
+    let nextExpiry=null;
+    for(const [key,value] of pending) {
+      const expiresAt=Number(value?.challenge?.expires_at);
+      if(!Number.isFinite(expiresAt)||expiresAt<=now) {
+        await this.ctx.storage.delete(key);
+      } else if(nextExpiry===null||expiresAt<nextExpiry) {
+        nextExpiry=expiresAt;
+      }
+    }
+    if(nextExpiry===null) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(nextExpiry);
+  }
   async fetch(request) {
     const u=new URL(request.url),body=await readBody(request);
     if(!body)return json({error:"BAD_BODY"},400);
@@ -161,6 +202,7 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
         capabilities:[CAPABILITY],client_nonce:body.client_nonce,audience:ORIGIN,issued_at:String(now),expires_at:String(now+CHALLENGE_MS)
       };
       await this.ctx.storage.put("challenge:"+challenge.challenge_id,{challenge,device_spki:body.device_spki,status:"AWAITING_DEVICE_PROOF"});
+      await this.scheduleChallengeCleanup(Number(challenge.expires_at));
       return json({challenge,device_challenge:b64u(canonical("EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1",challenge,CHALLENGE_ORDER))});
     } catch {return json({error:"BAD_DEVICE_KEY"},400);}
   }
