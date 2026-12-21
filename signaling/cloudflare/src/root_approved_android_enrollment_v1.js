@@ -2,7 +2,7 @@
  * E-ZERO Root-approved Android enrollment Worker V1.
  * ISOLATED CANDIDATE ONLY — not in any active Wrangler entrypoint; do not deploy.
  * Requires server-provisioned ROOT_REGISTRY_JSON + ROOT_SESSION_HMAC_KEY secrets,
- * and ANDROID_PACKAGE_ALLOWLIST_JSON var. No FID or push surface exists here.
+ * and ANDROID_PACKAGE_ALLOWLIST_JSON var. No push or token-routing surface exists here.
  */
 import { DurableObject } from "cloudflare:workers";
 
@@ -158,7 +158,7 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
         nonce:b64u(crypto.getRandomValues(new Uint8Array(24))),
         root_fp:body.root_fp,owner_id:root.owner_id,device_fp:deviceFp,
         package_name:body.package_name,cert_sha256:body.cert_sha256,
-        capabilities:[CAPABILITY],audience:ORIGIN,issued_at:String(now),expires_at:String(now+CHALLENGE_MS)
+        capabilities:[CAPABILITY],client_nonce:body.client_nonce,audience:ORIGIN,issued_at:String(now),expires_at:String(now+CHALLENGE_MS)
       };
       await this.ctx.storage.put("challenge:"+challenge.challenge_id,{challenge,device_spki:body.device_spki,status:"AWAITING_DEVICE_PROOF"});
       return json({challenge,device_challenge:b64u(canonical("EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1",challenge,CHALLENGE_ORDER))});
