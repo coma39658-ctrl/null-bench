@@ -19,15 +19,15 @@ const CHALLENGE_ORDER = [
 ];
 const enc = new TextEncoder();
 const canonicalDeviceChallenge = challenge => enc.encode(
-  "EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1\\n" +
+  "EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1\n" +
   CHALLENGE_ORDER.map(k => k + "=" +
-    (Array.isArray(challenge[k]) ? challenge[k].join(",") : challenge[k]) + "\\n"
+    (Array.isArray(challenge[k]) ? challenge[k].join(",") : challenge[k]) + "\n"
   ).join("")
 );
 const base64url = bytes => {
   let binary = "";
   for (const byte of new Uint8Array(bytes)) binary += String.fromCharCode(byte);
-  return btoa(binary).replace(/\\+/g, "-").replace(/\\//g, "_").replace(/=+$/g, "");
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 };
 async function invokeDeviceProof({ expiresInMs = 30000, signatureOverride = null } = {}) {
   const id = env.ENROLLMENT.idFromName("proof-runtime-" + crypto.randomUUID());
@@ -68,7 +68,7 @@ async function invokeDeviceProof({ expiresInMs = 30000, signatureOverride = null
     });
     const body = await response.json();
     const saved = await state.storage.get(key);
-    return { status: response.status, body, saved, instance, key };
+    return { status: response.status, body, saved };
   });
 }
 
