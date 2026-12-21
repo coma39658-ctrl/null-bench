@@ -216,7 +216,7 @@ export class RootApprovedAndroidEnrollment extends DurableObject {
     if(!sig||sig.length!==64||!spki)return json({error:"BAD_DEVICE_PROOF"},400);
     let valid=false;try{valid=await verifyP256(spki,sig,canonical("EZERO_ANDROID_DEVICE_ENROLL_CHALLENGE_V1",c,CHALLENGE_ORDER));}catch{}
     if(!valid)return json({error:"DEVICE_PROOF_INVALID"},403);
-    const changed=await this.ctx.storage.transactionSync(tx=>{
+    const changed=await this.ctx.storage.transaction(tx=>{
       const current=tx.get(key);
       if(!current||current.status!=="AWAITING_DEVICE_PROOF"||Number(current.challenge.expires_at)<=Date.now())return false;
       current.status="AWAITING_ROOT_APPROVAL";current.device_proof=body.device_proof;
