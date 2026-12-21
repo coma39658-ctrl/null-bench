@@ -82,7 +82,8 @@ const fakeFetch = async (url, init) => {
   assert.equal(init.headers.Authorization, "Bearer test-access-token");
   const body = JSON.parse(init.body);
   const message = body.message;
-  assert.equal(message.token, "test-fcm-device-token");
+  assert.equal(message.fid, "test-firebase-installation-id");
+  assert.equal(message.token, undefined, "new clients target FIDs, not deprecated tokens");
   assert.equal(message.android.priority, "HIGH");
   assert.equal(message.android.ttl, "90s");
   assert.equal(message.notification, undefined, "wake is data-only");
@@ -97,13 +98,17 @@ const fakeFetch = async (url, init) => {
   return { ok: true, async json() { return { name: "projects/ezero-staging-project/messages/123" }; } };
 };
 
-const sent = await sendFcmWake(env, "test-fcm-device-token", payload, fakeFetch, now);
+const sent = await sendFcmWake(env, "test-firebase-installation-id", payload, fakeFetch, now);
 assert.equal(sent.sent, true);
 assert.equal(sent.messageId, "projects/ezero-staging-project/messages/123");
 assert.equal(calls.length, 2);
 await assert.rejects(
-  () => sendFcmWake({}, "test-fcm-device-token", payload, fakeFetch, now),
+  () => sendFcmWake({}, "test-firebase-installation-id", payload, fakeFetch, now),
   /FCM_STAGING_SECRETS_MISSING/
 );
 
-console.log("PASS Android wake signature, tamper rejection, FCM OAuth and data-only payload contract");
+await assert.rejects(
+  () => sendFcmWake(env, "", payload, fakeFetch, now),
+  /FCM_FID_INVALID/
+);
+console.log("PASS Android wake signature, tamper rejection, FCM OAuth and FID data-only payload contract");
