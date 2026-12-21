@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-webpush-closed-page-candidate",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-21",
+  "workers_dev": true,
+  "vars": {
+    "PUBLIC_ORIGIN": "https://ezero-connect-clean-preview-20261120.onrender.com"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "PUSH_REGISTRY", "class_name": "PushRegistry" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["PushRegistry"] }
+  ],
+  "secrets": {
+    "required": [
+      "VAPID_PUBLIC_KEY",
+      "VAPID_PRIVATE_KEY",
+      "VAPID_SUBJECT",
+      "PUSH_DISPATCH_TOKEN"
+    ]
+  }
+}
