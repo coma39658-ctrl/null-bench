@@ -56,7 +56,7 @@ jobs:
         with:
           node-version: "22.19.0"
       - name: Install isolated Cloudflare runtime test dependencies
-        run: npm --prefix signaling/cloudflare install --no-package-lock
+        run: npm --prefix signaling/cloudflare install --no-package-lock --legacy-peer-deps --no-audit --no-fund
       - name: Run Cloudflare Worker and Durable Object runtime tests
         run: npm --prefix signaling/cloudflare run test:runtime
       - name: Run trusted rendezvous offline-call queue tests
