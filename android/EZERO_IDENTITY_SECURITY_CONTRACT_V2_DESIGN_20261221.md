@@ -169,82 +169,30 @@ The security review must explicitly cover:
 - Unsupported or downgraded attestation, device rollback and false AI alerts.
 
 
-## 11A. Network, Wi-Fi, IP-address and malicious-link protection
+## 11A. Network and data privacy — simple rules
 
-### Threat statement and realistic privacy boundary
+**Goal:** E-ZERO data must not leak through Wi-Fi, IP connections, unsafe links, third-party services or hidden background traffic.
 
-The security objective is to prevent an attacker on public Wi-Fi, a rogue/compromised router, a malicious hotspot, a DNS/on-path attacker, a malicious website/link or an unauthorized integration from reading, changing, redirecting or exfiltrating E-ZERO data.
+1. **Safe connection:** Use HTTPS/TLS only for app and server traffic. Reject fake, expired or incorrect certificates. Never fall back to insecure HTTP or ignore certificate errors.
+2. **Wi-Fi protection:** Treat every Wi-Fi network, router, DNS response and captive portal as untrusted. Never send passwords, tokens or private data to a page unless its genuine E-ZERO server identity is verified.
+3. **IP privacy:** A server can see the connecting IP, and direct WebRTC calls may reveal network information to the other caller. Record exactly what each party can see. Do not promise that IP addresses are invisible. Any future relay-only privacy change needs separate real-phone tests and approval.
+4. **Safe links and QR:** Treat links, QR links and call invites as untrusted. Show the destination before opening; allow only approved E-ZERO HTTPS addresses for app actions. Reject fake domains, redirects, expired invites and repeated invites. Never put passwords or long-lived secrets in links.
+5. **Keep data inside approved services:** Send data only to a reviewed list of E-ZERO servers and explicitly approved providers. No hidden analytics, advertising, tracking or AI service may receive friends, calls, messages, keys, tokens or private data. Do not put secrets in logs, URLs, notifications or crash reports.
+6. **Protect the servers too:** Restrict server access and outbound connections; keep secrets separate and rotate them if exposed. Block server-side requests to private networks and cloud metadata addresses. Encrypt sensitive stored data; use end-to-end encryption where the product promises that service providers cannot read content.
+7. **Detect and respond:** Alert on unknown destinations, unusual uploads and suspicious access. Show active devices/sessions and allow safe revocation. An IP or Wi-Fi change alone must never reset friends or grant trust. AI may explain alerts but cannot make security decisions.
 
-No application can promise that its IP address is invisible to every network participant. A server receiving a connection normally sees the source public IP; a local Wi-Fi operator can observe network metadata; and direct peer-to-peer WebRTC can expose network-address information to the other peer. TLS protects traffic contents in transit but does not hide all connection metadata, protect a compromised endpoint, or prevent an authorized server from seeing data it receives. E-ZERO must state these limits honestly and minimize exposure rather than promise “unhackable” or “zero IP visibility”.
+**Important WebRTC rule:** A signaling relay does not by itself hide caller IP addresses. STUN, TURN, ICE and a05 calling settings are not changed by this document. Preserve the working call baseline; assess any IP-privacy change separately before implementation.
 
-### 11A.1 Secure transport and Wi-Fi/on-path attackers
+### Minimum security checks before release
 
-- All app, browser, API, signaling, update and service-to-service connections must use authenticated HTTPS/TLS; reject cleartext HTTP for authenticated/API traffic rather than redirecting sensitive requests.
-- Use modern TLS configuration (TLS 1.3 preferred; TLS 1.2 only where compatibility requires it); reject invalid, expired, mismatched or untrusted certificates. Never add “accept all certificates”, trust-all certificate handlers, or user-installed CA bypasses as a production workaround.
-- Android builds must explicitly disallow cleartext traffic for production domains using Android Network Security Configuration and verify all networking stacks, including libraries/native code, because a declarative config does not automatically govern every custom networking implementation.
-- Certificate/public-key pinning may be considered only for stable app-controlled endpoints after a rotation and emergency recovery plan exists. If used, include backup pins and test CA/key rotation and old-app behavior. Pinning is not a substitute for normal TLS validation and must not be enabled with guessed pins.
-- Do not trust the Wi-Fi name, router, captive portal, DNS response, local gateway or IP address as proof of server identity. Do not send credentials or secrets before the genuine TLS server identity is validated.
-- For captive portals or external login pages, keep the E-ZERO authenticated session and secrets isolated; never inject E-ZERO tokens into a portal, browser URL or third-party form.
-- Consider DNS integrity and encrypted DNS where the platform supports it, but do not claim DNS encryption hides the destination IP from the network or replaces TLS certificate validation.
+- Test on public Wi-Fi and mobile data; fake certificates and insecure HTTP must fail.
+- Test malicious links, fake QR destinations, redirects and replayed/expired invites.
+- Inspect app and server traffic to confirm private data goes only to approved destinations.
+- Check logs, analytics, crash reports and push messages for leaked secrets.
+- Test actual WebRTC IP visibility on two phones and document what the other caller and service providers can see.
+- Verify that blocked traffic causes a safe failure, not a silent security bypass.
 
-### 11A.2 IP-address exposure and WebRTC privacy
-
-- Inventory every place where client public/private IPs, ICE candidates, DNS names, device identifiers or network metadata can be observed: browser, Android client, signaling Worker, peer, TURN provider, hosting provider, analytics and diagnostic systems.
-- Document which party can see each field, why it is required, retention period and whether it is shared with the other friend/peer. Do not collect or persist raw IP addresses unless a documented security/operational purpose requires it.
-- WebRTC direct peer connections may reveal network addresses to the other peer. A signaling relay alone does not prove that peer IP addresses are hidden.
-- Before any future WebRTC privacy change, measure actual candidate types and network paths on real phones and document the connectivity/privacy trade-off. A relay-only/TURN-based policy can reduce direct peer address disclosure but changes infrastructure, cost and connectivity; it must be separately designed, tested and explicitly approved.
-- **No STUN, TURN, ICE, signaling or a05 calling configuration change is authorized by this document.** Preserve the existing working call baseline until a separately approved, evidence-backed privacy design is ready.
-- Do not place IP addresses, ICE candidates, invite tokens, FID values or session secrets in QR codes, share links, URL query strings, browser history, referrer headers, crash reports or analytics.
-
-### 11A.3 Malicious links, deep links, QR links and redirect abuse
-
-- Treat every link, QR-derived URL, invite, redirect, filename and external intent as untrusted input, including links sent by a saved friend.
-- Do not automatically open external links or execute downloaded content. Show the destination domain clearly and require an explicit user action before leaving E-ZERO.
-- E-ZERO app links/deep links must use an exact allowlist of HTTPS hosts, paths and allowed parameters; reject user-info sections, unexpected ports, encoded separator tricks, duplicate security-sensitive parameters, unapproved schemes and open redirects.
-- Parse and normalize URLs with a maintained platform parser; validate the final destination after redirects. Never use substring checks such as “URL contains ezero”.
-- Call invitations must be purpose-bound, short-lived, single-use and validated server-side. They must not carry account credentials, Root approval, permanent friend trust or long-lived bearer tokens.
-- Do not automatically fetch user-supplied URLs from the server. If a future feature must fetch a URL, implement SSRF defenses: strict destination allowlists, block loopback/private/link-local/metadata IP ranges after DNS resolution, re-check redirects and DNS rebinding, restrict protocols/ports, limit response size/time and isolate the fetcher from internal networks.
-- Uploaded files and QR payloads must be size-limited, type-validated by content rather than filename/MIME claim alone, safely parsed and never executed as code. Use sandboxing/scanning where appropriate.
-
-### 11A.4 Preventing data from leaving E-ZERO without authorization
-
-- Create a data-flow inventory for every field leaving the app: account identifiers, friend IDs/names, FID, IP/network metadata, call metadata, ICE candidates, crash logs, analytics, push tokens, diagnostics, backups and uploaded files.
-- Default-deny outbound destinations for sensitive app data. Maintain a small reviewed allowlist of E-ZERO-owned endpoints and specifically approved providers; any new SDK, analytics endpoint, crash reporter, session replay, CDN, webhook or external API requires a privacy/security review before inclusion.
-- No third-party analytics, advertising SDK, session replay, remote debugging, telemetry upload or “AI monitoring” may receive sensitive app content by default. If diagnostics are later approved, minimize, redact, sample, disclose and set retention/access limits.
-- Never transmit private keys, recovery codes, session/refresh tokens, full FID, friend QR secrets, call invite secrets, message content, audio/video or plaintext backup to logs, analytics, external APIs or AI systems.
-- Do not put secrets or personal data in URL paths/query strings, HTTP Referer, exception text, clipboard by default, notification preview or push payload. Use opaque short-lived identifiers where a wake signal is needed.
-- Use Content Security Policy with strict script/connect/image/frame/form destinations; avoid unsafe-inline/eval where feasible; restrict connect-src, img-src, frame-src, form-action, base-uri and object-src to the minimum required. CSP is a defense-in-depth control, not a replacement for output encoding and secure code.
-- Use appropriate CORS allowlists; CORS is not authentication and must not be treated as an outbound firewall. Enforce authorization server-side.
-- Prevent SSRF and server-side data exfiltration: server-side fetchers must not reach internal control planes, cloud metadata endpoints, private network ranges or arbitrary destinations.
-- Encrypt sensitive data in transit and at rest; use end-to-end encryption for content where the product promise requires that hosting/relay providers cannot read plaintext. TLS alone does not provide end-to-end confidentiality from the TLS endpoint.
-- Apply least-privilege service/database credentials, separate production secrets by service, rotate exposed secrets, and restrict outbound network egress from servers/workers to required dependencies.
-- Security logs must be access-controlled and integrity-protected, but must not contain credentials, raw tokens, private keys, recovery codes or unnecessary personal data. Record security events with pseudonymous identifiers and limited retention.
-
-### 11A.5 Detection, containment and user-visible controls
-
-- Detect unexpected outbound destinations, abnormal upload volume, repeated DNS/redirect changes, unusual API access, credential stuffing, session reuse from anomalous contexts, unexpected new SDKs and unusual data export.
-- Alerts are signals for investigation, not proof of compromise. AI may summarize alerts but cannot autonomously revoke identities, alter Root state or block all users.
-- Provide a clear active devices/sessions view and a way to revoke a lost device/session after strong reauthentication. Notify the user about new device enrollment, recovery, authenticator changes and unusual data export.
-- Define incident steps: contain the affected credential/service, preserve minimal forensic evidence, revoke sessions/keys where justified, notify affected users, rotate secrets and verify recovery. Do not erase evidence or reset all friends/devices as a blanket response.
-- A network change (Wi-Fi to mobile data, VPN on/off, IP change) must not by itself grant trust or trigger destructive identity resets. Reauthenticate or step up only according to a documented risk policy.
-
-### 11A.6 Required network and exfiltration tests
-
-Before implementation approval, test at minimum:
-
-1. Public Wi-Fi and rogue access point simulation: invalid certificate, DNS spoof, captive portal, TLS downgrade and connection interruption must not expose credentials or silently fall back to HTTP.
-2. Certificate validation: expired, wrong-host, self-signed and untrusted certificates fail closed; rotation and backup-pin recovery are tested if pinning is selected.
-3. Android network audit: enumerate every HTTP client, WebView, native socket and third-party SDK; verify cleartext is disabled and no trust-all certificate handler exists.
-4. Malicious-link tests: lookalike domain, open redirect, encoded URL, duplicate parameters, user-info URL, non-HTTPS scheme, unexpected port, QR-to-link substitution and expired/replayed invite are rejected or safely shown without auto-opening.
-5. SSRF tests: loopback, RFC1918/private, link-local, IPv6 local, cloud metadata, DNS rebinding and redirect-to-private targets cannot be fetched by server components.
-6. Data-egress tests: place unique synthetic canary secrets in test fields and inspect DNS, HTTP(S), WebSocket, crash, analytics, logs, referrer, push and backup traffic; verify no unapproved destination receives them.
-7. WebRTC privacy tests: inspect actual ICE candidates and remote-peer visibility on two real phones across Wi-Fi/mobile networks. Report direct vs relay path and exact IP visibility; do not infer privacy from a green build.
-8. E2EE tests: verify the relay/provider cannot decrypt media/message payloads if E-ZERO claims end-to-end encryption; separately document metadata visible to signaling/TURN/hosting providers.
-9. CSP and browser tests: verify unauthorized script, frame, form and connect destinations are blocked; test XSS and malicious third-party script scenarios.
-10. Monitoring/response tests: unexpected egress alert, log redaction, access control, retention, revocation and incident response are exercised without global reset.
-
-**Pass condition:** no secret or protected content reaches an unapproved destination in the tested flows; invalid TLS and malicious destinations fail closed; remaining visible network metadata is explicitly documented. This does not prove the application is impossible to hack or that IP addresses are invisible to every network participant.
-
+**Pass means:** tested traffic contains no secrets sent to unapproved destinations, unsafe connections are rejected, and any IP/network metadata still visible is clearly documented. No design can guarantee that an app is impossible to hack or that all network metadata is hidden.
 
 ## 12. Acceptance gates before any implementation
 
@@ -257,8 +205,7 @@ All gates are required; a static contract test alone is not a release approval.
 5. **Device:** Android Keystore capability matrix across supported phones; attestation availability/failure behavior; new-install key creation; old-device revocation; no private-key backup.
 6. **Backup:** ciphertext integrity, wrong-key, rollback, rotation, delete, interrupted restore, and post-restore trust/block/revocation reconciliation.
 7. **Privacy/security:** secret redaction, minimal logs, CSP/XSS review, CSRF, origin enforcement, rate limits, abuse/cardinality ceilings, retention and access review.
-8. **Network/IP/link privacy:** Wi-Fi/on-path, TLS/certificate, malicious-link/deep-link, SSRF, DNS, data-egress, WebRTC candidate/IP visibility and real-phone network-path tests in Section 11A.
-9. **Outbound data control:** approved destination inventory, default-deny egress, third-party SDK review, synthetic canary exfiltration tests and verified log/telemetry redaction.
+8. **Network and data privacy:** public Wi-Fi, TLS, malicious links/QR, approved outbound destinations, log/telemetry leakage, server-side request abuse and real-phone WebRTC IP visibility tests in Section 11A.
 10. **Compatibility/usability:** supported Android versions and non-GMS path; browser compatibility; Urdu/English/Arabic flows; accessible recovery explanations; no forced Google account.
 11. **Integration:** separate synthetic tests, local Worker tests, staging service tests and physical-phone tests. Label each evidence layer distinctly.
 12. **Release:** independent security review, documented residual risks, cost/abuse limits, monitoring and explicit owner approval. No deployment based only on green CI.
