@@ -8,5 +8,8 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "^1.9.1",
     "vitest": "^4.1.0"
+  },
+  "engines": {
+    "node": ">=22.19.0"
   }
 }
