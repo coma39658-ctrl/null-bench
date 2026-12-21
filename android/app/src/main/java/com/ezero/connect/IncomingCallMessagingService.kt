@@ -4,9 +4,16 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class IncomingCallMessagingService : FirebaseMessagingService() {
-    override fun onNewToken(token: String) {
-        // TODO(stage): send token over authenticated device-registration API.
-        // Never log or expose the FCM token. No backend endpoint is wired yet.
+    override fun onRegistered(installationId: String) {
+        // FID-based registration is enabled. Do not upload this identifier yet:
+        // the root-approved Android enrollment and authenticated device registry
+        // are not implemented. An FID is a routing identifier, not authorization.
+        // Never log or expose it.
+    }
+
+    override fun onUnregistered(installationId: String) {
+        // The authenticated server-side revocation endpoint is not implemented.
+        // Do not log or expose the identifier.
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
