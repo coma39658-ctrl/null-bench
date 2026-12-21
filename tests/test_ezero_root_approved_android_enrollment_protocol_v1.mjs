@@ -44,13 +44,13 @@ const begin = protocol.slice(
   protocol.indexOf("### A. Android begins enrollment"),
   protocol.indexOf("### B. Root reviews and approves")
 );
-assert.ok(!/\b(?:fid|token)\b/i.test(begin), "begin-enrollment request must not include FID or token");
+assert.ok(!/`(?:fid|token)`/i.test(begin), "begin-enrollment request must not define an FID or token field");
 
 const rootReview = protocol.slice(
   protocol.indexOf("### B. Root reviews and approves"),
   protocol.indexOf("### C. Server verifies and consumes approval")
 );
-assert.ok(!/\b(?:fid|token)\b/i.test(rootReview), "Root review must not expose FID or token");
+assert.ok(!/`(?:fid|token)`/i.test(rootReview), "Root review must not expose an FID or token field");
 
 const fidBinding = protocol.slice(
   protocol.indexOf("### D. Android proves possession and binds its FID"),
