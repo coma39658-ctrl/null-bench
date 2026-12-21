@@ -1,0 +1,86 @@
+package com.ezero.attestation
+
+import com.android.keyattestation.verifier.SecurityLevel
+import java.io.File
+import java.security.cert.CertificateFactory
+import java.io.ByteArrayInputStream
+import java.util.Base64
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
+
+class AndroidAttestationVerifierTest {
+    private val verifier = AndroidAttestationVerifier(revokedSerials = { emptySet() })
+
+    @Test
+    fun rejectsMalformedChallengeAndCertificateChain() {
+        val result = verifier.verify(
+            AndroidAttestationVerifier.Request("bad", "bad", listOf("bad")),
+            AndroidAttestationVerifier.Policy("com.ezero.connect", "0".repeat(64)),
+        )
+        assertEquals(
+            AndroidAttestationVerifier.Outcome.Rejected(AndroidAttestationVerifier.Reason.MALFORMED_INPUT),
+            result,
+        )
+    }
+
+    @Test
+    fun rejectsWrongPackagePolicyAgainstRealGoogleTestFixture() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val request = fixtureRequest(fixture)
+        val result = verifier.verify(
+            request,
+            AndroidAttestationVerifier.Policy("com.ezero.not-the-attested-app", "ed3928ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f"),
+        )
+        assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
+    }
+
+    @Test
+    fun rejectsChallengeMismatchAgainstRealGoogleTestFixture() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val request = fixtureRequest(fixture).copy(
+            expectedChallengeBase64Url = Base64.getUrlEncoder().withoutPadding().encodeToString("wrong-server-challenge-value-32bytes".toByteArray()),
+        )
+        val result = verifier.verify(
+            request,
+            AndroidAttestationVerifier.Policy("com.google.android.attestation", "113938ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f"),
+        )
+        assertIs<AndroidAttestationVerifier.Outcome.Rejected>(result)
+    }
+
+    @Test
+    fun acceptsTrustedLockedTeeFixtureWhenAllExpectedBindingsMatch() {
+        val fixture = fixture("testdata/frankel/sdk37/TEE_EC_2026.pem")
+        val request = fixtureRequest(fixture)
+        val result = verifier.verify(
+            request,
+            AndroidAttestationVerifier.Policy(
+                "com.google.android.attestation",
+                "113938ee4537e59e8ee792f554504fb8346fc6b346d0bbc44157f339fcfccc8f",
+                SecurityLevel.TRUSTED_ENVIRONMENT,
+            ),
+        )
+        assertIs<AndroidAttestationVerifier.Outcome.Accepted>(result)
+    }
+
+    private data class Fixture(val chain: List<ByteArray>, val leafSpki: ByteArray)
+
+    private fun fixture(path: String): Fixture {
+        val pem = File("../vendor/android-keyattestation/$path").readText()
+        val certs = Regex("-----BEGIN CERTIFICATE-----([\\s\\S]*?)-----END CERTIFICATE-----")
+            .findAll(pem)
+            .map { Base64.getMimeDecoder().decode(it.groupValues[1]) }
+            .toList()
+        require(certs.size >= 2)
+        val factory = CertificateFactory.getInstance("X.509")
+        val leaf = factory.generateCertificate(ByteArrayInputStream(certs.first())) as java.security.cert.X509Certificate
+        return Fixture(certs, leaf.publicKey.encoded)
+    }
+
+    private fun fixtureRequest(fixture: Fixture): AndroidAttestationVerifier.Request =
+        AndroidAttestationVerifier.Request(
+            expectedChallengeBase64Url = "MTQ2YWFmMTYtNzgxNC00ZTQ0LWFjZGItZTVkNjUyYTdiNjAy",
+            expectedDeviceSpkiBase64 = Base64.getEncoder().encodeToString(fixture.leafSpki),
+            certificateChainBase64 = fixture.chain.map { Base64.getEncoder().encodeToString(it) },
+        )
+}
