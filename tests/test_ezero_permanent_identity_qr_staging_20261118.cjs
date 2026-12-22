@@ -39,6 +39,7 @@ function boot(origin="https://ezero-test.example"){
    getElementById:id=>id==="ezeroUnifiedCard"?root:(elements.get(id)||null),
    createElement:tag=>new Element(tag,(id,el)=>elements.set(id,el))};
  const window={EZERO_DEVICE_IDENTITY_STORE:store,EZERO_DEVICE_IDENTITY_CONTROL:control,
+   EZERO_FRIEND_ACCESS:{isBlocked:()=>false},
    addEventListener(){},removeEventListener(){},
    qrcode:()=>({addData:s=>{lastQr=s;},make(){},createSvgTag:()=>"<svg></svg>"})};
  const savedEvents=[],trustCalls=[],listeners={},pendingEvents=[];
@@ -111,6 +112,17 @@ function boot(origin="https://ezero-test.example"){
  const message=["EZERO-PERMANENT-IDENTITY-1","https://coma39658-ctrl.github.io",friendSpki,friendFp].join("\n");
  const friendSig=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},friendKeys.privateKey,new TextEncoder().encode(message));
  const friendToken=["EZERO2",friendSpki,friendFp,encode(friendSig)].join(".");
+ // QR friend saving must fail closed when blocklist access is missing or unavailable.
+ delete app.window.EZERO_FRIEND_ACCESS;
+ await assert.rejects(()=>app.window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(friendToken,"No API"),
+   /BLOCKLIST_UNAVAILABLE/,"Missing blocklist API must deny QR friend save");
+ app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>{throw Error("BLOCKLIST_UNAVAILABLE");}};
+ await assert.rejects(()=>app.window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(friendToken,"Storage unavailable"),
+   /BLOCKLIST_UNAVAILABLE/,"Blocklist read failure must deny QR friend save");
+ app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>true};
+ await assert.rejects(()=>app.window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(friendToken,"Blocked Friend"),
+   /FRIEND_BLOCKED/,"A blocked fingerprint must not be saved as a friend");
+ app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>false};
  app.document.dispatchEvent(new app.TestCustomEvent("ezero:friend-verification",{detail:{
    ok:true,permanent:true,fingerprint:friendFp,token:friendToken,source:"scan"
  }}));
