@@ -1,0 +1,50 @@
+name: E-ZERO PR306 isolated blocklist build contract
+
+# CI only: runs on pushes to the dedicated PR306 branch.
+# It builds into the disposable GitHub-hosted runner workspace; it does not deploy.
+on:
+  push:
+    branches:
+      - ezero-a05-wire-blocklist-20261220
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr306-blocklist-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-contract:
+    name: Build static bundle and verify blocklist wiring
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout PR306 branch without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Confirm build toolchain
+        run: |
+          python3 --version
+          node --version
+
+      - name: Build isolated static staging bundle (no deploy)
+        run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+
+      - name: Check blocklist JavaScript and contract syntax
+        run: |
+          node --check js/ezero_friend_blocklist_v0_1.js
+          node --check tests/ezero_simple_home_staging_contract_20261113.cjs
+
+      - name: Verify generated HTML, module and saved-friend contract
+        run: |
+          test -s dist_ezero_secure_app_two_phone_staging/ezero_trusted_friends_staging_20261106.html
+          test -s dist_ezero_secure_app_two_phone_staging/js/ezero_friend_blocklist_v0_1.js
+          node tests/ezero_simple_home_staging_contract_20261113.cjs
