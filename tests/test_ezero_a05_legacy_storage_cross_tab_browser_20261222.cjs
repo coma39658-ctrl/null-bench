@@ -10,13 +10,15 @@ const {chromium}=require("playwright");
 const ROOT=process.cwd();
 const BLOCKLIST=path.join(ROOT,"js/ezero_friend_blocklist_v0_1.js");
 const CONTROLS=path.join(ROOT,"js/ezero_trusted_friends_controls_candidate_v0_1.js");
+const DOCK=path.join(ROOT,"js/ezero_contact_first_call_dock_v0_1.js");
 const FP="c".repeat(64);
 const OLD_FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
 const IDENTITY_CONTACTS_KEY="ezero_secure_connect_staging_identity_contacts_v0_1";
 const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const INIT_KEY="ezero_secure_connect_blocklist_initialized_v1";
 const HTML='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body>'+
-'<section id="ezeroTrustedFriendsLab"></section></body></html>';
+'<section id="ezeroUnifiedCard"><div class="modern-feature-grid"><button data-modern-select="audio">Audio</button><button data-modern-select="video">Video</button></div></section>'+
+'<section id="ezeroContactFirstDock"></section><section id="ezeroTrustedFriendsLab"></section></body></html>';
 const server=http.createServer((_req,res)=>{
  res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});
  res.end(HTML);
@@ -97,14 +99,37 @@ function packet(callId){return {from:FP,invite:"https://example.invalid/invite",
     try{return window.EZERO_FRIEND_ACCESS.isBlocked(fp);}
     catch(error){return {name:error.name,message:error.message};}
    },FP);
-   const friendCount=await page.evaluate(key=>JSON.parse(localStorage.getItem(key)||"[]").length,OLD_FRIENDS_KEY);
-   check("legacy a05 friend store is preserved and missing blocklist fails closed",()=>{
+   const migrationNeeded=await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.needsLegacyA05Migration());
+   const noConsent=await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.migrateLegacyA05(false));
+   const beforeKey=await page.evaluate(key=>localStorage.getItem(key),BLOCKS_KEY);
+   const friendRawBefore=await page.evaluate(key=>localStorage.getItem(key),OLD_FRIENDS_KEY);
+   await page.addScriptTag({path:DOCK});
+   const bannerVisible=await page.locator("#ezeroLegacyA05Migration").isVisible();
+   const warning=await page.locator("#ezeroLegacyA05MigrationWarning").textContent();
+   await page.getByRole("button",{name:/Confirm safe migration from original a05/}).tap();
+   const after=await page.evaluate(({fp,blocks,friends})=>({
+    blocked:window.EZERO_FRIEND_ACCESS.isBlocked(fp),
+    marker:localStorage.getItem("ezero_secure_connect_blocklist_initialized_v1"),
+    blocks:localStorage.getItem(blocks),
+    friends:localStorage.getItem(friends)
+   }),{fp:FP,blocks:BLOCKS_KEY,friends:OLD_FRIENDS_KEY});
+   const bannerAfter=await page.locator("#ezeroLegacyA05Migration").isVisible();
+   check("legacy a05 migration requires explicit user confirmation and preserves contacts",()=>{
     assertEqual(init,false,"legacy profile must not be silently treated as fresh");
     assertEqual(read,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
-     "authorization read must deny when legacy friend store exists but blocklist is absent");
-    assertEqual(friendCount,1,"legacy friend must not be deleted or rewritten");
+     "calls must fail closed before the user confirms migration");
+    assertEqual(migrationNeeded,true,"valid original a05 contact store should offer a migration action");
+    assertEqual(noConsent,false,"migration must reject an absent user confirmation");
+    assertEqual(beforeKey,null,"no blocklist key may be written before confirmation");
+    assert.equal(bannerVisible,true,"localized migration warning and action must be visible");
+    assert.ok(warning.includes("never used the newer Block feature"),"warning must explain the irreversible missing-block-record risk");
+    assertEqual(after.blocked,false,"confirmed original a05 migration should create a verified empty blocklist");
+    assertEqual(after.marker,"1","migration marker must be written after the empty blocklist");
+    assertEqual(after.blocks,"[]","migration creates only a new empty blocklist");
+    assertEqual(after.friends,friendRawBefore,"the old friend store must remain byte-for-byte unchanged");
+    assertEqual(bannerAfter,false,"migration prompt should disappear after successful migration");
    });
-   console.log("OBSERVATION legacy a05 saved friend remains stored but cannot be authorized until safe migration exists");
+   console.log("PASS original a05 saved friends are preserved and migrate only after informed user confirmation");
   }
 
   // Existing legacy blocklist must migrate without losing the old a05 contact.
