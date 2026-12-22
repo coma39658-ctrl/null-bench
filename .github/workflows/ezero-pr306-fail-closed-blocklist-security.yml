@@ -42,11 +42,18 @@ jobs:
           node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
           node --check tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
           node --check tests/test_ezero_trusted_friends_incoming_block_runtime_20261222.cjs
+          node --check tests/test_ezero_trusted_friends_incoming_block_browser_20261222.cjs
           node --check tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Run focused fail-closed storage tests
         run: node tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
       - name: Run incoming block race runtime simulation
         run: node tests/test_ezero_trusted_friends_incoming_block_runtime_20261222.cjs
+      - name: Install pinned Playwright and Chromium
+        run: |
+          npm install --no-save --no-audit --no-fund playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run isolated Chromium mobile browser test
+        run: node tests/test_ezero_trusted_friends_incoming_block_browser_20261222.cjs
       - name: Run full staging static contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Verify built assets exist
