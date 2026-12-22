@@ -273,7 +273,8 @@ async function saveFriend(token,name){
  if(local.fingerprint===verified.fingerprint)throw Error("SELF_ID");
  const friendAccess=window.EZERO_FRIEND_ACCESS;
  if(!friendAccess||typeof friendAccess.isBlocked!=="function")throw Error("BLOCKLIST_UNAVAILABLE");
- if(friendAccess.isBlocked(verified.fingerprint)===true)throw Error("FRIEND_BLOCKED");
+ const blocked=friendAccess.isBlocked(verified.fingerprint);
+ if(blocked!==false)throw Error(blocked===true?"FRIEND_BLOCKED":"BLOCKLIST_UNAVAILABLE");
  const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
  const contactKey="ezero_secure_connect_staging_fingerprints_v0_1";
