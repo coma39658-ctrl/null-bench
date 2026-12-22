@@ -7,7 +7,7 @@ export class CallAuthorizationMock {
   }
   authorize({ owner, peer, deviceId, nonce }) {
     if (!owner || !peer || owner === peer) return { ok: false, code: "IDENTITY_INVALID" };
-    const blocked = this.blocks.isBlocked(peer);
+    const blocked = this.blocks.isBlockedPair(owner, peer);
     if (!blocked.ok) return { ok: false, code: "DENY_CALL", reason: blocked.code };
     if (blocked.blocked) return { ok: false, code: "CALL_BLOCKED" };
     const device = this.devices.isActive(deviceId);
