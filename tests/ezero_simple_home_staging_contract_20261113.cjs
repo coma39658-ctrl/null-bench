@@ -49,10 +49,10 @@ const checks=[
    const builtDockIndex=builtPage.indexOf('js/ezero_contact_first_call_dock_v0_1.js');
    assert.ok(builtBlockIndex>=0,'built HTML must include the blocklist module');
    assert.ok(builtDockIndex>builtBlockIndex,'built HTML must load blocklist before the saved-friend dock');
-   assert.match(builtFriendAccess,/window\\.EZERO_FRIEND_ACCESS=Object\\.freeze\\(\\{/);
-   assert.match(builtFriendAccess,/function block\\(fp\\)/);
-   assert.match(builtFriendAccess,/function unblock\\(fp\\)/);
-   assert.match(builtFriendAccess,/function remove\\(fp\\)/);
+   assert.match(builtFriendAccess,/window\.EZERO_FRIEND_ACCESS=Object\.freeze\(\{/);
+   assert.match(builtFriendAccess,/function block\(fp\)/);
+   assert.match(builtFriendAccess,/function unblock\(fp\)/);
+   assert.match(builtFriendAccess,/function remove\(fp\)/);
    assert.match(builtFriendAccess,/listBlocked:read/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
