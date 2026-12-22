@@ -203,8 +203,11 @@ function paint(){
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
   let blocked=[];
-  try{blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];}
-  catch(_){const unavailable=el("small");unavailable.textContent=tr("blockedUnavailable");blockedList.append(unavailable);}
+  try{
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.listBlocked!=="function")throw new Error("BLOCKLIST_UNAVAILABLE");
+    blocked=access.listBlocked();
+  }catch(_){const unavailable=el("small");unavailable.textContent=tr("blockedUnavailable");blockedList.append(unavailable);}
   if(!blocked.length&&!blockedList.childNodes.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
   for(const fp of blocked){
     const row=el("div",null,"ezero-blocked-row");
