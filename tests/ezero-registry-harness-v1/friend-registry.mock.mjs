@@ -11,6 +11,7 @@ export class FriendRegistryMock {
     return { ok: true };
   }
   has(owner, peer) {
-    return this.state.friends.get(peer)?.owner === owner;
+    return this.state.friends.get(peer)?.owner === owner ||
+      this.state.friends.get(owner)?.owner === peer;
   }
 }
