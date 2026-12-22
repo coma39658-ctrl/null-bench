@@ -50,6 +50,9 @@ async function seedPage(browser,locale="en-US"){
  const pageErrors=[];
  page.on("pageerror",error=>pageErrors.push(String(error)));
  await page.goto("http://127.0.0.1:41739/");
+ // Initialize the fresh profile's blocklist before any saved friend exists.
+ // This mirrors the real first-install order and keeps missing-key protection intact.
+ await page.addScriptTag({path:BLOCKLIST});
  await page.evaluate(({friendsKey})=>{
   localStorage.setItem(friendsKey,JSON.stringify([{fp:"a".repeat(64),name:"Test Friend"}]));
   const listeners=new Map();
@@ -69,7 +72,6 @@ async function seedPage(browser,locale="en-US"){
   };
   window.EZERO_AUTO_CALL={openInvite(){window.__openInviteCalls++;return true;}};
  },{friendsKey:FRIENDS_KEY});
- await page.addScriptTag({path:BLOCKLIST});
  await page.addScriptTag({path:CONTROLS});
  await page.getByRole("button",{name:/Enable incoming calls/}).tap();
  await page.getByText(/Page is open and ready/).waitFor({state:"visible",timeout:3000});
