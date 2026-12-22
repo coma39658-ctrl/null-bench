@@ -892,7 +892,10 @@
         options.expectedOfferNonce=activeCallChallenge.offerNonce;
       }
       const verified=await api.verifySignedCallChallengeV2(s,options);
-      if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.from_fp)===true)
+      const friendAccess=window.EZERO_FRIEND_ACCESS;
+      if(!friendAccess||typeof friendAccess.isBlocked!=="function")
+        throw Error("BLOCKLIST_UNAVAILABLE");
+      if(friendAccess.isBlocked(verified.from_fp)===true)
         throw Error("FRIEND_BLOCKED");
       if(type==="offer"){
         activeCallChallenge={
@@ -915,7 +918,10 @@
     const pub=await crypto.subtle.importKey("spki",spki,{name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
     if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},pub,fromB64(s.sig),
       te.encode(signedSignalText(s.type,s.sdp,s.issued,s.nonce))))throw Error("BAD_SIGNATURE");
-    if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(s.fp)===true)
+    const friendAccess=window.EZERO_FRIEND_ACCESS;
+    if(!friendAccess||typeof friendAccess.isBlocked!=="function")
+      throw Error("BLOCKLIST_UNAVAILABLE");
+    if(friendAccess.isBlocked(s.fp)===true)
       throw Error("FRIEND_BLOCKED");
     if(expectedPeerFingerprint&&expectedPeerFingerprint!==s.fp)throw Error("FRIEND_ID_MISMATCH");
     if(type==="offer")activeCallChallenge={version:1,role:"answerer",peerFp:s.fp};
