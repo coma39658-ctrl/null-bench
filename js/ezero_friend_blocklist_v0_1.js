@@ -5,7 +5,7 @@
  */
 (()=>{"use strict";
 const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
-const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
+const FRIENDS_KEYS=["ezero_secure_connect_staging_identity_contacts_v0_1","ezero_secure_connect_staging_fingerprints_v0_1"];
 const INIT="ezero_secure_connect_blocklist_initialized_v1";
 const VERSION="1";
 const FP=/^[a-f0-9]{64}$/;
@@ -48,7 +48,7 @@ function initialize(){
    }
    // Do not initialize over any existing contacts database: that could erase
    // the only remaining evidence of a previously used profile/blocklist.
-   if(localStorage.getItem(FRIENDS)!==null)throw unavailable();
+   if(FRIENDS_KEYS.some(key=>localStorage.getItem(key)!==null))throw unavailable();
    // First install: explicit caller authorizes an empty initial deny list.
    writeAndVerify(KEY,"[]");
    writeAndVerify(INIT,VERSION);
