@@ -122,6 +122,9 @@ function boot(origin="https://ezero-test.example"){
  app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>true};
  await assert.rejects(()=>app.window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(friendToken,"Blocked Friend"),
    /FRIEND_BLOCKED/,"A blocked fingerprint must not be saved as a friend");
+ app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>undefined};
+ await assert.rejects(()=>app.window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(friendToken,"Unknown Block State"),
+   /BLOCKLIST_UNAVAILABLE/,"A non-boolean blocklist result must deny QR friend save");
  app.window.EZERO_FRIEND_ACCESS={isBlocked:()=>false};
  app.document.dispatchEvent(new app.TestCustomEvent("ezero:friend-verification",{detail:{
    ok:true,permanent:true,fingerprint:friendFp,token:friendToken,source:"scan"
