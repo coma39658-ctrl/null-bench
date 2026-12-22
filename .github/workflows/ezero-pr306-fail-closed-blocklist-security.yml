@@ -9,6 +9,7 @@ on:
       - ezero-pr306-blocklist-missing-key-test-20261222
       - ezero-pr306-blocklist-migration-fix-20261222
       - ezero-pr306-a05-legacy-tabs-test-20261222
+      - ezero-pr306-legacy-migration-cross-tab-fix-20261222
 
 permissions:
   contents: read
