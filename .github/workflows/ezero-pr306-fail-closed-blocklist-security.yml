@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - ezero-pr306-blocklist-fail-closed-20261222
+      - ezero-pr306-blocklist-browser-runtime-20261222
 
 permissions:
   contents: read
