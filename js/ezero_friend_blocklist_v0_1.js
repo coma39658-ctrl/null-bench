@@ -29,6 +29,41 @@ function writeAndVerify(key,value){
  localStorage.setItem(key,value);
  if(localStorage.getItem(key)!==value)throw unavailable();
 }
+function legacyA05Contacts(){
+ try{
+   const raw=localStorage.getItem(FRIENDS);
+   if(raw===null)return null;
+   const rows=JSON.parse(raw);
+   if(!Array.isArray(rows)||rows.length<1||rows.length>50)return null;
+   const seen=new Set();
+   for(const row of rows){
+     if(!row||!FP.test(row.fp)||typeof row.name!=="string"||
+        !row.name.trim()||row.name.length>40||seen.has(row.fp))return null;
+     seen.add(row.fp);
+   }
+   return raw;
+ }catch(_){return null;}
+}
+function needsLegacyA05Migration(){
+ try{
+   if(localStorage.getItem(INIT)!==null||localStorage.getItem(KEY)!==null)return false;
+   return legacyA05Contacts()!==null;
+ }catch(_){return false;}
+}
+function migrateLegacyA05(confirmed){
+ // This is a user-confirmed one-time migration for the original a05 profile,
+ // which predates the blocklist feature. Never infer consent from missing data.
+ if(confirmed!==true||!needsLegacyA05Migration())return false;
+ try{
+   const contactsBefore=localStorage.getItem(FRIENDS);
+   writeAndVerify(KEY,"[]");
+   writeAndVerify(INIT,VERSION);
+   if(localStorage.getItem(FRIENDS)!==contactsBefore)throw unavailable();
+   if(read().length!==0)throw unavailable();
+   emit("", "initialized");
+   return true;
+ }catch(_){return false;}
+}
 function initialize(){
  // Explicit first-install action only. Never auto-initialize a missing key
  // during an authorization check, because that could erase prior block state.
@@ -130,7 +165,7 @@ function remove(fp){
  emit(fp,"removed");return true;
 }
 window.EZERO_FRIEND_ACCESS=Object.freeze({
- initialize,isBlocked,block,unblock,remove,listBlocked:read
+ initialize,needsLegacyA05Migration,migrateLegacyA05,isBlocked,block,unblock,remove,listBlocked:read
 });
 // Boot-time initialization is safe only for a truly fresh profile (no
 // contacts store) or migration from an existing valid legacy blocklist.
