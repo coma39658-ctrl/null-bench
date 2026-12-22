@@ -100,8 +100,12 @@ for(const raw of ["{broken","null","{}",
 const dock=fs.readFileSync("js/ezero_contact_first_call_dock_v0_1.js","utf8");
 assert.match(dock,/blockedUnavailable:/,"dock must have localized unavailable text");
 assert.match(dock,/catch\(_\)\{const unavailable=/,"dock must not render a failed read as an empty blocklist");
+assert.match(dock,/typeof access\\.listBlocked!=="function"/,"missing blocklist API must be shown as unavailable");
+const engine=fs.readFileSync("js/ezero_saved_friend_stage_engine_v0_1.js","utf8");
+assert.equal((engine.match(/typeof friendAccess\\.isBlocked!=="function"/g)||[]).length,2,"both signed and legacy incoming-call paths must deny when blocklist API is missing");
 const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
 assert.match(qr,/"BLOCKLIST_UNAVAILABLE"/,"QR save must surface blocklist storage failure");
+assert.match(qr,/typeof friendAccess\\.isBlocked!=="function"/,"missing blocklist API must prevent QR friend save");
 console.log("PASS valid empty and populated blocklist");
 console.log("PASS storage read exceptions fail closed");
 console.log("PASS corrupt, malformed and oversized blocklists fail closed");
