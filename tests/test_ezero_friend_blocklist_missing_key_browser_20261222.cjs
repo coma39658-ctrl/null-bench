@@ -84,11 +84,14 @@ const server=http.createServer((_req,res)=>{
   }
   assert.deepEqual(observed,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
     "FAIL-CLOSED REQUIRED: missing blocklist key after profile initialization must be unavailable, not an empty list");
+  assert.equal(await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),false,
+    "missing-key recovery must not silently initialize over an existing contacts store");
 
   assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,FRIENDS_KEY),1,
     "saved friend record must remain present during the missing-key test");
   assert.deepEqual(pageErrors,[],"browser page must have no uncaught JavaScript errors");
   console.log("PASS missing-key-after-initialization is rejected as BLOCKLIST_UNAVAILABLE");
+  console.log("PASS explicit initialization refuses to overwrite an existing contacts store");
  }finally{
   for(const item of extraContexts)await item.close().catch(()=>{});
   if(context)await context.close().catch(()=>{});
