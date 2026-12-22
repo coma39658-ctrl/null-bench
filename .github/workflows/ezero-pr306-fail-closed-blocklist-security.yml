@@ -10,6 +10,7 @@ on:
       - ezero-pr306-blocklist-migration-fix-20261222
       - ezero-pr306-a05-legacy-tabs-test-20261222
       - ezero-pr306-legacy-migration-cross-tab-fix-20261222
+      - ezero-pr306-migration-cache-contract-tests-20261222
 
 permissions:
   contents: read
@@ -50,6 +51,8 @@ jobs:
           node --check tests/test_ezero_trusted_friends_incoming_block_browser_20261222.cjs
           node --check tests/test_ezero_friend_blocklist_missing_key_browser_20261222.cjs
           node --check tests/test_ezero_a05_legacy_storage_cross_tab_browser_20261222.cjs
+          node --check tests/test_ezero_migration_provenance_browser_20261222.cjs
+          node --check tests/test_ezero_script_cache_hash_contract_20261222.cjs
           node --check tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Run focused fail-closed storage tests
         run: node tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
@@ -65,6 +68,10 @@ jobs:
         run: node tests/test_ezero_friend_blocklist_missing_key_browser_20261222.cjs
       - name: Run a05 legacy storage and cross-tab browser regression gate
         run: node tests/test_ezero_a05_legacy_storage_cross_tab_browser_20261222.cjs
+      - name: Run migration provenance ambiguity gate
+        run: node tests/test_ezero_migration_provenance_browser_20261222.cjs
+      - name: Run content-hash script cache contract
+        run: node tests/test_ezero_script_cache_hash_contract_20261222.cjs
       - name: Run full staging static contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Verify built assets exist
