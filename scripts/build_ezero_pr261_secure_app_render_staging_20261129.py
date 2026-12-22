@@ -182,12 +182,24 @@ notice = (
     '</span></aside>')
 call_html = call_html[:body.end()] + "\n" + notice + call_html[body.end():]
 
-# Isolated Render preview only: every build receives distinct JS/CSS URLs.
-# A second phone must not silently reuse an older cached script/stylesheet
-# when the HTML itself has changed. GitHub Pages assets stay untouched.
+# Isolated Render preview only. Three friend/blocklist scripts use exact
+# content hashes so their URL changes only when the served bytes change.
+# Other local JS/CSS keep the existing per-build cache key. GitHub Pages is untouched.
+CONTENT_HASH_ASSETS = {
+    "./js/ezero_friend_blocklist_v0_1.js",
+    "./js/ezero_contact_first_call_dock_v0_1.js",
+    "./js/ezero_trusted_friends_controls_candidate_v0_1.js",
+}
+
 def asset_version(match: re.Match[str]) -> str:
     prefix, url = match.group(1), match.group(2)
     plain = url.split("?", 1)[0]
+    if plain in CONTENT_HASH_ASSETS:
+        asset_path = OUT / plain.removeprefix("./")
+        if not asset_path.is_file():
+            raise RuntimeError("Missing content-hashed friend asset: " + plain)
+        digest = hashlib.sha256(asset_path.read_bytes()).hexdigest()
+        return prefix + plain + "?v=sha256-" + digest + '"'
     if plain.startswith("./") and plain.endswith((".js", ".css")):
         return prefix + plain + "?build=" + short + '"'
     return match.group(0)
