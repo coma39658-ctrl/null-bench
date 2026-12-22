@@ -30,6 +30,7 @@ const builtRoot='dist_ezero_secure_app_two_phone_staging/';
 const builtPage=fs.readFileSync(builtRoot+'ezero_trusted_friends_staging_20261106.html','utf8');
 const builtSignalingConfig=fs.readFileSync(builtRoot+'js/ezero_auto_signaling_config_pr261_staging_20261129.js','utf8');
 const builtTrustedInboxConfig=fs.readFileSync(builtRoot+'js/ezero_trusted_inbox_stage_config_20261106.js','utf8');
+const builtFriendAccess=fs.readFileSync(builtRoot+'js/ezero_friend_blocklist_v0_1.js','utf8');
 const trustedControls=fs.readFileSync('js/ezero_trusted_friends_controls_candidate_v0_1.js','utf8');
 const friendAccess=fs.readFileSync('js/ezero_friend_blocklist_v0_1.js','utf8');
 const contactDock=fs.readFileSync('js/ezero_contact_first_call_dock_v0_1.js','utf8');
@@ -44,6 +45,15 @@ const checks=[
    assert.match(contactDock,/window\.EZERO_FRIEND_ACCESS/);
    assert.match(contactDock,/updateSelectedAccess\("block"\)/);
    assert.match(contactDock,/updateSelectedAccess\("remove"\)/);
+   const builtBlockIndex=builtPage.indexOf('js/ezero_friend_blocklist_v0_1.js');
+   const builtDockIndex=builtPage.indexOf('js/ezero_contact_first_call_dock_v0_1.js');
+   assert.ok(builtBlockIndex>=0,'built HTML must include the blocklist module');
+   assert.ok(builtDockIndex>builtBlockIndex,'built HTML must load blocklist before the saved-friend dock');
+   assert.match(builtFriendAccess,/window\\.EZERO_FRIEND_ACCESS=Object\\.freeze\\(\\{/);
+   assert.match(builtFriendAccess,/function block\\(fp\\)/);
+   assert.match(builtFriendAccess,/function unblock\\(fp\\)/);
+   assert.match(builtFriendAccess,/function remove\\(fp\\)/);
+   assert.match(builtFriendAccess,/listBlocked:read/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
  ['new JS is referenced',()=>assert.match(page,/js\/ezero_simple_home_staging_20261113\.js/)],
