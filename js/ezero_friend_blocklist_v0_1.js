@@ -131,4 +131,9 @@ function remove(fp){
 window.EZERO_FRIEND_ACCESS=Object.freeze({
  initialize,isBlocked,block,unblock,remove,listBlocked:read
 });
+// Boot-time initialization is safe only for a truly fresh profile (no
+// contacts store) or migration from an existing valid legacy blocklist.
+// If contacts exist but the blocklist is missing, initialize() refuses and
+// every later authorization read remains fail-closed.
+initialize();
 })();
