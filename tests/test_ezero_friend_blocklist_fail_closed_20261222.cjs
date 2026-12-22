@@ -44,7 +44,7 @@ const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
  assert.deepEqual(Array.from(api.listBlocked()),[FP]);
 }
 {
- const api=load(makeStorage(),{getThrows:true});
+ const api=load(makeStorage({}, {getThrows:true}));
  unavailable(()=>api.isBlocked(FP));
  unavailable(()=>api.listBlocked());
  assert.equal(api.block(FP),false,"block write must not report success when storage cannot be read");
