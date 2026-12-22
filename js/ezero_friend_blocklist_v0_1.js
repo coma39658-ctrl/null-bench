@@ -6,6 +6,8 @@
 (()=>{"use strict";
 const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
+const INIT="ezero_secure_connect_blocklist_initialized_v1";
+const VERSION="1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
 function unavailable(cause){
@@ -14,15 +16,58 @@ function unavailable(cause){
  if(cause!==undefined)error.cause=cause;
  return error;
 }
+function parse(raw){
+ let a;
+ try{a=JSON.parse(raw);}catch(error){throw unavailable(error);}
+ if(!Array.isArray(a)||a.length>LIMIT||
+    a.some(x=>typeof x!=="string"||!FP.test(x)))
+   throw unavailable();
+ return [...new Set(a)];
+}
+function writeAndVerify(key,value){
+ localStorage.setItem(key,value);
+ if(localStorage.getItem(key)!==value)throw unavailable();
+}
+function initialize(){
+ // Explicit first-install action only. Never auto-initialize a missing key
+ // during an authorization check, because that could erase prior block state.
+ try{
+   const marker=localStorage.getItem(INIT);
+   const raw=localStorage.getItem(KEY);
+   if(marker===VERSION){
+     if(raw===null)throw unavailable();
+     parse(raw);
+     return true;
+   }
+   if(marker!==null)throw unavailable();
+   if(raw!==null){
+     // Legacy profile: preserve and validate the existing block records first.
+     parse(raw);
+     writeAndVerify(INIT,VERSION);
+     return true;
+   }
+   // First install: explicit caller authorizes an empty initial deny list.
+   writeAndVerify(KEY,"[]");
+   writeAndVerify(INIT,VERSION);
+   return true;
+ }catch(error){
+   return false;
+ }
+}
 function read(){
  try{
+   const marker=localStorage.getItem(INIT);
    const raw=localStorage.getItem(KEY);
-   if(raw===null)return[];
-   const a=JSON.parse(raw);
-   if(!Array.isArray(a)||a.length>LIMIT||
-      a.some(x=>typeof x!=="string"||!FP.test(x)))
-     throw unavailable();
-   return [...new Set(a)];
+   if(marker===VERSION){
+     if(raw===null)throw unavailable();
+     return parse(raw);
+   }
+   if(marker!==null)throw unavailable();
+   if(raw===null)throw unavailable();
+   // Backward-compatible migration: a valid legacy key is retained as-is.
+   const list=parse(raw);
+   writeAndVerify(INIT,VERSION);
+   return list;
  }catch(error){
    if(error?.message==="BLOCKLIST_UNAVAILABLE")throw error;
    throw unavailable(error);
@@ -56,7 +101,7 @@ function block(fp){
    const list=read();
    if(!list.includes(fp)){
      if(list.length>=LIMIT)return false;
-     localStorage.setItem(KEY,JSON.stringify([fp,...list]));
+     writeAndVerify(KEY,JSON.stringify([fp,...list]));
    }
    // A block takes effect even if the separate local friend removal fails.
    removeLocal(fp);
@@ -70,7 +115,7 @@ function block(fp){
 function unblock(fp){
  if(!FP.test(fp))return false;
  try{
-   localStorage.setItem(KEY,JSON.stringify(read().filter(x=>x!==fp)));
+   writeAndVerify(KEY,JSON.stringify(read().filter(x=>x!==fp)));
    emit(fp,"unblocked");
    return true;
  }catch(_){return false;}
@@ -81,6 +126,6 @@ function remove(fp){
  emit(fp,"removed");return true;
 }
 window.EZERO_FRIEND_ACCESS=Object.freeze({
- isBlocked,block,unblock,remove,listBlocked:read
+ initialize,isBlocked,block,unblock,remove,listBlocked:read
 });
 })();
