@@ -895,8 +895,8 @@
       const friendAccess=window.EZERO_FRIEND_ACCESS;
       if(!friendAccess||typeof friendAccess.isBlocked!=="function")
         throw Error("BLOCKLIST_UNAVAILABLE");
-      if(friendAccess.isBlocked(verified.from_fp)===true)
-        throw Error("FRIEND_BLOCKED");
+      const blocked=friendAccess.isBlocked(verified.from_fp);
+      if(blocked!==false)throw Error(blocked===true?"FRIEND_BLOCKED":"BLOCKLIST_UNAVAILABLE");
       if(type==="offer"){
         activeCallChallenge={
           version:2,role:"answerer",callId:verified.call_id,
@@ -921,8 +921,8 @@
     const friendAccess=window.EZERO_FRIEND_ACCESS;
     if(!friendAccess||typeof friendAccess.isBlocked!=="function")
       throw Error("BLOCKLIST_UNAVAILABLE");
-    if(friendAccess.isBlocked(s.fp)===true)
-      throw Error("FRIEND_BLOCKED");
+    const blocked=friendAccess.isBlocked(s.fp);
+    if(blocked!==false)throw Error(blocked===true?"FRIEND_BLOCKED":"BLOCKLIST_UNAVAILABLE");
     if(expectedPeerFingerprint&&expectedPeerFingerprint!==s.fp)throw Error("FRIEND_ID_MISMATCH");
     if(type==="offer")activeCallChallenge={version:1,role:"answerer",peerFp:s.fp};
     dispatchVerifiedPeer(type,s);
