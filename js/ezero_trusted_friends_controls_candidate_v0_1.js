@@ -13,6 +13,8 @@
   const api=window.EZERO_TRUSTED_FRIEND_LAB;
   if(!root||!api?.enabled?.())return;
   const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+  const BLOCKLIST_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
+  const BLOCKLIST_INIT_KEY="ezero_secure_connect_blocklist_initialized_v1";
   const FP=/^[a-f0-9]{64}$/;
   const $=tag=>document.createElement(tag);
   let active=false,pending=null,incoming=null,pendingTimer=null;
@@ -301,10 +303,24 @@ function startRingtone(){
     active=true;
     status("ownerOn");
   });
+  function invalidateIncomingIfUnavailable(fp){
+    if(!incoming||incoming.from!==fp)return;
+    const state=friendBlockState(fp);
+    if(state==="allowed")return;
+    stopRingtone();incoming=null;paintIncoming();
+    status(state==="blocked"?"blocked":"blocklistUnavailable",true);
+  }
   document.addEventListener("ezero:friend-access-updated",e=>{
     const detail=e.detail||{};
-    if(detail.action!=="blocked"||!incoming||incoming.from!==detail.fp)return;
-    stopRingtone();incoming=null;paintIncoming();status("blocked",true);
+    if(detail.action==="blocked")invalidateIncomingIfUnavailable(detail.fp);
+  });
+  // localStorage emits this event in every other same-origin tab, not in the
+  // tab that performed the write. Re-read the authoritative blocklist and
+  // fail closed immediately if the friend is blocked or access is unknown.
+  window.addEventListener("storage",event=>{
+    if(event.key!==BLOCKLIST_KEY&&event.key!==BLOCKLIST_INIT_KEY&&event.key!==null)return;
+    if(!incoming)return;
+    invalidateIncomingIfUnavailable(incoming.from);
   });
   api.on("incoming",e=>{
     const packet=e.detail;
