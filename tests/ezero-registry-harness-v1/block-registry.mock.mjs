@@ -27,4 +27,8 @@ export class BlockRegistryMock {
     if (!this.available) return { ok: false, code: "REGISTRY_UNAVAILABLE" };
     return { ok: true, blocked: this.state.blocks.has(peer) };
   }
+  isBlockedPair(first, second) {
+    if (!this.available) return { ok: false, code: "REGISTRY_UNAVAILABLE" };
+    return { ok: true, blocked: this.state.blocks.get(first) === second || this.state.blocks.get(second) === first };
+  }
 }
