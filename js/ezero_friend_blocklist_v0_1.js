@@ -8,19 +8,35 @@ const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
+function unavailable(cause){
+ const error=new Error("BLOCKLIST_UNAVAILABLE");
+ error.name="BlocklistUnavailableError";
+ if(cause!==undefined)error.cause=cause;
+ return error;
+}
 function read(){
  try{
-   const a=JSON.parse(localStorage.getItem(KEY)||"[]");
-   if(!Array.isArray(a))return[];
-   return [...new Set(a.filter(x=>typeof x==="string"&&FP.test(x)))].slice(0,LIMIT);
- }catch(_){return[];}
+   const raw=localStorage.getItem(KEY);
+   if(raw===null)return[];
+   const a=JSON.parse(raw);
+   if(!Array.isArray(a)||a.length>LIMIT||
+      a.some(x=>typeof x!=="string"||!FP.test(x)))
+     throw unavailable();
+   return [...new Set(a)];
+ }catch(error){
+   if(error?.message==="BLOCKLIST_UNAVAILABLE")throw error;
+   throw unavailable(error);
+ }
 }
 function emit(fp,action){
  document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{
    detail:{fp,action}
  }));
 }
-function isBlocked(fp){return FP.test(fp)&&read().includes(fp);}
+function isBlocked(fp){
+ if(!FP.test(fp))return false;
+ return read().includes(fp);
+}
 function removeLocal(fp){
  if(!FP.test(fp))return false;
  try{
