@@ -78,6 +78,7 @@ function startRingtone(){
       sent:"درخواست سرور کو بھیجی؛ دوست کے فون پر پہنچنے کی تصدیق باقی ہے۔",
       delivered:"✓ دوست کے کھلے ہوئے صفحے تک دعوت پہنچی؛ کال ابھی قبول نہیں ہوئی۔",
       failed:"کال نہیں پہنچی۔ QR کوڈ یا شیئر لنک موجود ہے؛ اسی سے رابطہ کریں۔",
+      blocked:"یہ دوست بلاک ہے؛ کال روک دی گئی۔",blocklistUnavailable:"بلاک فہرست دستیاب نہیں؛ کال روک دی گئی۔",
       callIncoming:"📞 محفوظ دوست کی نئی کال",review:"دعوت کھولیں اور کال قبول کریں",
       dismiss:"✕ ابھی نہیں",notConnected:"صفحہ پہلے کال وصول کرنے کے لیے فعال کریں۔"},
     en:{head:"🔐 Trusted Friends — testing only",start:"✓ Enable incoming calls",
@@ -95,6 +96,7 @@ function startRingtone(){
       sent:"Request sent; delivery to recipient not confirmed.",
       delivered:"✓ Delivered to recipient's open page, not accepted or connected.",
       failed:"Call not delivered. Use the existing QR or share link.",
+      blocked:"This friend is blocked; call denied.",blocklistUnavailable:"Blocklist unavailable; call denied for safety.",
       callIncoming:"📞 New call from a trusted friend",review:"Open invitation and accept",
       dismiss:"✕ Not now",notConnected:"Enable incoming calls first."},
     ar:{head:"🔐 الأصدقاء الموثوقون — تجريبي",start:"✓ تفعيل استقبال المكالمات",
@@ -110,6 +112,7 @@ function startRingtone(){
       preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
       failed:"لم تصل الدعوة. استخدم QR أو رابط المشاركة.",
+      blocked:"هذا الصديق محظور؛ تم رفض الاتصال.",blocklistUnavailable:"قائمة الحظر غير متاحة؛ تم رفض الاتصال.",
       callIncoming:"📞 مكالمة جديدة من صديق موثوق",
       review:"افتح الدعوة ثم اقبل",dismiss:"✕ ليس الآن",
       notConnected:"فعّل استقبال المكالمات أولاً."}
@@ -127,6 +130,14 @@ function startRingtone(){
       });
     }catch(_){return[];}
   };
+  function friendBlockState(fp){
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.isBlocked!=="function")return "unknown";
+    try{
+      const result=access.isBlocked(fp);
+      return result===true?"blocked":result===false?"allowed":"unknown";
+    }catch(_){return "unknown";}
+  }
   function status(key,err=false){
     const node=document.getElementById("ezeroTrustedStatus");
     if(node){node.textContent=t(key);node.dataset.status=err?"error":"info";}
@@ -166,6 +177,11 @@ function startRingtone(){
   function prepareSavedCall(fp,kind){
     if(!["audio","video"].includes(kind)||pending||outgoingInFlight)return false;
     if(window.EZERO_PEER_PROFILE_TRANSPORT?.connected()===true)return false;
+    const blockState=friendBlockState(fp);
+    if(blockState!=="allowed"){
+      status(blockState==="blocked"?"blocked":"blocklistUnavailable",true);
+      return false;
+    }
     const item=contacts().find(x=>x.fp===fp);
     if(!item)return false;
     pending={fp:item.fp,kind};
@@ -283,8 +299,13 @@ function startRingtone(){
   api.on("incoming",e=>{
     const packet=e.detail;
     // A hidden/background tab must not claim the user saw a call prompt.
-    if(document.hidden||!active||!packet||
-       !contacts().some(x=>x.fp===packet.from)||
+    if(document.hidden||!active||!packet)return;
+    const blockState=friendBlockState(packet.from);
+    if(blockState!=="allowed"){
+      if(blockState==="unknown")status("blocklistUnavailable",true);
+      return;
+    }
+    if(!contacts().some(x=>x.fp===packet.from)||
        !api.safeInvite(packet.invite,packet.kind))return;
     incoming=packet;paintIncoming();
     // Ring only after a verified saved-friend packet has passed the visible,
@@ -314,6 +335,11 @@ function startRingtone(){
   document.addEventListener("ezero:auto-invite-ready",async e=>{
     if(!pending)return;
     const {fp,kind}=pending;clearPending();
+    const blockState=friendBlockState(fp);
+    if(blockState!=="allowed"){
+      status(blockState==="blocked"?"blocked":"blocklistUnavailable",true);
+      return;
+    }
     const link=e.detail?.link;
     if(!api.safeInvite(link,kind))return status("failed",true);
     outgoingInFlight=true;outgoingResult=null;
