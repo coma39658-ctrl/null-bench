@@ -39,6 +39,8 @@ jobs:
           node --version
       - name: Build isolated static staging bundle (no deploy)
         run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+      - name: Run content-hash script cache contract
+        run: node tests/test_ezero_script_cache_hash_contract_20261222.cjs
       - name: Check changed JavaScript and tests
         run: |
           node --check js/ezero_friend_blocklist_v0_1.js
@@ -70,8 +72,6 @@ jobs:
         run: node tests/test_ezero_a05_legacy_storage_cross_tab_browser_20261222.cjs
       - name: Run migration provenance ambiguity gate
         run: node tests/test_ezero_migration_provenance_browser_20261222.cjs
-      - name: Run content-hash script cache contract
-        run: node tests/test_ezero_script_cache_hash_contract_20261222.cjs
       - name: Run full staging static contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Verify built assets exist
