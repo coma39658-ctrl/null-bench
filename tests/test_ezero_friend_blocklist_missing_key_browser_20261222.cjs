@@ -1,0 +1,79 @@
+#!/usr/bin/env node
+/* Missing-key regression gate for E-ZERO local blocklist.
+ * Uses a disposable Chromium profile and the real blocklist module.
+ * No phone, cloud signaling, Worker, Render, Cloudflare or user profile is used.
+ *
+ * This is intentionally a desired-behavior test: with an existing saved friend,
+ * disappearance of the blocklist key must be UNKNOWN/UNAVAILABLE, never empty.
+ * Until production code distinguishes first initialization from data loss,
+ * this test is expected to fail and keep the isolated CI gate red.
+ */
+const http=require("node:http");
+const path=require("node:path");
+const assert=require("node:assert/strict");
+const {chromium}=require("playwright");
+const BLOCKLIST=path.join(process.cwd(),"js/ezero_friend_blocklist_v0_1.js");
+const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
+const FP="b".repeat(64);
+const html="<!doctype html><html><head><meta charset=utf-8></head><body><p>isolated blocklist fixture</p></body></html>";
+const server=http.createServer((_req,res)=>{
+ res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});
+ res.end(html);
+});
+(async()=>{
+ await new Promise((resolve,reject)=>{
+  server.once("error",reject);
+  server.listen(41740,"127.0.0.1",resolve);
+ });
+ let browser;
+ let context;
+ try{
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+  context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+  const page=await context.newPage();
+  const pageErrors=[];
+  page.on("pageerror",error=>pageErrors.push(String(error)));
+  await page.goto("http://127.0.0.1:41740/");
+  await page.evaluate(({friendsKey,blocksKey,fp})=>{
+   // Simulate a previously initialized profile with an existing saved friend
+   // and a block record. The block operation may remove its contact row, so
+   // restore the independent saved-friend row to model a surviving contacts DB.
+   localStorage.setItem(friendsKey,JSON.stringify([{fp,name:"Previously saved friend"}]));
+   localStorage.setItem(blocksKey,JSON.stringify([fp]));
+   localStorage.setItem(friendsKey,JSON.stringify([{fp,name:"Previously saved friend"}]));
+   window.__testKeys={friendsKey,blocksKey,fp};
+  },{friendsKey:FRIENDS_KEY,blocksKey:BLOCKS_KEY,fp:FP});
+  await page.addScriptTag({path:BLOCKLIST});
+
+  const initial=await page.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);
+  assert.equal(initial,true,"control: pre-existing block record must be recognized");
+
+  // Simulate loss/deletion of only the blocklist key while contacts survive.
+  await page.evaluate(({friendsKey,blocksKey})=>{
+   localStorage.removeItem(blocksKey);
+   if(!localStorage.getItem(friendsKey))throw new Error("fixture error: saved contacts disappeared");
+  },{friendsKey:FRIENDS_KEY,blocksKey:BLOCKS_KEY});
+
+  let observed;
+  try{
+   observed=await page.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);
+  }catch(error){
+   observed={name:error.name,message:error.message};
+  }
+  assert.deepEqual(observed,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
+    "FAIL-CLOSED REQUIRED: missing blocklist key after profile initialization must be unavailable, not an empty list");
+
+  assert.equal(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)).length,FRIENDS_KEY),1,
+    "saved friend record must remain present during the missing-key test");
+  assert.deepEqual(pageErrors,[],"browser page must have no uncaught JavaScript errors");
+  console.log("PASS missing-key-after-initialization is rejected as BLOCKLIST_UNAVAILABLE");
+ }finally{
+  if(context)await context.close().catch(()=>{});
+  if(browser)await browser.close().catch(()=>{});
+  await new Promise(resolve=>server.close(resolve));
+ }
+})().catch(error=>{
+ console.error("MISSING-KEY REGRESSION GATE FAILED:",error);
+ process.exitCode=1;
+});
