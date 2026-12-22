@@ -3,10 +3,8 @@
  * Uses a disposable Chromium profile and the real blocklist module.
  * No phone, cloud signaling, Worker, Render, Cloudflare or user profile is used.
  *
- * This is intentionally a desired-behavior test: with an existing saved friend,
- * disappearance of the blocklist key must be UNKNOWN/UNAVAILABLE, never empty.
- * Until production code distinguishes first initialization from data loss,
- * this test is expected to fail and keep the isolated CI gate red.
+ * Covers explicit first-install initialization, legacy-key migration, and
+ * fail-closed behavior when an initialized blocklist key disappears.
  */
 const http=require("node:http");
 const path=require("node:path");
@@ -28,9 +26,28 @@ const server=http.createServer((_req,res)=>{
  });
  let browser;
  let context;
+ const extraContexts=[];
  try{
   browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
   context=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+  // A truly fresh profile must be explicitly initialized, not silently
+  // interpreted as an empty authorization list during a read.
+  const fresh=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+  extraContexts.push(fresh);
+  const freshPage=await fresh.newPage();
+  await freshPage.goto("http://127.0.0.1:41740/");
+  await freshPage.addScriptTag({path:BLOCKLIST});
+  let freshRead;
+  try{freshRead=await freshPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);}
+  catch(error){freshRead={name:error.name,message:error.message};}
+  assert.deepEqual(freshRead,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
+    "fresh profile must not be implicitly initialized by an authorization read");
+  assert.equal(await freshPage.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),true,
+    "explicit first-install initialization must succeed");
+  assert.equal(await freshPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP),false,
+    "explicitly initialized empty list must permit an unblocked fingerprint");
+  console.log("PASS fresh profile requires explicit initialization and then reads empty list");
+
   const page=await context.newPage();
   const pageErrors=[];
   page.on("pageerror",error=>pageErrors.push(String(error)));
@@ -46,8 +63,12 @@ const server=http.createServer((_req,res)=>{
   },{friendsKey:FRIENDS_KEY,blocksKey:BLOCKS_KEY,fp:FP});
   await page.addScriptTag({path:BLOCKLIST});
 
+  // Legacy profile: a valid existing key migrates by adding the marker while
+  // preserving the existing blocked fingerprint.
   const initial=await page.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);
   assert.equal(initial,true,"control: pre-existing block record must be recognized");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("ezero_secure_connect_blocklist_initialized_v1")),"1",
+    "legacy valid blocklist must be migrated by writing the initialization marker");
 
   // Simulate loss/deletion of only the blocklist key while contacts survive.
   await page.evaluate(({friendsKey,blocksKey})=>{
@@ -69,6 +90,7 @@ const server=http.createServer((_req,res)=>{
   assert.deepEqual(pageErrors,[],"browser page must have no uncaught JavaScript errors");
   console.log("PASS missing-key-after-initialization is rejected as BLOCKLIST_UNAVAILABLE");
  }finally{
+  for(const item of extraContexts)await item.close().catch(()=>{});
   if(context)await context.close().catch(()=>{});
   if(browser)await browser.close().catch(()=>{});
   await new Promise(resolve=>server.close(resolve));
