@@ -46,6 +46,9 @@ function initialize(){
      writeAndVerify(INIT,VERSION);
      return true;
    }
+   // Do not initialize over any existing contacts database: that could erase
+   // the only remaining evidence of a previously used profile/blocklist.
+   if(localStorage.getItem(FRIENDS)!==null)throw unavailable();
    // First install: explicit caller authorizes an empty initial deny list.
    writeAndVerify(KEY,"[]");
    writeAndVerify(INIT,VERSION);
