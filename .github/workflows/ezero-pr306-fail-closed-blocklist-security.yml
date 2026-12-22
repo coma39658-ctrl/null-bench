@@ -6,6 +6,7 @@ on:
     branches:
       - ezero-pr306-blocklist-fail-closed-20261222
       - ezero-pr306-blocklist-browser-runtime-20261222
+      - ezero-pr306-blocklist-missing-key-test-20261222
 
 permissions:
   contents: read
@@ -44,6 +45,7 @@ jobs:
           node --check tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
           node --check tests/test_ezero_trusted_friends_incoming_block_runtime_20261222.cjs
           node --check tests/test_ezero_trusted_friends_incoming_block_browser_20261222.cjs
+          node --check tests/test_ezero_friend_blocklist_missing_key_browser_20261222.cjs
           node --check tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Run focused fail-closed storage tests
         run: node tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
@@ -55,6 +57,8 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Run isolated Chromium mobile browser test
         run: node tests/test_ezero_trusted_friends_incoming_block_browser_20261222.cjs
+      - name: Run missing-key fail-closed regression gate
+        run: node tests/test_ezero_friend_blocklist_missing_key_browser_20261222.cjs
       - name: Run full staging static contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
       - name: Verify built assets exist
