@@ -109,6 +109,12 @@ assert.equal((engine.match(/typeof friendAccess\.isBlocked!=="function"/g)||[]).
 const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
 assert.match(qr,/"BLOCKLIST_UNAVAILABLE"/,"QR save must surface blocklist storage failure");
 assert.match(qr,/typeof friendAccess\.isBlocked!=="function"/,"missing blocklist API must prevent QR friend save");
+assert.match(qr,/blocked!==false/,"QR save must deny non-boolean blocklist results");
+const strictEngine=fs.readFileSync("js/ezero_saved_friend_stage_engine_v0_1.js","utf8");
+assert.equal((strictEngine.match(/blocked!==false/g)||[]).length,2,"both signed and legacy incoming signal paths must allow only strict false");
+assert.match(controls,/ezero:friend-access-updated/,"a block event must cancel an already displayed incoming prompt");
+assert.match(controls,/friendBlockState\(selected\.from\)!=="allowed"/,"Review must re-check block state at click time");
+assert.match(controls,/!contacts\(\)\.some\(x=>x\.fp===selected\.from\)/,"Review must re-check that the sender remains a saved friend");
 console.log("PASS valid empty and populated blocklist");
 console.log("PASS storage read exceptions fail closed");
 console.log("PASS corrupt, malformed and oversized blocklists fail closed");
