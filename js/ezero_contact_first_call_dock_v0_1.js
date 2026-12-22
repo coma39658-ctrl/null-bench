@@ -20,7 +20,7 @@ const copy={
     pending:"درخواست شروع ہو گئی؛ دوسرا فون قبول کرے گا تو رابطہ بنے گا۔",
     busy:"پچھلی کال یا درخواست ختم کریں۔",
     noService:"محفوظ دوستوں کی کال سروس دستیاب نہیں؛ QR استعمال کریں۔",
-    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",blockedUnavailable:"بلاک فہرست دستیاب نہیں؛ کال روک دی گئی ہے",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",
+    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",blockedUnavailable:"بلاک فہرست دستیاب نہیں؛ کال روک دی گئی ہے",legacyMigrationWarning:"اصل a05 کے محفوظ دوست ملے ہیں، مگر اس ورژن میں Blocklist موجود نہیں تھی۔ صرف تب تصدیق کریں جب یہ فون اصل a05 سے آ رہا ہو اور آپ نے نئی Block سہولت استعمال نہ کی ہو۔ اگر پہلے نئی Block سہولت استعمال کی تھی تو آگے نہ بڑھیں؛ پرانے بلاک ریکارڈ واپس نہیں لائے جا سکتے۔",legacyMigrationConfirm:"اصل a05 سے محفوظ منتقلی کی تصدیق",legacyMigrationDone:"منتقلی مکمل؛ پرانے دوست محفوظ ہیں اور نئی خالی Blocklist تیار ہے۔",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",
     peerName:"دوست کا اپنا پروفائل نام",rename:"✎ اپنا رکھا نام",nickname:"اپنا نام رکھیں",saveName:"✓ نام محفوظ کریں",cancelName:"منسوخ",
     fresh:"🔁 نئی کال کا QR بنائیں",freshChoose:"آڈیو یا ویڈیو QR منتخب کریں",freshAudio:"📞 نیا آڈیو QR",freshVideo:"📹 نیا ویڈیو QR",freshBusy:"جاری کال ختم کرنے کے بعد نیا QR بنائیں۔"},
   en:{head:"👥 Choose a friend",hint:"Select a friend first; then call that friend by audio or video.",
@@ -32,7 +32,7 @@ const copy={
     pending:"Calling request started; your friend still needs to accept.",
     busy:"Finish the existing call or request first.",
     noService:"Saved-friend service unavailable; use QR instead.",
-    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",blockedUnavailable:"Blocklist unavailable; calls are blocked for safety",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",
+    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",blockedUnavailable:"Blocklist unavailable; calls are blocked for safety",legacyMigrationWarning:"Saved friends from the original a05 profile were found, but that version had no blocklist. Confirm only if this phone is being upgraded from original a05 and you have never used the newer Block feature. If you used the newer Block feature before, do not continue; missing block records cannot be recovered.",legacyMigrationConfirm:"Confirm safe migration from original a05",legacyMigrationDone:"Migration complete; saved friends are preserved and a new empty blocklist is ready.",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",
     peerName:"Friend's shared profile name",rename:"✎ My nickname",nickname:"Choose nickname",saveName:"✓ Save nickname",cancelName:"Cancel",
     fresh:"🔁 Create new call QR",freshChoose:"Choose an audio or video invitation",freshAudio:"📞 New audio QR",freshVideo:"📹 New video QR",freshBusy:"Hang up the current call before creating a new QR."},
   ar:{head:"👥 اختر صديقًا",hint:"اختر صديقًا أولاً، ثم اضغط الاتصال الصوتي أو المرئي بجواره.",
@@ -44,7 +44,7 @@ const copy={
     pending:"بدأ طلب المكالمة؛ يلزم قبول الطرف الآخر.",
     busy:"أنهِ المكالمة أو الطلب الجاري أولاً.",
     noService:"خدمة الأصدقاء غير متاحة؛ استخدم QR.",
-    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",blockedUnavailable:"قائمة الحظر غير متاحة؛ تم إيقاف الاتصال",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",
+    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",blockedUnavailable:"قائمة الحظر غير متاحة؛ تم إيقاف الاتصال",legacyMigrationWarning:"تم العثور على أصدقاء محفوظين من إصدار a05 الأصلي، لكنه لم يتضمن قائمة حظر. أكّد فقط إذا كان هذا الهاتف ينتقل من a05 الأصلي ولم تستخدم ميزة الحظر الجديدة من قبل. إذا استخدمت ميزة الحظر الجديدة فلا تتابع؛ لا يمكن استعادة سجلات الحظر المفقودة.",legacyMigrationConfirm:"تأكيد النقل الآمن من a05 الأصلي",legacyMigrationDone:"اكتمل النقل؛ تم الحفاظ على الأصدقاء وإنشاء قائمة حظر فارغة جديدة.",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",
     peerName:"اسم ملف الصديق",rename:"✎ الاسم لدي",nickname:"لقب محلي",saveName:"✓ حفظ الاسم",cancelName:"إلغاء",
     fresh:"🔁 إنشاء QR لمكالمة جديدة",freshChoose:"اختر دعوة صوتية أو فيديو",freshAudio:"📞 QR صوتي جديد",freshVideo:"📹 QR فيديو جديد",freshBusy:"أنهِ المكالمة الحالية قبل إنشاء QR جديد."}
 };
@@ -117,6 +117,12 @@ const freshAudio=el("button","ezeroFreshQrAudio");
 const freshVideo=el("button","ezeroFreshQrVideo");
 freshAudio.type=freshVideo.type="button";
 freshModes.append(freshAudio,freshVideo);
+const legacyMigration=el("section","ezeroLegacyA05Migration","ezero-legacy-a05-migration");
+legacyMigration.hidden=true;
+const legacyWarning=el("p","ezeroLegacyA05MigrationWarning");
+const legacyConfirm=el("button","ezeroLegacyA05MigrationConfirm");
+legacyConfirm.type="button";
+legacyMigration.append(legacyWarning,legacyConfirm);
 const notice=el("p","ezeroContactFirstStatus","ezero-contact-first-status");
 notice.setAttribute("role","status");notice.setAttribute("aria-live","polite");
 const backdrop=el("button","ezeroFriendBackdrop","ezero-friend-backdrop");
@@ -140,7 +146,7 @@ qr.type="button";
 const blockedHeading=el("strong","ezeroBlockedHeading");
 const blockedList=el("div","ezeroBlockedIdentities");
 side.append(sideHead,search,list,receive,qr,blockedHeading,blockedList);
-root.append(bar,selectedCard,editName,nameEditPanel,contactManagement,actions,fresh,freshModes,notice,backdrop,side);
+root.append(legacyMigration,bar,selectedCard,editName,nameEditPanel,contactManagement,actions,fresh,freshModes,notice,backdrop,side);
 // Keep the actual invitation QR beside the friend's actions, not under the
 // scanner and not halfway down a long settings page. All existing listeners
 // refer to these nodes by id; only their visual parent changes.
@@ -148,6 +154,11 @@ const callInvitation=$("ezeroAutoPilot");
 if(callInvitation)root.append(callInvitation);
 let explicitQrIntent=null;
 function message(key){notice.textContent=tr(key);}
+legacyConfirm.addEventListener("click",()=>{
+  const access=window.EZERO_FRIEND_ACCESS;
+  if(access?.migrateLegacyA05?.(true)!==true){message("blockedUnavailable");paint();return;}
+  paint();message("legacyMigrationDone");
+});
 function showSide(yes){
   open=Boolean(yes);side.hidden=!open;backdrop.hidden=!open;
   toggle.setAttribute("aria-expanded",String(open));
@@ -175,6 +186,11 @@ function paint(){
   if(selected&&!people.some(x=>x.fp===selected))selected=null;
   const person=people.find(x=>x.fp===selected);
   heading.textContent=tr("head");toggle.textContent=tr("select");
+  const access=window.EZERO_FRIEND_ACCESS;
+  const migrationNeeded=access?.needsLegacyA05Migration?.()===true;
+  legacyMigration.hidden=!migrationNeeded;
+  legacyWarning.textContent=tr("legacyMigrationWarning");
+  legacyConfirm.textContent=tr("legacyMigrationConfirm");
   sideTitle.textContent=tr("select");close.textContent="✕";
   search.placeholder=tr("search");search.setAttribute("aria-label",tr("search"));
   friendAvatar(initial,person);
