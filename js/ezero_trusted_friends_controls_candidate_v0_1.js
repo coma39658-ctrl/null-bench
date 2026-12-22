@@ -159,6 +159,11 @@ function startRingtone(){
     const heading=$("strong");heading.textContent=t("callIncoming")+" · "+incoming.name;
     const review=button(t("review"),()=>{
       const selected=incoming;
+      if(!selected||friendBlockState(selected.from)!=="allowed"||
+         !contacts().some(x=>x.fp===selected.from)){
+        stopRingtone();incoming=null;paintIncoming();
+        status("blocklistUnavailable",true);return;
+      }
       stopRingtone();
       incoming=null;paintIncoming();
       // This is an EXPLICIT user click and only opens the existing
@@ -295,6 +300,11 @@ function startRingtone(){
     try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}catch(_){}
     active=true;
     status("ownerOn");
+  });
+  document.addEventListener("ezero:friend-access-updated",e=>{
+    const detail=e.detail||{};
+    if(detail.action!=="blocked"||!incoming||incoming.from!==detail.fp)return;
+    stopRingtone();incoming=null;paintIncoming();status("blocked",true);
   });
   api.on("incoming",e=>{
     const packet=e.detail;
