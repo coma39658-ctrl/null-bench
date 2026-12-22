@@ -1,0 +1,50 @@
+name: E-ZERO PR306 fail-closed blocklist security tests
+
+# Isolated CI only. Pushes to this dedicated branch; never deploys.
+on:
+  push:
+    branches:
+      - ezero-pr306-blocklist-fail-closed-20261222
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr306-fail-closed-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  blocklist-security:
+    name: Build and test fail-closed blocklist
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated branch without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Confirm toolchain
+        run: |
+          python3 --version
+          node --version
+      - name: Build isolated static staging bundle (no deploy)
+        run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+      - name: Check changed JavaScript and tests
+        run: |
+          node --check js/ezero_friend_blocklist_v0_1.js
+          node --check js/ezero_contact_first_call_dock_v0_1.js
+          node --check js/ezero_permanent_identity_qr_staging_20261118.js
+          node --check tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
+          node --check tests/ezero_simple_home_staging_contract_20261113.cjs
+      - name: Run focused fail-closed storage tests
+        run: node tests/test_ezero_friend_blocklist_fail_closed_20261222.cjs
+      - name: Run full staging static contract
+        run: node tests/ezero_simple_home_staging_contract_20261113.cjs
+      - name: Verify built assets exist
+        run: |
+          test -s dist_ezero_secure_app_two_phone_staging/ezero_trusted_friends_staging_20261106.html
+          test -s dist_ezero_secure_app_two_phone_staging/js/ezero_friend_blocklist_v0_1.js
