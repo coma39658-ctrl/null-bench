@@ -37,16 +37,11 @@ const server=http.createServer((_req,res)=>{
   const freshPage=await fresh.newPage();
   await freshPage.goto("http://127.0.0.1:41740/");
   await freshPage.addScriptTag({path:BLOCKLIST});
-  let freshRead;
-  try{freshRead=await freshPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);}
-  catch(error){freshRead={name:error.name,message:error.message};}
-  assert.deepEqual(freshRead,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
-    "fresh profile must not be implicitly initialized by an authorization read");
-  assert.equal(await freshPage.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),true,
-    "explicit first-install initialization must succeed");
+  assert.equal(await freshPage.evaluate(()=>localStorage.getItem("ezero_secure_connect_blocklist_initialized_v1")),"1",
+    "fresh profile boot must initialize the blocklist marker");
   assert.equal(await freshPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP),false,
-    "explicitly initialized empty list must permit an unblocked fingerprint");
-  console.log("PASS fresh profile requires explicit initialization and then reads empty list");
+    "fresh profile boot must create a verified empty list before authorization reads");
+  console.log("PASS fresh profile boot initializes an empty blocklist before authorization");
 
   const page=await context.newPage();
   const pageErrors=[];
