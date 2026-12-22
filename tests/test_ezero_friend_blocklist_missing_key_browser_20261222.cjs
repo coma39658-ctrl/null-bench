@@ -54,9 +54,10 @@ const server=http.createServer((_req,res)=>{
   await damagedPage.addScriptTag({path:BLOCKLIST});
   assert.equal(await damagedPage.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),false,
    "profile with saved contacts and missing blocklist must not initialize as fresh");
-  let damagedRead;
-  try{damagedRead=await damagedPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);}
-  catch(error){damagedRead={name:error.name,message:error.message};}
+  const damagedRead=await damagedPage.evaluate(fp=>{
+   try{return window.EZERO_FRIEND_ACCESS.isBlocked(fp);}
+   catch(error){return {name:error.name,message:error.message};}
+  },FP);
   assert.deepEqual(damagedRead,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
    "existing contacts without blocklist must fail closed");
   console.log("PASS saved contacts without a blocklist cannot be treated as first install");
@@ -89,12 +90,10 @@ const server=http.createServer((_req,res)=>{
    if(!localStorage.getItem(friendsKey))throw new Error("fixture error: saved contacts disappeared");
   },{friendsKey:FRIENDS_KEY,blocksKey:BLOCKS_KEY});
 
-  let observed;
-  try{
-   observed=await page.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);
-  }catch(error){
-   observed={name:error.name,message:error.message};
-  }
+  const observed=await page.evaluate(fp=>{
+   try{return window.EZERO_FRIEND_ACCESS.isBlocked(fp);}
+   catch(error){return {name:error.name,message:error.message};}
+  },FP);
   assert.deepEqual(observed,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
     "FAIL-CLOSED REQUIRED: missing blocklist key after profile initialization must be unavailable, not an empty list");
   assert.equal(await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),false,
