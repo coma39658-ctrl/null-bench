@@ -89,9 +89,12 @@ for(const raw of ["{broken","null","{}",
  assert.equal(api.isBlocked(FP),false);
 }
 {
- const storage=makeStorage({[KEY]:JSON.stringify([FP])});
+ const storage=makeStorage({
+  [KEY]:JSON.stringify([FP]),
+  ezero_secure_connect_staging_fingerprints_v0_1:JSON.stringify([{fp:FP,name:"A"}])
+ });
  const api=load(storage);
- assert.equal(api.remove(FP),false,"friend deletion without a friend store must not mutate the blocklist");
+ assert.equal(api.remove(FP),true,"deleting a friend should remove only the friend record");
  assert.equal(api.isBlocked(FP),true,"deleting a contact must not erase its independent block record");
 }
 const dock=fs.readFileSync("js/ezero_contact_first_call_dock_v0_1.js","utf8");
