@@ -5,7 +5,8 @@
  */
 (()=>{"use strict";
 const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
-const FRIENDS_KEYS=["ezero_secure_connect_staging_identity_contacts_v0_1","ezero_secure_connect_staging_fingerprints_v0_1"];
+const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
+const FRIENDS_KEYS=["ezero_secure_connect_staging_identity_contacts_v0_1",FRIENDS];
 const INIT="ezero_secure_connect_blocklist_initialized_v1";
 const VERSION="1";
 const FP=/^[a-f0-9]{64}$/;
