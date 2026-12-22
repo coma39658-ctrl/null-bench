@@ -11,7 +11,7 @@ const path=require("node:path");
 const assert=require("node:assert/strict");
 const {chromium}=require("playwright");
 const BLOCKLIST=path.join(process.cwd(),"js/ezero_friend_blocklist_v0_1.js");
-const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+const FRIENDS_KEY="ezero_secure_connect_staging_identity_contacts_v0_1";
 const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const FP="b".repeat(64);
 const html="<!doctype html><html><head><meta charset=utf-8></head><body><p>isolated blocklist fixture</p></body></html>";
@@ -42,6 +42,24 @@ const server=http.createServer((_req,res)=>{
   assert.equal(await freshPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP),false,
     "fresh profile boot must create a verified empty list before authorization reads");
   console.log("PASS fresh profile boot initializes an empty blocklist before authorization");
+
+  // Existing contacts with no blocklist key must never be mistaken for first install.
+  const damaged=await browser.newContext({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
+  extraContexts.push(damaged);
+  const damagedPage=await damaged.newPage();
+  await damagedPage.goto("http://127.0.0.1:41740/");
+  await damagedPage.evaluate(({friendsKey,fp})=>{
+   localStorage.setItem(friendsKey,JSON.stringify([{fp,name:"Existing saved friend"}]));
+  },{friendsKey:FRIENDS_KEY,fp:FP});
+  await damagedPage.addScriptTag({path:BLOCKLIST});
+  assert.equal(await damagedPage.evaluate(()=>window.EZERO_FRIEND_ACCESS.initialize()),false,
+   "profile with saved contacts and missing blocklist must not initialize as fresh");
+  let damagedRead;
+  try{damagedRead=await damagedPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.isBlocked(fp),FP);}
+  catch(error){damagedRead={name:error.name,message:error.message};}
+  assert.deepEqual(damagedRead,{name:"BlocklistUnavailableError",message:"BLOCKLIST_UNAVAILABLE"},
+   "existing contacts without blocklist must fail closed");
+  console.log("PASS saved contacts without a blocklist cannot be treated as first install");
 
   const page=await context.newPage();
   const pageErrors=[];
