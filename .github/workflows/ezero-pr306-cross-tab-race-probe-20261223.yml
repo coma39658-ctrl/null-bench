@@ -35,7 +35,7 @@ jobs:
         run: npm install --prefix tests/browser-harness --no-audit --no-fund
 
       - name: Install matching Chromium and OS dependencies
-        run: npx --prefix tests/browser-harness playwright install --with-deps chromium
+        run: tests/browser-harness/node_modules/.bin/playwright install --with-deps chromium
 
       - name: Check JavaScript syntax
         run: |
