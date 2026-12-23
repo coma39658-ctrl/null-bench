@@ -7,6 +7,9 @@ on:
     branches:
       - ezero-a05-wire-blocklist-20261220
       - ezero-pr306-blocklist-cross-tab-20261223
+  pull_request:
+    branches:
+      - ezero-a05-wire-blocklist-20261220
 
 permissions:
   contents: read
