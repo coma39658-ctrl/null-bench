@@ -67,6 +67,26 @@ async function emitIncoming(page,callId){
 function audioStub(){
  return `(()=>{
   window.__ringStartCount=0;
+  window.__intervalsStarted=[];window.__intervalsCleared=[];
+  window.__timeoutsStarted=[];window.__timeoutsCleared=[];
+  const nativeSetInterval=window.setInterval.bind(window);
+  const nativeClearInterval=window.clearInterval.bind(window);
+  const nativeSetTimeout=window.setTimeout.bind(window);
+  const nativeClearTimeout=window.clearTimeout.bind(window);
+  window.setInterval=(fn,ms,...args)=>{
+   const id=nativeSetInterval(fn,ms,...args);window.__intervalsStarted.push(id);return id;
+  };
+  window.clearInterval=id=>{
+   if(window.__intervalsStarted.includes(id))window.__intervalsCleared.push(id);
+   return nativeClearInterval(id);
+  };
+  window.setTimeout=(fn,ms,...args)=>{
+   const id=nativeSetTimeout(fn,ms,...args);window.__timeoutsStarted.push(id);return id;
+  };
+  window.clearTimeout=id=>{
+   if(window.__timeoutsStarted.includes(id))window.__timeoutsCleared.push(id);
+   return nativeClearTimeout(id);
+  };
   class Oscillator{
    constructor(){this.frequency={setValueAtTime(){}};}
    connect(){} addEventListener(){}
@@ -261,7 +281,13 @@ function audioStub(){
    await prompt.waitFor({state:"visible",timeout:3000});
    const oldReviewStored=await pageA.evaluate(()=>{
     window.__oldReview=document.querySelector("#ezeroTrustedIncoming button");
-    return window.__ringStartCount;
+    return {
+    ringCount:window.__ringStartCount,
+    intervalsStarted:window.__intervalsStarted.length,
+    intervalsCleared:window.__intervalsCleared.length,
+    timeoutsStarted:window.__timeoutsStarted.length,
+    timeoutsCleared:window.__timeoutsCleared.length
+   };
    });
 
    const pageB=await context.newPage();
@@ -273,10 +299,13 @@ function audioStub(){
    const unrelatedDidNotClear=await prompt.isVisible();
    const blockResult=await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
    await prompt.waitFor({state:"hidden",timeout:3000});
-   await pageA.waitForTimeout(2050);
    const after=await pageA.evaluate(()=>({
     visible:!document.getElementById("ezeroTrustedIncoming").hidden,
     ringCount:window.__ringStartCount,
+    intervalsStarted:window.__intervalsStarted.length,
+    intervalsCleared:window.__intervalsCleared.length,
+    timeoutsStarted:window.__timeoutsStarted.length,
+    timeoutsCleared:window.__timeoutsCleared.length,
     storageKeys:window.__storageKeys,
     opened:window.__openInviteCalls
    }));
@@ -292,8 +321,11 @@ function audioStub(){
    check("cross-tab Block immediately clears the existing incoming prompt",()=>{
     assert.equal(after.visible,false);
    });
-   check("cross-tab Block stops the repeating ringtone timer",()=>{
-    assert.equal(after.ringCount,oldReviewStored);
+   check("cross-tab Block stops both ringtone interval and safety timeout",()=>{
+    assert.ok(oldReviewStored.intervalsStarted>0);
+    assert.ok(oldReviewStored.timeoutsStarted>0);
+    assert.equal(after.intervalsCleared,after.intervalsStarted);
+    assert.equal(after.timeoutsCleared,after.timeoutsStarted);
    });
    await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.unblock(fp),FP_A);
    await pageA.waitForTimeout(100);
