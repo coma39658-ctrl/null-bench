@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: ezero-pr306-blocklist-cross-tab-{${{ github.ref }}}
+  group: ezero-pr306-blocklist-cross-tab-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
