@@ -52,6 +52,10 @@ async function inspect(){
   let db;
   try { db = await new Promise((resolve,reject) => {
     const request = indexedDB.open(DB_NAME);
+    request.onupgradeneeded = () => {
+      try { request.transaction.abort(); } catch (_) {}
+      reject(Error("DATABASE_CHANGED_DURING_PREFLIGHT"));
+    };
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error || Error("OPEN_FAILED"));
     request.onblocked = () => reject(Error("OPEN_BLOCKED"));
