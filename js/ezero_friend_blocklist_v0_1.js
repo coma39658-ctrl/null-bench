@@ -147,7 +147,11 @@ async function block(fp){
  return true;
 }
 async function unblock(fp){
- if(!FP.test(fp)||await ready!==true||!friendStore?.withLock)return false;
+ // A failed persistent Block creates a session-only deny. Do not let an
+ // Unblock with no durable record erase that fail-closed state; retry Block
+ // after storage recovers or reload the page to clear the temporary deny.
+ if(!FP.test(fp)||sessionDenied.has(fp)||
+    await ready!==true||!friendStore?.withLock)return false;
  const result=await friendStore.withLock(()=>{
   const store=storage();if(!store)return false;
   const state=readState();if(state.status!=="VALID")return false;
