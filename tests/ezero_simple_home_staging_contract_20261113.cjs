@@ -40,6 +40,10 @@ const checks=[
    const blockIndex=page.indexOf('js/ezero_friend_blocklist_v0_1.js');
    const dockIndex=page.indexOf('js/ezero_contact_first_call_dock_v0_1.js');
    assert.ok(blockIndex>=0&&dockIndex>blockIndex,'blocklist must load before the saved-friend dock');
+    assert.match(page,/ezero_friend_blocklist_v0_1\.js\?v=20261223crossTab2/);
+    assert.match(page,/ezero_trusted_friend_foreground_client_candidate_v0_1\.js\?v=20261223blockguard1/);
+    assert.match(page,/ezero_trusted_friends_controls_candidate_v0_1\.js\?v=20261223crossTab1/);
+    assert.match(page,/ezero_contact_first_call_dock_v0_1\.js\?v=20261223blocklist1/);
    assert.match(friendAccess,/window\.EZERO_FRIEND_ACCESS=Object\.freeze/);
    assert.match(friendAccess,/function block\(fp\)/);
    assert.match(friendAccess,/function unblock\(fp\)/);
