@@ -540,12 +540,15 @@ function audioStub(){
      const state=await navigator.locks.query();
      return state.held.some(lock=>lock.name==="ezero-secure-connect-saved-friends-v1");
     });
-    const qrPromise=qrPage.evaluate(({token,fp})=>
+    let qrPromise,blockPromise;
+    const startQr=()=>qrPage.evaluate(({token,fp})=>
      window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(token,"QR Race Friend"),{token:identity.token,fp:identity.fingerprint})
       .then(value=>({ok:true,value}),error=>({ok:false,error:error.message}));
-    const blockPromise=blockPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),identity.fingerprint);
+    const startBlock=()=>blockPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),identity.fingerprint);
+    if(qrFirst){qrPromise=startQr();await waitForPending(1);blockPromise=startBlock();}
+    else{blockPromise=startBlock();await waitForPending(1);qrPromise=startQr();}
     // Wait until both contenders are queued behind the held exclusive lock.
-    await waitForPending(qrFirst?2:2);
+    await waitForPending(2);
     await holdPage.evaluate(()=>window.__releaseLock());
     await holdPage.evaluate(()=>window.__holdResult);
     const [qrResult,blockResult]=await Promise.all([qrPromise,blockPromise]);
