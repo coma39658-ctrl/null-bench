@@ -200,6 +200,7 @@ async function persistFriend(fp,peer){
  if(!verifiedLive&&proofFingerprint!==fp)return false;
  if(!friendStore?.update)return false;
  const result=await friendStore.update(async items=>{
+  if(accessApi.access(fp)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
   const existing=items.find(row=>row.fp===fp);
   const receivedName=cleanName(peer?.name);
   const profileName=receivedName||cleanName(existing?.profileName)||"";
