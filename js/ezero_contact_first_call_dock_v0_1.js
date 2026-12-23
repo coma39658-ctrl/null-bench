@@ -281,6 +281,7 @@ saveNickname.addEventListener("click",async()=>{
   try{
     if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
     const result=await friendStore.update(list=>{
+      if(window.EZERO_FRIEND_ACCESS?.access?.(fp)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
       if(!list.some(x=>x.fp===fp))throw Error("FRIEND_NOT_FOUND");
       return list.map(x=>x.fp===fp?{...x,name:nick,nickname:true}:x);
     });
