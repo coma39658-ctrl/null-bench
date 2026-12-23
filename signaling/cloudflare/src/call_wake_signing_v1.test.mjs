@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { createPublicKey, verify as verifySignature, webcrypto } from "node:crypto";
 import { canonicalCallWakeV1, signCallWakeV1 } from "./call_wake_signing_v1.js";
@@ -69,5 +70,28 @@ test("refuses a public key or a non-P256 signing key", async () => {
   await assert.rejects(
     signCallWakeV1({ privateKey: pair.publicKey, ...valid, nowMillis: NOW }),
     TypeError
+  );
+});
+
+
+test("shared Android/Worker golden vector verifies the exact same DER signature", () => {
+  const values = Object.fromEntries(
+    readFileSync(new URL("../../../android/app/src/test/resources/ezero_call_wake_golden_v1.properties", import.meta.url), "utf8")
+      .split(/\\r?\\n/)
+      .filter(line => line && !line.startsWith("#"))
+      .map(line => { const i = line.indexOf("="); return [line.slice(0, i), line.slice(i + 1)]; })
+  );
+  const publicKey = createPublicKey({
+    key: Buffer.from(values.public_key_spki_base64, "base64"),
+    format: "der",
+    type: "spki"
+  });
+  const signature = Buffer.from(values.signature_der_base64url, "base64url");
+  const canonical = canonicalCallWakeV1(values);
+  assert.equal(signature[0], 0x30, "shared signature must be ASN.1 DER");
+  assert.equal(
+    verifySignature("sha256", Buffer.from(canonical), publicKey, signature),
+    true,
+    "the shared signature must verify against the shared canonical message"
   );
 });

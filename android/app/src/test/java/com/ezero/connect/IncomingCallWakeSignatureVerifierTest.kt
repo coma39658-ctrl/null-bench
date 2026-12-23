@@ -3,6 +3,10 @@ package com.ezero.connect
 import java.security.KeyPair
 import java.math.BigInteger
 import java.security.KeyPairGenerator
+import android.util.Base64
+import java.security.KeyFactory
+import java.security.spec.X509EncodedKeySpec
+import java.util.Properties
 import java.security.Signature
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -170,3 +174,33 @@ class IncomingCallWakeSignatureVerifierTest {
         )
     }
 }
+
+
+    @Test fun verifiesSharedWorkerGoldenVectorWithAndroidJca() {
+        val fixture = Properties().apply {
+            val stream = javaClass.classLoader!!.getResourceAsStream("ezero_call_wake_golden_v1.properties")
+                ?: error("Missing shared Worker/Android golden vector")
+            stream.use { load(it) }
+        }
+        val publicKeyBytes = Base64.decode(fixture.getProperty("public_key_spki_base64"), Base64.DEFAULT)
+        val publicKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKeyBytes))
+        val signature = Base64.decode(
+            fixture.getProperty("signature_der_base64url"),
+            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
+        )
+        val fields = mapOf(
+            "wake_v" to fixture.getProperty("wake_v"),
+            "call_id" to fixture.getProperty("call_id"),
+            "mode" to fixture.getProperty("mode"),
+            "expires_at" to fixture.getProperty("expires_at"),
+            "nonce" to fixture.getProperty("nonce")
+        )
+        assertTrue(
+            IncomingCallWakeSignatureVerifier.verify(fields, publicKey, signature, nowMillis),
+            "Android must verify the exact shared DER signature produced for the Worker protocol"
+        )
+        assertFalse(
+            IncomingCallWakeSignatureVerifier.verify(fields + ("mode" to "VIDEO"), publicKey, signature, nowMillis),
+            "the shared signature must not verify after a signed field is changed"
+        )
+    }
