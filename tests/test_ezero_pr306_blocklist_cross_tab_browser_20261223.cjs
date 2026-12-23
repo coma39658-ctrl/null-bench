@@ -485,6 +485,93 @@ function audioStub(){
    });
   }
 
+
+  // Integration race: invoke the real permanent-QR save API and Block from
+  // separate tabs while controlling lock queue order. In both orders, once
+  // Block resolves the fingerprint must be blocked and absent from friends.
+  {
+   async function setupQrRacePage(page){
+    await page.goto("http://127.0.0.1:41741/");
+    await page.evaluate(()=>{
+     document.body.innerHTML='<section id="ezeroUnifiedCard"><div class="ezero-simple-home"></div></section>';
+     window.EZERO_DEVICE_IDENTITY_STORE={async read(){return {fingerprint:"c".repeat(64)};}};
+     window.EZERO_DEVICE_IDENTITY_CONTROL={};
+    });
+    await page.addScriptTag({path:FRIEND_STORE});
+    await page.addScriptTag({path:BLOCKLIST});
+    await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+    await page.addScriptTag({path:ROOT+"/js/ezero_permanent_identity_qr_staging_20261118.js"});
+    return await page.evaluate(async()=>{
+     const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
+     const spki=new Uint8Array(await crypto.subtle.exportKey("spki",pair.publicKey));
+     const b64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+     const key=b64url(spki);
+     const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",spki)),x=>x.toString(16).padStart(2,"0")).join("");
+     const canonical=["EZERO-PERMANENT-IDENTITY-1","https://coma39658-ctrl.github.io",key,fingerprint].join("\n");
+     const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},pair.privateKey,new TextEncoder().encode(canonical));
+     return {fingerprint,token:"EZERO2."+key+"."+fingerprint+"."+b64url(new Uint8Array(signature))};
+    });
+   }
+   async function waitForPending(page,count){
+    await page.waitForFunction(async expected=>{
+     const state=await navigator.locks.query();
+     return state.pending.filter(lock=>lock.name==="ezero-secure-connect-saved-friends-v1").length>=expected;
+    },count,{timeout:3000});
+   }
+   async function runOrder(qrFirst){
+    const context=await browser.newContext();contexts.push(context);
+    const qrPage=await context.newPage();
+    await seed(qrPage,[]);
+    // Recreate the actual QR module on a page with its required UI root.
+    const identity=await setupQrRacePage(qrPage);
+    const blockPage=await context.newPage();
+    await blockPage.goto("http://127.0.0.1:41741/");
+    await blockPage.addScriptTag({path:FRIEND_STORE});
+    await blockPage.addScriptTag({path:BLOCKLIST});
+    await blockPage.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+    const holdPage=qrFirst?qrPage:blockPage;
+    await holdPage.evaluate(()=>{
+     window.__releaseLock=null;
+     window.__lockHeld=new Promise(resolve=>{window.__releaseLock=resolve;});
+     window.__holdResult=window.EZERO_FRIEND_STORE.withLock(()=>window.__lockHeld);
+    });
+    await holdPage.waitForFunction(()=>typeof window.__releaseLock==="function");
+    await holdPage.waitForFunction(async()=>{
+     const state=await navigator.locks.query();
+     return state.held.some(lock=>lock.name==="ezero-secure-connect-saved-friends-v1");
+    });
+    const qrPromise=qrPage.evaluate(({token,fp})=>
+     window.EZERO_PERMANENT_IDENTITY_QR.saveFriend(token,"QR Race Friend"),{token:identity.token,fp:identity.fingerprint})
+      .then(value=>({ok:true,value}),error=>({ok:false,error:error.message}));
+    const blockPromise=blockPage.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),identity.fingerprint);
+    // Wait until both contenders are queued behind the held exclusive lock.
+    await waitForPending(qrFirst?2:2);
+    await holdPage.evaluate(()=>window.__releaseLock());
+    await holdPage.evaluate(()=>window.__holdResult);
+    const [qrResult,blockResult]=await Promise.all([qrPromise,blockPromise]);
+    const final=await qrPage.evaluate(({friends,blocks,fp})=>({
+     friends:JSON.parse(localStorage.getItem(friends)||"[]"),
+     blocks:JSON.parse(localStorage.getItem(blocks)||"[]"),
+     access:window.EZERO_FRIEND_ACCESS.access(fp)
+    }),{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,fp:identity.fingerprint});
+    return {qrFirst,qrResult,blockResult,final,fp:identity.fingerprint};
+   }
+   // The first queued mutation changes per iteration; both lock orderings
+   // must converge to the same safe terminal state.
+   const blockFirst=await runOrder(false);
+   const qrFirst=await runOrder(true);
+   check("real QR Save racing Block is safe in either Web Lock queue order",()=>{
+    for(const result of [blockFirst,qrFirst]){
+     assert.equal(result.blockResult,true,JSON.stringify(result));
+     assert.equal(result.final.access,"BLOCKED",JSON.stringify(result));
+     assert.ok(result.final.blocks.includes(result.fp),JSON.stringify(result));
+     assert.equal(result.final.friends.some(row=>row.fp===result.fp),false,JSON.stringify(result));
+    }
+    assert.equal(blockFirst.qrResult.ok,false,JSON.stringify(blockFirst));
+    assert.equal(qrFirst.qrResult.ok,true,JSON.stringify(qrFirst));
+   });
+  }
+
   // No Web Locks means no saved-friend or blocklist mutation fallback.
   {
    const context=await browser.newContext();contexts.push(context);
