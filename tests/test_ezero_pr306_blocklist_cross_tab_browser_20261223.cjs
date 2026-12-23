@@ -235,10 +235,15 @@ function audioStub(){
       }});
     }});
     const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
-    return {before,after:nativeStore.getItem(key),blocked,access:window.EZERO_FRIEND_ACCESS.access(fp)};
+    const accessAfterBlock=window.EZERO_FRIEND_ACCESS.access(fp);
+    const unblocked=await window.EZERO_FRIEND_ACCESS.unblock(fp);
+    return {before,after:nativeStore.getItem(key),blocked,accessAfterBlock,
+      unblocked,access:window.EZERO_FRIEND_ACCESS.access(fp)};
    },{key:BLOCKS_KEY,fp:FP_A});
    check("block write failure is surfaced and leaves blocklist unchanged",()=>{
     assert.equal(result.blocked,false);
+    assert.equal(result.accessAfterBlock,"UNAVAILABLE");
+    assert.equal(result.unblocked,false);
     assert.equal(result.access,"UNAVAILABLE");
     assert.equal(result.before,result.after);
    });
