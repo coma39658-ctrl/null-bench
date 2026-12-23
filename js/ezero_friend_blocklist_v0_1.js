@@ -148,7 +148,7 @@ function listBlocked(){
 const initialized=initialize();
 window.EZERO_FRIEND_ACCESS=Object.freeze({
   access,isBlocked,block,unblock,remove,listBlocked,
-  initialize:()=>initialized&&readState().status==="VALID",
+  initialize,
   getStatus:()=>readState().status
 });
 })();
