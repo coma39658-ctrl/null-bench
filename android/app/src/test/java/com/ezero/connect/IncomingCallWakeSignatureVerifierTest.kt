@@ -140,7 +140,6 @@ class IncomingCallWakeSignatureVerifierTest {
     @Test fun rejectsUnsignedOrUnpinnedProductionWakeup() {
         assertFalse(IncomingCallWakeSignatureVerifier.verify(data()))
     }
-}
 
     @Test fun rejectsHighSEquivalentSignatureMalleability() {
         val (r, s) = signatureScalars(signed())
