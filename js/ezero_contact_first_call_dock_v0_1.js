@@ -9,6 +9,7 @@ const root=$("ezeroContactFirstDock");
 const featureGrid=document.querySelector("#ezeroUnifiedCard .modern-feature-grid");
 if(!root||!featureGrid)return;
 const KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+const BLOCKLIST_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const copy={
   ur:{head:"👥 دوست منتخب کریں",hint:"پہلے دوست منتخب کریں، پھر اسی دوست کو آڈیو یا ویڈیو کال کریں۔",
@@ -20,7 +21,7 @@ const copy={
     pending:"درخواست شروع ہو گئی؛ دوسرا فون قبول کرے گا تو رابطہ بنے گا۔",
     busy:"پچھلی کال یا درخواست ختم کریں۔",
     noService:"محفوظ دوستوں کی کال سروس دستیاب نہیں؛ QR استعمال کریں۔",
-    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",
+    deleteFriend:"🗑️ دوست حذف کریں",blockFriend:"⛔ بلاک کریں",unblockFriend:"بلاک ختم کریں",blockedFriends:"بلاک کردہ شناختیں",blockedEmpty:"کوئی بلاک کردہ دوست نہیں",blockedUnavailable:"بلاک لسٹ دستیاب نہیں؛ بلاک کی حالت ثابت نہیں ہوسکی۔",savedAction:"فہرست اپ ڈیٹ ہوگئی",actionError:"اس فون کی مقامی فہرست اپ ڈیٹ نہیں ہوئی",
     peerName:"دوست کا اپنا پروفائل نام",rename:"✎ اپنا رکھا نام",nickname:"اپنا نام رکھیں",saveName:"✓ نام محفوظ کریں",cancelName:"منسوخ",
     fresh:"🔁 نئی کال کا QR بنائیں",freshChoose:"آڈیو یا ویڈیو QR منتخب کریں",freshAudio:"📞 نیا آڈیو QR",freshVideo:"📹 نیا ویڈیو QR",freshBusy:"جاری کال ختم کرنے کے بعد نیا QR بنائیں۔"},
   en:{head:"👥 Choose a friend",hint:"Select a friend first; then call that friend by audio or video.",
@@ -32,7 +33,7 @@ const copy={
     pending:"Calling request started; your friend still needs to accept.",
     busy:"Finish the existing call or request first.",
     noService:"Saved-friend service unavailable; use QR instead.",
-    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",
+    deleteFriend:"🗑️ Delete friend",blockFriend:"⛔ Block",unblockFriend:"Unblock",blockedFriends:"Blocked identities",blockedEmpty:"No blocked friends",blockedUnavailable:"Blocklist unavailable; blocked state cannot be verified.",savedAction:"Friends list updated",actionError:"Unable to update local friends storage",
     peerName:"Friend's shared profile name",rename:"✎ My nickname",nickname:"Choose nickname",saveName:"✓ Save nickname",cancelName:"Cancel",
     fresh:"🔁 Create new call QR",freshChoose:"Choose an audio or video invitation",freshAudio:"📞 New audio QR",freshVideo:"📹 New video QR",freshBusy:"Hang up the current call before creating a new QR."},
   ar:{head:"👥 اختر صديقًا",hint:"اختر صديقًا أولاً، ثم اضغط الاتصال الصوتي أو المرئي بجواره.",
@@ -44,19 +45,22 @@ const copy={
     pending:"بدأ طلب المكالمة؛ يلزم قبول الطرف الآخر.",
     busy:"أنهِ المكالمة أو الطلب الجاري أولاً.",
     noService:"خدمة الأصدقاء غير متاحة؛ استخدم QR.",
-    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",
+    deleteFriend:"🗑️ حذف الصديق",blockFriend:"⛔ حظر",unblockFriend:"إلغاء الحظر",blockedFriends:"الهويات المحظورة",blockedEmpty:"لا توجد هويات محظورة",blockedUnavailable:"قائمة الحظر غير متاحة؛ تعذر التحقق من حالة الحظر.",savedAction:"تم تحديث القائمة",actionError:"تعذر تحديث قائمة الأصدقاء المحلية",
     peerName:"اسم ملف الصديق",rename:"✎ الاسم لدي",nickname:"لقب محلي",saveName:"✓ حفظ الاسم",cancelName:"إلغاء",
     fresh:"🔁 إنشاء QR لمكالمة جديدة",freshChoose:"اختر دعوة صوتية أو فيديو",freshAudio:"📞 QR صوتي جديد",freshVideo:"📹 QR فيديو جديد",freshBusy:"أنهِ المكالمة الحالية قبل إنشاء QR جديد."}
 };
 const tr=k=>(copy[document.documentElement.lang]||copy.ur)[k];
 function contacts(){
   try{
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.accessStatus!=="function")return[];
     const saved=JSON.parse(localStorage.getItem(KEY)||"[]");
     if(!Array.isArray(saved))return[];
     const seen=new Set();
     return saved.slice(0,50).filter(x=>{
-      if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-         !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
+      if(!x||!FP.test(x.fp)||access.accessStatus(x.fp)!=="allowed"||
+         typeof x.name!=="string"||!x.name.trim()||x.name.length>40||
+         seen.has(x.fp))return false;
       seen.add(x.fp);return true;
     }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
@@ -202,9 +206,14 @@ function paint(){
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
-  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
-  if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
-  for(const fp of blocked){
+  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.();
+  if(!Array.isArray(blocked)){
+    const unavailable=el("small");unavailable.textContent=tr("blockedUnavailable");
+    blockedList.append(unavailable);
+  }else if(!blocked.length){
+    const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);
+  }
+  for(const fp of (Array.isArray(blocked)?blocked:[])){
     const row=el("div",null,"ezero-blocked-row");
     const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
@@ -359,7 +368,7 @@ featureGrid.addEventListener("click",e=>{
 document.addEventListener("ezero:friend-local-saved",paint);
 document.addEventListener("ezero:friend-local-removed",paint);
 document.addEventListener("ezero:friend-access-updated",paint);
-window.addEventListener("storage",e=>{if(e.key===KEY)paint();});
+window.addEventListener("storage",e=>{if(e.key===KEY||e.key===BLOCKLIST_KEY||e.key?.startsWith(BLOCKLIST_KEY+":")||e.key===null)paint();});
 $("language")?.addEventListener("change",paint);
 document.addEventListener("ezero:call-status",e=>{
   if(["idle","micDenied","iceNoRoute","signalInvalid","fingerprintMismatch"].includes(e.detail?.stage))

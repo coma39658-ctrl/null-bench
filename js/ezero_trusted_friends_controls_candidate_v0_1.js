@@ -13,6 +13,7 @@
   const api=window.EZERO_TRUSTED_FRIEND_LAB;
   if(!root||!api?.enabled?.())return;
   const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+  const BLOCKLIST_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
   const FP=/^[a-f0-9]{64}$/;
   const $=tag=>document.createElement(tag);
   let active=false,pending=null,incoming=null,pendingTimer=null;
@@ -79,6 +80,7 @@ function startRingtone(){
       delivered:"✓ دوست کے کھلے ہوئے صفحے تک دعوت پہنچی؛ کال ابھی قبول نہیں ہوئی۔",
       failed:"کال نہیں پہنچی۔ QR کوڈ یا شیئر لنک موجود ہے؛ اسی سے رابطہ کریں۔",
       callIncoming:"📞 محفوظ دوست کی نئی کال",review:"دعوت کھولیں اور کال قبول کریں",
+       blockedIncoming:"بلاک یا غیر دستیاب شناخت کی کال روک دی گئی۔",
       dismiss:"✕ ابھی نہیں",notConnected:"صفحہ پہلے کال وصول کرنے کے لیے فعال کریں۔"},
     en:{head:"🔐 Trusted Friends — testing only",start:"✓ Enable incoming calls",
       note:"Calls arrive only while this page stays open and you opt in. Save a friend after verified QR pairing.",
@@ -96,6 +98,7 @@ function startRingtone(){
       delivered:"✓ Delivered to recipient's open page, not accepted or connected.",
       failed:"Call not delivered. Use the existing QR or share link.",
       callIncoming:"📞 New call from a trusted friend",review:"Open invitation and accept",
+       blockedIncoming:"Incoming call cleared because friend access is blocked or unavailable.",
       dismiss:"✕ Not now",notConnected:"Enable incoming calls first."},
     ar:{head:"🔐 الأصدقاء الموثوقون — تجريبي",start:"✓ تفعيل استقبال المكالمات",
       note:"تصل المكالمات فقط والصفحة مفتوحة وبعد موافقتك. احفظ الصديق بعد تحقق QR.",
@@ -111,22 +114,68 @@ function startRingtone(){
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
       failed:"لم تصل الدعوة. استخدم QR أو رابط المشاركة.",
       callIncoming:"📞 مكالمة جديدة من صديق موثوق",
-      review:"افتح الدعوة ثم اقبل",dismiss:"✕ ليس الآن",
+      review:"افتح الدعوة ثم اقبل",blockedIncoming:"تم إيقاف المكالمة لأن قائمة الحظر غير متاحة أو تمنع الوصول.",dismiss:"✕ ليس الآن",
       notConnected:"فعّل استقبال المكالمات أولاً."}
   };
   const t=k=>(copy[document.documentElement.lang]||copy.ur)[k];
   const contacts=()=>{
     try{
+      const access=window.EZERO_FRIEND_ACCESS;
+      if(!access||typeof access.accessStatus!=="function")return[];
       const arr=JSON.parse(localStorage.getItem(FRIENDS_KEY)||"[]");
       if(!Array.isArray(arr))return[];
       const unique=new Set();
       return arr.slice(0,50).filter(x=>{
-        if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-           !x.name.trim()||x.name.length>40||unique.has(x.fp))return false;
+        if(!x||!FP.test(x.fp)||access.accessStatus(x.fp)!=="allowed"||
+           typeof x.name!=="string"||!x.name.trim()||
+           x.name.length>40||unique.has(x.fp))return false;
         unique.add(x.fp);return true;
       });
     }catch(_){return[];}
   };
+  function canReceiveFrom(fp){
+    const access=window.EZERO_FRIEND_ACCESS;
+    return FP.test(fp)&&!!access&&typeof access.accessStatus==="function"&&
+      access.accessStatus(fp)==="allowed"&&contacts().some(x=>x.fp===fp);
+  }
+  function clearIncoming(){
+    if(!incoming)return;
+    stopRingtone();incoming=null;paintIncoming();status("blockedIncoming",true);
+  }
+  function revokeIncomingIfUnauthorized(fp){
+    if(!incoming||(fp&&incoming.from!==fp))return;
+    if(!canReceiveFrom(incoming.from))clearIncoming();
+  }
+  document.addEventListener("ezero:friend-access-updated",e=>{
+    const detail=e.detail||{};
+    if((detail.action==="blocked"||detail.action==="removed")&&FP.test(detail.fp||""))
+      revokeIncomingIfUnauthorized(detail.fp);
+  });
+  window.addEventListener("storage",e=>{
+    if(!incoming)return;
+    if(e.key===null){clearIncoming();return;}
+    if(e.key===BLOCKLIST_KEY){
+      let list;
+      try{
+        if(e.newValue===null)throw new Error("missing-blocklist");
+        list=JSON.parse(e.newValue);
+        if(!Array.isArray(list)||list.length>100||
+           list.some((fp,i)=>!FP.test(fp)||list.indexOf(fp)!==i))
+          throw new Error("invalid-blocklist");
+      }catch(_){clearIncoming();return;}
+      if(list.includes(incoming.from)||!canReceiveFrom(incoming.from))clearIncoming();
+      return;
+    }
+    if(typeof e.key==="string"&&e.key.startsWith(BLOCKLIST_KEY+":")){
+      const changedFp=e.key.slice((BLOCKLIST_KEY+":").length);
+      if(!FP.test(changedFp)||
+         (e.newValue!=="blocked"&&e.newValue!=="unblocked"&&e.newValue!==null)){
+        clearIncoming();return;
+      }
+      if((changedFp===incoming.from&&e.newValue!=="unblocked")||
+         !canReceiveFrom(incoming.from))clearIncoming();
+    }
+  });
   function status(key,err=false){
     const node=document.getElementById("ezeroTrustedStatus");
     if(node){node.textContent=t(key);node.dataset.status=err?"error":"info";}
@@ -148,15 +197,18 @@ function startRingtone(){
     const heading=$("strong");heading.textContent=t("callIncoming")+" · "+incoming.name;
     const review=button(t("review"),()=>{
       const selected=incoming;
+      if(!selected)return;
       stopRingtone();
+      // Recheck local blocklist and saved friendship at the final user gesture.
+      if(!canReceiveFrom(selected.from)){
+        incoming=null;paintIncoming();status("blockedIncoming",true);return;
+      }
       incoming=null;paintIncoming();
-      // This is an EXPLICIT user click and only opens the existing
-      // validated invitation. The next page still requires Accept.
-      if(api.safeInvite(selected.invite,selected.kind)){
+      if(api.safeInvite?.(selected.invite,selected.kind)){
         document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{detail:{fingerprint:selected.from}}));
         if(window.EZERO_AUTO_CALL?.openInvite(selected.invite)!==true)
           status("failed",true);
-      }
+      }else status("failed",true);
     });
     const dismiss=button(t("dismiss"),()=>{stopRingtone();incoming=null;paintIncoming();});
     view.append(heading,review,dismiss);
@@ -284,7 +336,7 @@ function startRingtone(){
     const packet=e.detail;
     // A hidden/background tab must not claim the user saw a call prompt.
     if(document.hidden||!active||!packet||
-       !contacts().some(x=>x.fp===packet.from)||
+       !canReceiveFrom(packet.from)||
        !api.safeInvite(packet.invite,packet.kind))return;
     incoming=packet;paintIncoming();
     // Ring only after a verified saved-friend packet has passed the visible,

@@ -6,6 +6,10 @@ on:
   push:
     branches:
       - ezero-a05-wire-blocklist-20261220
+      - ezero-pr306-blocklist-cross-tab-20261223
+  pull_request:
+    branches:
+      - ezero-a05-wire-blocklist-20261220
 
 permissions:
   contents: read
@@ -41,6 +45,9 @@ jobs:
       - name: Check blocklist JavaScript and contract syntax
         run: |
           node --check js/ezero_friend_blocklist_v0_1.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node --check js/ezero_trusted_friend_foreground_client_candidate_v0_1.js
+          node --check js/ezero_contact_first_call_dock_v0_1.js
           node --check tests/ezero_simple_home_staging_contract_20261113.cjs
 
       - name: Verify generated HTML, module and saved-friend contract

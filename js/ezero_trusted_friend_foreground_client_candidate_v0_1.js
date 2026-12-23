@@ -37,10 +37,12 @@
   }
   function contacts(){
     try{
+      const access=window.EZERO_FRIEND_ACCESS;
+      if(!access||typeof access.accessStatus!=="function")return [];
       const arr=JSON.parse(localStorage.getItem(CONTACTS)||"[]");
       if(!Array.isArray(arr))return [];
       return arr.slice(0,50).filter(x=>x&&FP.test(x.fp)&&
-        window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)!==true&&
+        access.accessStatus(x.fp)==="allowed"&&
         typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40);
     }catch(_){return [];}
   }
