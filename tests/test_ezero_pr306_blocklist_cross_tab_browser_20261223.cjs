@@ -8,6 +8,7 @@ const assert=require("node:assert/strict");
 const {chromium}=require("./browser-harness/node_modules/playwright");
 const ROOT=process.cwd();
 const BLOCKLIST=ROOT+"/js/ezero_friend_blocklist_v0_1.js";
+const FRIEND_STORE=ROOT+"/js/ezero_saved_friend_storage_lock_v1.js";
 const CONTROLS=ROOT+"/js/ezero_trusted_friends_controls_candidate_v0_1.js";
 const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
 const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
@@ -139,7 +140,9 @@ function audioStub(){
    const page=await context.newPage();
    await page.goto("http://127.0.0.1:41741/");
    await page.evaluate(key=>localStorage.setItem(key,"{broken"),FRIENDS_KEY);
+   await page.addScriptTag({path:FRIEND_STORE});
    await page.addScriptTag({path:BLOCKLIST});
+   await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
    const result=await page.evaluate(({friends,blocks,marker,fp})=>({
     status:window.EZERO_FRIEND_ACCESS.getStatus(),
     access:window.EZERO_FRIEND_ACCESS.access(fp),
@@ -165,8 +168,8 @@ function audioStub(){
    const result=await page.evaluate(({key,fp})=>{
     const before=localStorage.getItem(key);
     const access=window.EZERO_FRIEND_ACCESS.access(fp);
-    const block=window.EZERO_FRIEND_ACCESS.block(fp);
-    const unblock=window.EZERO_FRIEND_ACCESS.unblock(fp);
+    const block=await window.EZERO_FRIEND_ACCESS.block(fp);
+    const unblock=await window.EZERO_FRIEND_ACCESS.unblock(fp);
     return {before,after:localStorage.getItem(key),access,block,unblock,
       list:window.EZERO_FRIEND_ACCESS.listBlocked()};
    },{key:BLOCKS_KEY,fp:FP_A});
@@ -184,13 +187,13 @@ function audioStub(){
    const context=await browser.newContext();contexts.push(context);
    const page=await context.newPage();
    await seed(page,[{fp:FP_A,name:"Friend A"}]);
-   const result=await page.evaluate(fp=>{
+   const result=await page.evaluate(async fp=>{
     Object.defineProperty(window,"localStorage",{configurable:true,get(){
       throw new DOMException("storage disabled","SecurityError");
     }});
     return {access:window.EZERO_FRIEND_ACCESS.access(fp),
-      block:window.EZERO_FRIEND_ACCESS.block(fp),
-      unblock:window.EZERO_FRIEND_ACCESS.unblock(fp),
+      block:await window.EZERO_FRIEND_ACCESS.block(fp),
+      unblock:await window.EZERO_FRIEND_ACCESS.unblock(fp),
       status:window.EZERO_FRIEND_ACCESS.getStatus()};
    },FP_A);
    check("unavailable localStorage fails closed",()=>{
@@ -242,13 +245,13 @@ function audioStub(){
    const context=await browser.newContext();contexts.push(context);
    const page=await context.newPage();
    await seed(page,[{fp:FP_A,name:"Friend A"},{fp:FP_B,name:"Friend B"}]);
-   const result=await page.evaluate(({friends,a,b})=>{
-    const blocked=window.EZERO_FRIEND_ACCESS.block(a);
+   const result=await page.evaluate(async ({friends,a,b})=>{
+    const blocked=await window.EZERO_FRIEND_ACCESS.block(a);
     const afterBlock=JSON.parse(localStorage.getItem(friends));
     const accessB=window.EZERO_FRIEND_ACCESS.access(b);
     localStorage.setItem(friends,JSON.stringify([...afterBlock,{fp:a,name:"Friend A again"}]));
     const readdedAccess=window.EZERO_FRIEND_ACCESS.access(a);
-    const unblocked=window.EZERO_FRIEND_ACCESS.unblock(a);
+    const unblocked=await window.EZERO_FRIEND_ACCESS.unblock(a);
     return {blocked,afterBlock,accessB,readdedAccess,unblocked,
       finalA:window.EZERO_FRIEND_ACCESS.access(a),finalB:window.EZERO_FRIEND_ACCESS.access(b)};
    },{friends:FRIENDS_KEY,a:FP_A,b:FP_B});
@@ -272,7 +275,9 @@ function audioStub(){
    await seed(pageA,[{fp:FP_A,name:"Concurrent A"},{fp:FP_B,name:"Concurrent B"}]);
    const pageB=await context.newPage();
    await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:FRIEND_STORE});
    await pageB.addScriptTag({path:BLOCKLIST});
+   await pageB.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
    let allPreserved=true;
    let firstFailure=null;
    for(let i=0;i<40;i++){
@@ -325,7 +330,9 @@ function audioStub(){
 
    const pageB=await context.newPage();
    await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:FRIEND_STORE});
    await pageB.addScriptTag({path:BLOCKLIST});
+   await pageB.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
    await pageB.bringToFront();
    await pageB.evaluate(()=>localStorage.setItem("unrelated-test-key","1"));
    await pageA.waitForTimeout(100);
@@ -381,7 +388,9 @@ function audioStub(){
    await pageA.evaluate(()=>{window.__oldReview=document.querySelector("#ezeroTrustedIncoming button");});
    const pageB=await context.newPage();
    await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:FRIEND_STORE});
    await pageB.addScriptTag({path:BLOCKLIST});
+   await pageB.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
    await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
    await pageA.evaluate(()=>window.__oldReview.click());
    const result=await pageA.evaluate(()=>({
