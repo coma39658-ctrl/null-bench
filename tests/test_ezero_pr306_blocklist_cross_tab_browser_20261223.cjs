@@ -410,17 +410,17 @@ function audioStub(){
   // Every known saved-friend writer must delegate to the shared coordinator.
   {
    const sources=[
-    ["js/ezero_saved_friend_stage_people_v0_1.js",/localStorage\\.setItem\\(CONTACTS/],
-    ["js/ezero_permanent_identity_qr_staging_20261118.js",/localStorage\\.setItem\\(contactKey/],
-    ["js/ezero_profile_first_verified_friends_v0_1.js",/localStorage\\.setItem\\(FRIENDS/],
-    ["js/ezero_contact_first_call_dock_v0_1.js",/localStorage\\.setItem\\(KEY/]
+    ["js/ezero_saved_friend_stage_people_v0_1.js","localStorage.setItem(CONTACTS"],
+    ["js/ezero_permanent_identity_qr_staging_20261118.js","localStorage.setItem(contactKey"],
+    ["js/ezero_profile_first_verified_friends_v0_1.js","localStorage.setItem(FRIENDS"],
+    ["js/ezero_contact_first_call_dock_v0_1.js","localStorage.setItem(KEY"]
    ];
    const htmlSource=fs.readFileSync(ROOT+"/ezero_trusted_friends_staging_20261106.html","utf8");
    const lockAt=htmlSource.indexOf("ezero_saved_friend_storage_lock_v1.js");
    const ordered=["ezero_profile_first_verified_friends_v0_1.js","ezero_saved_friend_stage_people_v0_1.js","ezero_friend_blocklist_v0_1.js","ezero_permanent_identity_qr_staging_20261118.js","ezero_contact_first_call_dock_v0_1.js"];
    check("all saved-friend writers use the shared coordinator and it loads first",()=>{
-    for(const [path,pattern] of sources)
-     assert.doesNotMatch(fs.readFileSync(ROOT+"/"+path,"utf8"),pattern,path+" bypasses coordinator");
+    for(const [path,marker] of sources)
+     assert.equal(fs.readFileSync(ROOT+"/"+path,"utf8").includes(marker),false,path+" bypasses coordinator");
     for(const path of ordered)assert.ok(lockAt>=0&&lockAt<htmlSource.indexOf(path),path+" loads before coordinator");
    });
   }
