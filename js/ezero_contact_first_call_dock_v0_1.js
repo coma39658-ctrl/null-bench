@@ -9,6 +9,7 @@ const root=$("ezeroContactFirstDock");
 const featureGrid=document.querySelector("#ezeroUnifiedCard .modern-feature-grid");
 if(!root||!featureGrid)return;
 const KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+const friendStore=window.EZERO_FRIEND_STORE;
 const FP=/^[a-f0-9]{64}$/;
 const copy={
   ur:{head:"👥 دوست منتخب کریں",hint:"پہلے دوست منتخب کریں، پھر اسی دوست کو آڈیو یا ویڈیو کال کریں۔",
@@ -213,8 +214,8 @@ function paint(){
     const row=el("div",null,"ezero-blocked-row");
     const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
-    undo.addEventListener("click",()=>{
-      if(window.EZERO_FRIEND_ACCESS?.unblock?.(fp))paint();
+    undo.addEventListener("click",async()=>{
+      if(await window.EZERO_FRIEND_ACCESS?.unblock?.(fp))paint();
       else message("actionError");
     });
     row.append(hint,undo);blockedList.append(row);
@@ -271,22 +272,25 @@ editName.addEventListener("click",()=>{
   nameInput.focus();
 });
 cancelNickname.addEventListener("click",()=>{nameEditPanel.hidden=true;});
-saveNickname.addEventListener("click",()=>{
+saveNickname.addEventListener("click",async()=>{
   const nick=nameInput.value.trim().replace(/\s+/g," ").slice(0,40);
   if(!nick||!selected)return;
+  const fp=selected;
   try{
-    const list=JSON.parse(localStorage.getItem(KEY)||"[]");
-    if(!Array.isArray(list)||!list.some(x=>x.fp===selected))return;
-    const next=list.map(x=>x.fp===selected?{...x,name:nick,nickname:true}:x);
-    localStorage.setItem(KEY,JSON.stringify(next));
+    if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
+    const result=await friendStore.update(list=>{
+      if(!list.some(x=>x.fp===fp))throw Error("FRIEND_NOT_FOUND");
+      return list.map(x=>x.fp===fp?{...x,name:nick,nickname:true}:x);
+    });
+    if(!result.ok)throw Error(result.error||"FRIEND_STORE_WRITE_FAILED");
     nameEditPanel.hidden=true;paint();
   }catch(_){message("noService");}
 });
-function updateSelectedAccess(action){
+async function updateSelectedAccess(action){
   if(!selected)return;
   const fp=selected;
   const api=window.EZERO_FRIEND_ACCESS;
-  if(!api?.[action]?.(fp)){message("actionError");return;}
+  if(!api?.[action]||await api[action](fp)!==true){message("actionError");return;}
   selected=null;nameEditPanel.hidden=true;
   paint();message("savedAction");
 }
