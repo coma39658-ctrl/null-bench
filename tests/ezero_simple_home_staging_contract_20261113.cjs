@@ -58,6 +58,7 @@ const checks=[
  }],
  ['blocklist storage errors fail closed without overwriting records',()=>{
    assert.match(friendAccess,/function readState\(\)/);
+    assert.match(friendAccess,/const ENTRY_PREFIX=KEY\+":"/);
    assert.match(friendAccess,/status:"corrupt"/);
    assert.match(friendAccess,/status:"unavailable"/);
    assert.match(friendAccess,/accessStatus/);
@@ -69,7 +70,7 @@ const checks=[
  ['incoming prompt is revoked same-tab and cross-tab; review rechecks access',()=>{
    assert.match(trustedControls,/ezero:friend-access-updated/);
    assert.match(trustedControls,/window\.addEventListener\("storage"/);
-   assert.match(trustedControls,/e\.key!==BLOCKLIST_KEY/);
+   assert.match(trustedControls,/startsWith\(BLOCKLIST_KEY\+":"\)/);
    assert.match(trustedControls,/canReceiveFrom\(selected\.from\)/);
    assert.match(trustedControls,/stopRingtone\(\);incoming=null;paintIncoming\(\)/);
    assert.match(contactDock,/e\.key===BLOCKLIST_KEY/);
