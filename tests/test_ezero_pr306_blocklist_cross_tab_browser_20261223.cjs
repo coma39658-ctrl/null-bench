@@ -407,6 +407,62 @@ function audioStub(){
    });
   }
 
+  // Every known saved-friend writer must delegate to the shared coordinator.
+  {
+   const sources=[
+    ["js/ezero_saved_friend_stage_people_v0_1.js",/localStorage\\.setItem\\(CONTACTS/],
+    ["js/ezero_permanent_identity_qr_staging_20261118.js",/localStorage\\.setItem\\(contactKey/],
+    ["js/ezero_profile_first_verified_friends_v0_1.js",/localStorage\\.setItem\\(FRIENDS/],
+    ["js/ezero_contact_first_call_dock_v0_1.js",/localStorage\\.setItem\\(KEY/]
+   ];
+   const htmlSource=fs.readFileSync(ROOT+"/ezero_trusted_friends_staging_20261106.html","utf8");
+   const lockAt=htmlSource.indexOf("ezero_saved_friend_storage_lock_v1.js");
+   const ordered=["ezero_profile_first_verified_friends_v0_1.js","ezero_saved_friend_stage_people_v0_1.js","ezero_friend_blocklist_v0_1.js","ezero_permanent_identity_qr_staging_20261118.js","ezero_contact_first_call_dock_v0_1.js"];
+   check("all saved-friend writers use the shared coordinator and it loads first",()=>{
+    for(const [path,pattern] of sources)
+     assert.doesNotMatch(fs.readFileSync(ROOT+"/"+path,"utf8"),pattern,path+" bypasses coordinator");
+    for(const path of ordered)assert.ok(lockAt>=0&&lockAt<htmlSource.indexOf(path),path+" loads before coordinator");
+   });
+  }
+
+  // Two independent tabs adding different friends must serialize and preserve both.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const pageA=await context.newPage();
+   await seed(pageA,[]);
+   const pageB=await context.newPage();
+   await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:FRIEND_STORE});
+   const outcomes=await Promise.all([
+    pageA.evaluate(fp=>window.EZERO_FRIEND_STORE.update(rows=>[{fp,name:"Added by A"},...rows]),FP_A),
+    pageB.evaluate(fp=>window.EZERO_FRIEND_STORE.update(rows=>[{fp,name:"Added by B"},...rows]),FP_B)
+   ]);
+   const records=await pageA.evaluate(key=>JSON.parse(localStorage.getItem(key)||"[]"),FRIENDS_KEY);
+   check("parallel two-tab friend additions preserve both saved records",()=>{
+    assert.ok(outcomes.every(x=>x.ok));
+    assert.deepEqual(records.map(x=>x.fp).sort(),[FP_A,FP_B].sort());
+   });
+  }
+
+  // No Web Locks means no saved-friend or blocklist mutation fallback.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Lock required"}]);
+   const result=await page.evaluate(async ({fp,key})=>{
+    const before=localStorage.getItem(key);
+    Object.defineProperty(navigator,"locks",{configurable:true,value:undefined});
+    const friend=await window.EZERO_FRIEND_STORE.update(rows=>rows.filter(x=>x.fp!==fp));
+    const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
+    return {before,after:localStorage.getItem(key),friendOk:friend.ok,blocked};
+   },{fp:FP_A,key:FRIENDS_KEY});
+   check("missing Web Locks fails closed without overwriting friend or blocklist state",()=>{
+    assert.equal(result.friendOk,false);
+    assert.equal(result.blocked,false);
+    assert.equal(result.before,result.after);
+   });
+  }
+
   console.log("PASS browser tests used disposable Chromium profiles and loopback HTTP only");
   console.log("PASS no real phone, WebRTC signaling, Worker, Render, Cloudflare or production profile touched");
  }finally{
