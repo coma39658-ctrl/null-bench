@@ -196,12 +196,19 @@ function audioStub(){
    });
    await page.addScriptTag({path:BLOCKLIST});
    const result=await page.evaluate(({key,fp})=>{
-    const before=localStorage.getItem(key);
-    Object.defineProperty(localStorage,"setItem",{configurable:true,value(){
-      throw new DOMException("quota","QuotaExceededError");
+    const nativeStore=window.localStorage;
+    const before=nativeStore.getItem(key);
+    // Replace the Window getter with a fault-injected Storage proxy so every
+    // subsequent module lookup observes the same throwing setItem operation.
+    Object.defineProperty(window,"localStorage",{configurable:true,get(){
+      return new Proxy(nativeStore,{get(target,property){
+        if(property==="setItem")return ()=>{throw new DOMException("quota","QuotaExceededError");};
+        const value=Reflect.get(target,property,target);
+        return typeof value==="function"?value.bind(target):value;
+      }});
     }});
     const blocked=window.EZERO_FRIEND_ACCESS.block(fp);
-    return {before,after:localStorage.getItem(key),blocked};
+    return {before,after:nativeStore.getItem(key),blocked};
    },{key:BLOCKS_KEY,fp:FP_A});
    check("block write failure is surfaced and leaves blocklist unchanged",()=>{
     assert.equal(result.blocked,false);
