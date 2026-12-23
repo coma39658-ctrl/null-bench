@@ -3,7 +3,7 @@ package com.ezero.connect
 import java.security.KeyPair
 import java.math.BigInteger
 import java.security.KeyPairGenerator
-import android.util.Base64
+import java.util.Base64
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import java.util.Properties
@@ -186,12 +186,9 @@ class IncomingCallWakeSignatureVerifierTest {
                 ?: error("Missing shared Worker/Android golden vector on test classpath and known source paths")
             stream.use { load(it) }
         }
-        val publicKeyBytes = Base64.decode(fixture.getProperty("public_key_spki_base64"), Base64.DEFAULT)
+        val publicKeyBytes = Base64.getDecoder().decode(fixture.getProperty("public_key_spki_base64"))
         val publicKey = KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(publicKeyBytes))
-        val signature = Base64.decode(
-            fixture.getProperty("signature_der_base64url"),
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val signature = Base64.getUrlDecoder().decode(fixture.getProperty("signature_der_base64url"))
         val fields = mapOf(
             "wake_v" to fixture.getProperty("wake_v"),
             "call_id" to fixture.getProperty("call_id"),
