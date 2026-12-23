@@ -280,6 +280,7 @@ async function saveFriend(token,name){
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
  if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
  const result=await friendStore.update(items=>{
+  if(accessApi.access(verified.fingerprint)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
   const existing=items.find(x=>x.fp===verified.fingerprint);
   if(existing?.spki&&existing.spki!==verified.spki)throw Error("FRIEND_KEY_CHANGED");
   if(!existing&&items.length>=50)throw Error("FRIEND_LIST_FULL");
