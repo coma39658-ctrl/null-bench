@@ -1,0 +1,55 @@
+name: E-ZERO PR306 isolated cross-tab browser race probe
+
+on:
+  push:
+    branches:
+      - ezero-pr306-blocklist-cross-tab-hardening-20261223
+  pull_request:
+    branches:
+      - ezero-a05-wire-blocklist-20261220
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr306-cross-tab-race-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium-regression:
+    name: Isolated Chromium blocklist regression
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout isolated patch without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Install pinned Playwright harness
+        run: npm install --prefix tests/browser-harness --no-audit --no-fund
+
+      - name: Install matching Chromium and OS dependencies
+        run: npx --prefix tests/browser-harness playwright install --with-deps chromium
+
+      - name: Check JavaScript syntax
+        run: |
+          node --check js/ezero_friend_blocklist_v0_1.js
+          node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
+          node --check js/ezero_trusted_friend_foreground_client_candidate_v0_1.js
+          node --check js/ezero_contact_first_call_dock_v0_1.js
+          node --check tests/test_ezero_pr306_blocklist_cross_tab_browser_20261223.cjs
+
+      - name: Build isolated static staging bundle (no deploy)
+        run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
+
+      - name: Verify existing saved-friend static contract
+        run: node tests/ezero_simple_home_staging_contract_20261113.cjs
+
+      - name: Run Chromium cross-tab, storage-failure and race-probe tests
+        run: node tests/test_ezero_pr306_blocklist_cross_tab_browser_20261223.cjs
