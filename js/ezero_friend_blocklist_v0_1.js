@@ -98,7 +98,15 @@ function unblock(fp){
  if(!FP.test(fp))return false;
  const state=readState();
  if(state.status!=="valid")return false;
- if(stateFor(state,fp)==="blocked"&&!writeEntry(fp,"unblocked"))return false;
+ if(stateFor(state,fp)==="blocked"){
+   if(state.overrides.get(fp)==="blocked"&&!state.legacy.includes(fp)){
+     try{
+       localStorage.removeItem(ENTRY_PREFIX+fp);
+       const check=readState();
+       if(check.status!=="valid"||stateFor(check,fp)!=="allowed")return false;
+     }catch(_){return false;}
+   }else if(!writeEntry(fp,"unblocked"))return false;
+ }
  emit(fp,"unblocked");
  return true;
 }
