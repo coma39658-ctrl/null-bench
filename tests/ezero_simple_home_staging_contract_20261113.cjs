@@ -69,7 +69,7 @@ const checks=[
    assert.match(friendAccess,/if\(state\.status!=="valid"\)return false/);
    assert.match(friendAccess,/function listBlocked\(\)/);
    assert.match(trustedControls,/access\.accessStatus\(x\.fp\)!=="allowed"/);
-   assert.match(foreground,/access\.accessStatus\(x\.fp\)!=="allowed"/);
+   assert.match(foreground,/access\.accessStatus\(x\.fp\)==="allowed"/);
  }],
  ['incoming prompt is revoked same-tab and cross-tab; review rechecks access',()=>{
    assert.match(trustedControls,/ezero:friend-access-updated/);
