@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>E-ZERO شناخت — صرف پڑھنے کی جانچ</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.7}
+main{border:1px solid #8886;border-radius:14px;padding:1rem}
+button{font:inherit;padding:.7rem 1rem;border-radius:9px}
+code{overflow-wrap:anywhere;direction:ltr;display:inline-block}
+#result{white-space:pre-wrap;overflow-wrap:anywhere}
+.note{opacity:.8;font-size:.94rem}
+</style>
+</head>
+<body>
+<main>
+<h1>موجودہ شناخت کی محفوظ جانچ</h1>
+<p>یہ صفحہ صرف اسی ویب Origin کی پہلے سے موجود E-ZERO شناخت پڑھتا ہے۔ یہ شناخت، QR، دوست یا کوئی ریکارڈ نہیں بناتا، تبدیل یا حذف نہیں کرتا۔</p>
+<p class="note">نجی چابی نہ دکھائی جائے گی، نہ برآمد ہوگی، نہ کسی سرور کو بھیجی جائے گی۔ کوئی نیٹ ورک درخواست یا بیرونی اسکرپٹ استعمال نہیں ہوتا۔</p>
+<p>موجودہ Origin: <code id="origin"></code></p>
+<button id="check" type="button">صرف پڑھنے کی جانچ کریں</button>
+<p id="result" role="status" aria-live="polite">جانچ ابھی شروع نہیں ہوئی۔</p>
+</main>
+<script>
+"use strict";
+const DB_NAME = "ezero_secure_connect_device_identity_staging_v0_1";
+const STORE_NAME = "device";
+const KEY = "current";
+const out = document.getElementById("result");
+document.getElementById("origin").textContent = location.origin;
+function show(lines){out.textContent=lines.join("\n");}
+async function inspect(){
+  const lines = ["جانچ جاری ہے…"];
+  show(lines);
+  if (!("indexedDB" in window) || typeof indexedDB.databases !== "function") {
+    show(["UNKNOWN — اس براؤزر میں بغیر نیا ڈیٹابیس بنائے موجودہ ڈیٹابیس کی فہرست حاصل نہیں ہو سکی۔", "کوئی ڈیٹابیس نہیں کھولا گیا۔"]);
+    return;
+  }
+  let known;
+  try { known = await indexedDB.databases(); }
+  catch (_) {
+    show(["UNKNOWN — موجودہ ڈیٹابیس کی فہرست پڑھنے میں ناکامی۔", "کوئی ڈیٹابیس نہیں کھولا گیا۔"]);
+    return;
+  }
+  if (!known.some(item => item.name === DB_NAME)) {
+    show(["NOT FOUND — اس Origin پر E-ZERO شناختی ڈیٹابیس موجود نہیں۔", "یہ نتیجہ صرف اسی Origin کے لیے ہے۔"]);
+    return;
+  }
+  let db;
+  try { db = await new Promise((resolve,reject) => {
+    const request = indexedDB.open(DB_NAME);
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || Error("OPEN_FAILED"));
+    request.onblocked = () => reject(Error("OPEN_BLOCKED"));
+  }); } catch (_) {
+    show(["UNKNOWN — پہلے سے موجود ڈیٹابیس کھل نہیں سکا۔"]);
+    return;
+  }
+  try {
+    if (!db.objectStoreNames.contains(STORE_NAME)) {
+      show(["INVALID — ڈیٹابیس موجود ہے مگر مطلوبہ ریکارڈ اسٹور موجود نہیں۔"]);
+      return;
+    }
+    const row = await new Promise((resolve,reject) => {
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const request = tx.objectStore(STORE_NAME).get(KEY);
+      request.onsuccess = () => resolve(request.result ?? null);
+      request.onerror = () => reject(request.error || Error("READ_FAILED"));
+      tx.onerror = () => reject(tx.error || Error("TRANSACTION_FAILED"));
+      tx.onabort = () => reject(tx.error || Error("TRANSACTION_ABORTED"));
+    });
+    if (!row) {
+      show(["NOT FOUND — ڈیٹابیس موجود ہے مگر موجودہ شناختی ریکارڈ نہیں ملا۔"]);
+      return;
+    }
+    const valid = row.v === 1 &&
+      typeof row.spki === "string" &&
+      /^[A-Za-z0-9_-]{50,240}$/.test(row.spki) &&
+      typeof row.fingerprint === "string" &&
+      /^[a-f0-9]{64}$/.test(row.fingerprint) &&
+      row.keys?.privateKey?.type === "private" &&
+      row.keys.privateKey.extractable === false &&
+      row.keys?.publicKey?.type === "public";
+    if (!valid) {
+      show(["INVALID — ریکارڈ موجود ہے مگر مطلوبہ شناختی ساخت پوری نہیں کرتا۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
+      return;
+    }
+    const raw = atob(row.spki.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4-row.spki.length%4)%4));
+    const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const calculated = Array.from(digest, b => b.toString(16).padStart(2,"0")).join("");
+    if (calculated !== row.fingerprint) {
+      show(["FAIL — عوامی شناخت کے فنگرپرنٹ کا ریکارڈ سے میل نہیں۔"]);
+      return;
+    }
+    show([
+      "PASS — موجودہ شناختی ریکارڈ ملا اور عوامی فنگرپرنٹ درست ہے۔",
+      "Origin: " + location.origin,
+      "Fingerprint: " + row.fingerprint,
+      "مستقل QR دستخط: " + (typeof row.permanentProof === "string" ? "موجود" : "ابھی محفوظ نہیں"),
+      "نجی چابی: نہ دکھائی گئی، نہ برآمد کی گئی۔",
+      "لین دین: readonly؛ کوئی تبدیلی نہیں کی گئی۔"
+    ]);
+  } catch (_) {
+    show(["UNKNOWN — ریکارڈ کی read-only جانچ مکمل نہیں ہو سکی۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
+  } finally {
+    try { db.close(); } catch (_) {}
+  }
+}
+document.getElementById("check").addEventListener("click", inspect);
+</script>
+</body>
+</html>
