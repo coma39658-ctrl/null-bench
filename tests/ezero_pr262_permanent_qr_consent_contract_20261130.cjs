@@ -29,9 +29,15 @@ const tests=[
    assert.match(qr,/const local=await store\.read\(\)/);
    assert.match(qr,/if\(local\.fingerprint===verified\.fingerprint\)throw Error\("SELF_ID"\)/);
  }],
- ["friend record is stored under the friend-only key, not the device identity database",()=>{
-   assert.match(qr,/const contactKey="ezero_secure_connect_staging_fingerprints_v0_1"/);
-   assert.match(qr,/localStorage\.setItem\(contactKey,JSON\.stringify\(next\)\)/);
+ ["friend record uses the shared locked friend-only store, not the device identity database",()=>{
+   const page=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
+   assert.match(qr,/const friendStore=window\\.EZERO_FRIEND_STORE/);
+   assert.match(qr,/friendStore\\.update\\(items=>/);
+   assert.match(qr,/accessApi\\.access\\(verified\\.fingerprint\\)!=="ALLOWED"/);
+   assert.doesNotMatch(qr,/localStorage\\.setItem\\(contactKey/);
+   const lockIndex=page.indexOf("ezero_saved_friend_storage_lock_v1.js");
+   const qrIndex=page.indexOf("ezero_permanent_identity_qr_staging_20261118.js");
+   assert.ok(lockIndex>=0&&qrIndex>lockIndex,"shared lock must load before permanent QR writer");
    assert.match(identity,/const DB_NAME="ezero_secure_connect_device_identity_staging_v0_1"/);
  }],
  ["friend save read-back verifies peer fingerprint and public key",()=>{
