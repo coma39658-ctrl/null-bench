@@ -99,10 +99,10 @@ async function receive(page,fp,callId){
 async function main(){
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  const address=server.address(),url="http://127.0.0.1:"+address.port;
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
- let checks=0;
+ let browser,checks=0;
  async function check(name,fn){await fn();checks++;console.log("PASS",name);}
  try{
+   browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
    await check("corrupt blocklist denies access and preserves original bytes",async()=>{
      const context=await browser.newContext(),page=await openFixture(context,url);
      await seed(page,[friend(A,"Alice")]);
@@ -211,7 +211,7 @@ async function main(){
    });
    console.log("RESULT",checks+" browser regression checks passed");
  }finally{
-   await browser.close();
+   if(browser)await browser.close();
    await new Promise(resolve=>server.close(resolve));
  }
 }
