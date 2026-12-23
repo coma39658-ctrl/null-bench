@@ -1,6 +1,7 @@
 package com.ezero.connect
 
 import java.security.KeyPair
+import java.math.BigInteger
 import java.security.KeyPairGenerator
 import java.security.Signature
 import org.junit.Assert.assertArrayEquals
@@ -9,6 +10,8 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class IncomingCallWakeSignatureVerifierTest {
+    private val p256Order = BigInteger("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
+    private val p256HalfOrder = p256Order.shiftRight(1)
     private val nowMillis = 1_800_000_000_000L
     private val pair: KeyPair by lazy {
         KeyPairGenerator.getInstance("EC").apply { initialize(256) }.generateKeyPair()
@@ -22,6 +25,29 @@ class IncomingCallWakeSignatureVerifierTest {
         "nonce" to "nonce_1234567890"
     )
 
+    private fun derInteger(value: BigInteger): ByteArray {
+        val bytes = value.toByteArray()
+        return byteArrayOf(0x02, bytes.size.toByte()) + bytes
+    }
+
+    private fun derSignature(r: BigInteger, s: BigInteger): ByteArray {
+        val body = derInteger(r) + derInteger(s)
+        return byteArrayOf(0x30, body.size.toByte()) + body
+    }
+
+    private fun signatureScalars(signature: ByteArray): Pair<BigInteger, BigInteger> {
+        var offset = 2
+        fun readInteger(): BigInteger {
+            check(signature[offset] == 0x02.toByte())
+            val length = signature[offset + 1].toInt() and 0xff
+            offset += 2
+            val value = BigInteger(1, signature.copyOfRange(offset, offset + length))
+            offset += length
+            return value
+        }
+        return readInteger() to readInteger()
+    }
+
     private fun signed(fields: Map<String, String> = data()): ByteArray {
         val canonical = IncomingCallWakeSignatureVerifier.canonicalMessage(
             fields["wake_v"]!!,
@@ -30,11 +56,14 @@ class IncomingCallWakeSignatureVerifierTest {
             fields["expires_at"]!!,
             fields["nonce"]!!
         )
-        return Signature.getInstance("SHA256withECDSA").run {
+        val raw = Signature.getInstance("SHA256withECDSA").run {
             initSign(pair.private)
             update(canonical)
             sign()
         }
+        val (r, originalS) = signatureScalars(raw)
+        val lowS = if (originalS > p256HalfOrder) p256Order - originalS else originalS
+        return derSignature(r, lowS)
     }
 
     @Test fun canonicalBytesMatchSenderContractExactlyIncludingFinalLf() {
@@ -112,3 +141,32 @@ class IncomingCallWakeSignatureVerifierTest {
         assertFalse(IncomingCallWakeSignatureVerifier.verify(data()))
     }
 }
+
+    @Test fun rejectsHighSEquivalentSignatureMalleability() {
+        val (r, s) = signatureScalars(signed())
+        assertTrue(s <= p256HalfOrder)
+        val highS = derSignature(r, p256Order - s)
+        assertFalse(
+            IncomingCallWakeSignatureVerifier.verify(data(), pair.public, highS, nowMillis)
+        )
+    }
+
+    @Test fun rejectsOutOfRangeScalarsAndNonCanonicalDer() {
+        val (_, s) = signatureScalars(signed())
+        assertFalse(
+            IncomingCallWakeSignatureVerifier.verify(
+                data(), pair.public, derSignature(BigInteger.ZERO, s), nowMillis
+            )
+        )
+        assertFalse(
+            IncomingCallWakeSignatureVerifier.verify(
+                data(), pair.public, byteArrayOf(0x30, 0x00), nowMillis
+            )
+        )
+        val valid = signed()
+        assertFalse(
+            IncomingCallWakeSignatureVerifier.verify(
+                data(), pair.public, valid + byteArrayOf(0x00), nowMillis
+            )
+        )
+    }
