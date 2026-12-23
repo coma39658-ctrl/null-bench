@@ -68,8 +68,8 @@ const checks=[
    assert.match(friendAccess,/accessStatus/);
    assert.match(friendAccess,/if\(state\.status!=="valid"\)return false/);
    assert.match(friendAccess,/function listBlocked\(\)/);
-   assert.match(trustedControls,/access\.accessStatus\(x\.fp\)==="allowed"/);
-   assert.match(foreground,/access\.accessStatus\(x\.fp\)==="allowed"/);
+   assert.match(trustedControls,/access\.accessStatus\(x\.fp\)!=="allowed"/);
+   assert.match(foreground,/access\.accessStatus\(x\.fp\)!=="allowed"/);
  }],
  ['incoming prompt is revoked same-tab and cross-tab; review rechecks access',()=>{
    assert.match(trustedControls,/ezero:friend-access-updated/);
@@ -79,7 +79,7 @@ const checks=[
    assert.match(trustedControls,/stopRingtone\(\);incoming=null;paintIncoming\(\)/);
    assert.match(contactDock,/e\.key===BLOCKLIST_KEY/);
    assert.match(contactDock,/blockedUnavailable/);
-   assert.match(contactDock,/access\.accessStatus\(x\.fp\)==="allowed"/);
+   assert.match(contactDock,/access\.accessStatus\(x\.fp\)!=="allowed"/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
  ['new JS is referenced',()=>assert.match(page,/js\/ezero_simple_home_staging_20261113\.js/)],
