@@ -7,6 +7,7 @@ import android.util.Base64
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
 import java.util.Properties
+import java.io.File
 import java.security.Signature
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertFalse
@@ -176,8 +177,13 @@ class IncomingCallWakeSignatureVerifierTest {
 
     @Test fun verifiesSharedWorkerGoldenVectorWithAndroidJca() {
         val fixture = Properties().apply {
-            val stream = javaClass.getResourceAsStream("/ezero_call_wake_golden_v1.properties")
-                ?: error("Missing shared Worker/Android golden vector")
+            val resourceStream = javaClass.getResourceAsStream("/ezero_call_wake_golden_v1.properties")
+            val fixtureFile = sequenceOf(
+                File("src/test/resources/ezero_call_wake_golden_v1.properties"),
+                File("android/app/src/test/resources/ezero_call_wake_golden_v1.properties")
+            ).firstOrNull { it.isFile }
+            val stream = resourceStream ?: fixtureFile?.inputStream()
+                ?: error("Missing shared Worker/Android golden vector on test classpath and known source paths")
             stream.use { load(it) }
         }
         val publicKeyBytes = Base64.decode(fixture.getProperty("public_key_spki_base64"), Base64.DEFAULT)
