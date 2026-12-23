@@ -276,7 +276,7 @@ async function saveFriend(token,name){
  if(!accessApi?.ready||await accessApi.ready()!==true)
   throw Error("BLOCKLIST_UNAVAILABLE");
  if(accessApi.access(verified.fingerprint)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
- const clean=String(name||"").trim().replace(/[\\u0000-\\u001f\\u007f]/g,"").replace(/\\s+/g," ").slice(0,40);
+ const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
  if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
  const result=await friendStore.update(items=>{
