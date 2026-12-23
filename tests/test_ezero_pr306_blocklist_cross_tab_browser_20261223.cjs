@@ -283,6 +283,37 @@ function audioStub(){
    await pageB.addScriptTag({path:FRIEND_STORE});
    await pageB.addScriptTag({path:BLOCKLIST});
    await pageB.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+   // Diagnostic-only instrumentation: record actual Web Lock grant/release and
+   // blocklist writes in each tab without changing the lock callback semantics.
+   async function traceTab(page,label){
+    await page.evaluate(label=>{
+     window.__blockTrace=[];
+     const locks=navigator.locks;
+     const nativeRequest=locks.request.bind(locks);
+     Object.defineProperty(locks,"request",{configurable:true,value:function(name,options,callback){
+      window.__blockTrace.push({event:"queued",tab:label,name});
+      return nativeRequest(name,options,async lock=>{
+       window.__blockTrace.push({event:"acquired",tab:label,name});
+       try{return await callback(lock);}
+       finally{window.__blockTrace.push({event:"released",tab:label,name});}
+      });
+     }});
+     const nativeStorage=window.localStorage;
+     Object.defineProperty(window,"localStorage",{configurable:true,get(){
+      return new Proxy(nativeStorage,{get(target,property){
+       if(property==="setItem")return (key,value)=>{
+        if(key==="ezero_secure_connect_blocked_peer_fingerprints_v0_1")
+         window.__blockTrace.push({event:"blocklist-write",tab:label,value});
+        return target.setItem(key,value);
+       };
+       const value=Reflect.get(target,property,target);
+       return typeof value==="function"?value.bind(target):value;
+      }});
+     }});
+    },label);
+   }
+   await traceTab(pageA,"A");
+   await traceTab(pageB,"B");
    let allPreserved=true;
    let firstFailure=null;
    for(let i=0;i<40;i++){
@@ -297,7 +328,11 @@ function audioStub(){
     const finalList=await pageA.evaluate(key=>JSON.parse(localStorage.getItem(key)),BLOCKS_KEY);
     if(!outcomes.every(Boolean)||!finalList.includes(FP_A)||!finalList.includes(FP_B)){
      allPreserved=false;
-     firstFailure={iteration:i+1,outcomes,finalList};
+     const traces=await Promise.all([
+      pageA.evaluate(()=>window.__blockTrace),
+      pageB.evaluate(()=>window.__blockTrace)
+     ]);
+     firstFailure={iteration:i+1,outcomes,finalList,traces};
      break;
     }
    }
