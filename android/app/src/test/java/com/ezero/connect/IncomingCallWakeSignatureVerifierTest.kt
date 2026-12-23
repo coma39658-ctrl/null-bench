@@ -194,12 +194,12 @@ class IncomingCallWakeSignatureVerifierTest {
             "nonce" to fixture.getProperty("nonce")
         )
         assertTrue(
-            IncomingCallWakeSignatureVerifier.verify(fields, publicKey, signature, nowMillis),
-            "Android must verify the exact shared DER signature produced for the Worker protocol"
+            "Android must verify the exact shared DER signature produced for the Worker protocol",
+            IncomingCallWakeSignatureVerifier.verify(fields, publicKey, signature, nowMillis)
         )
         assertFalse(
-            IncomingCallWakeSignatureVerifier.verify(fields + ("mode" to "VIDEO"), publicKey, signature, nowMillis),
-            "the shared signature must not verify after a signed field is changed"
+            "the shared signature must not verify after a signed field is changed",
+            IncomingCallWakeSignatureVerifier.verify(fields + ("mode" to "VIDEO"), publicKey, signature, nowMillis)
         )
     }
 
