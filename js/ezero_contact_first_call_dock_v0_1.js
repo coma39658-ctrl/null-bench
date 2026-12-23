@@ -377,4 +377,6 @@ document.addEventListener("ezero:call-status",e=>{
     message("");
 });
 paint();
+const accessReady=window.EZERO_FRIEND_ACCESS?.ready?.();
+if(accessReady&&typeof accessReady.then==="function")void accessReady.then(paint);
 })();
