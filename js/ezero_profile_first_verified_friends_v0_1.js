@@ -10,6 +10,7 @@ const dock=$("ezeroContactFirstDock");
 if(!dock||!window.EZERO_DEVICE_IDENTITY_STORE)return;
 const PROFILE="ezero_secure_connect_staging_local_profile_v0_1";
 const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
+const friendStore=window.EZERO_FRIEND_STORE;
 // A fresh link from the caller is a friend request; Accept on the
 // recipient phone makes consent mutual. No second approval button.
 const LINK_ACCEPT_MAX_MS=10*60*1000;
@@ -190,62 +191,56 @@ async function fingerprintForSpki(value){
  }catch(_){return "";}
 }
 async function persistFriend(fp,peer){
- if(!pairApproved()||!FP.test(fp)||
-    window.EZERO_FRIEND_ACCESS?.isBlocked?.(fp)===true)return false;
+ if(!pairApproved()||!FP.test(fp))return false;
+ const accessApi=window.EZERO_FRIEND_ACCESS;
+ if(!accessApi?.ready||await accessApi.ready()!==true||
+    accessApi.access(fp)!=="ALLOWED")return false;
  const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
  const verifiedLive=transport?.connected()===true&&transport.peerFingerprint()===fp;
  if(!verifiedLive&&proofFingerprint!==fp)return false;
- let items=[];
- try{
-   const raw=localStorage.getItem(FRIENDS);
-   if(raw!==null){
-     const v=JSON.parse(raw);
-     if(!Array.isArray(v)||v.length>50)throw Error("BAD_FRIEND_STORE");
-     const seen=new Set();
-     for(const row of v){
-       if(!row||typeof row!=="object"||Array.isArray(row)||
-          !FP.test(row.fp)||typeof row.name!=="string"||
-          !validFriendName(row.name)||row.name.length>40||seen.has(row.fp)||
-          (row.spki!==undefined&&
-           (typeof row.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(row.spki))))
-         throw Error("BAD_FRIEND_STORE");
-       seen.add(row.fp);items.push(row);
-     }
-   }
- }catch(_){return false;}
- const existing=items.find(row=>row.fp===fp);
- const receivedName=cleanName(peer?.name);
- const profileName=receivedName||cleanName(existing?.profileName)||"";
- // Local aliases are private to this browser. Never overwrite a nickname
- // that was deliberately entered by its owner when a peer edits their name.
- const explicitAlias=existing?.nickname===true||
+ if(!friendStore?.update)return false;
+ const result=await friendStore.update(async items=>{
+  const existing=items.find(row=>row.fp===fp);
+  const receivedName=cleanName(peer?.name);
+  const profileName=receivedName||cleanName(existing?.profileName)||"";
+  // Local aliases are private to this browser. Never overwrite a nickname
+  // that was deliberately entered by its owner when a peer edits their name.
+  const explicitAlias=existing?.nickname===true||
    (!!existing&&!existing.name.startsWith("دوست · ")&&
     (!existing.profileName||existing.name!==existing.profileName)&&
     existing.nickname!==false);
- const placeholder="دوست · "+fp.slice(0,10);
- const newName=explicitAlias?existing.name:
+  const placeholder="دوست · "+fp.slice(0,10);
+  const newName=explicitAlias?existing.name:
    profileName||existing?.name||placeholder;
- const avatar=typeof peer?.avatar==="string"&&peer.avatar.length<=12000&&
+  const avatar=typeof peer?.avatar==="string"&&peer.avatar.length<=12000&&
    (peer.avatar===""||PHOTO.test(peer.avatar))?peer.avatar:
    (typeof existing?.avatar==="string"?existing.avatar:"");
- const incomingSpki=typeof peer?.spki==="string"?peer.spki:"";
- const identitySpki=incomingSpki||(typeof existing?.spki==="string"?existing.spki:"");
- if(!identitySpki||await fingerprintForSpki(identitySpki)!==fp)return false;
- if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)return false;
- if(lastAutoPeer===fp&&existing?.name===newName&&
-    (existing?.profileName||"")===profileName&&
-    existing?.nickname===explicitAlias&&
-    (existing?.avatar||"")===(avatar||""))return true;
- const next=items.filter(row=>row.fp!==fp);
- next.unshift({...existing,fp,name:newName,profileName,nickname:explicitAlias,
+  const incomingSpki=typeof peer?.spki==="string"?peer.spki:"";
+  const identitySpki=incomingSpki||(typeof existing?.spki==="string"?existing.spki:"");
+  if(!identitySpki||await fingerprintForSpki(identitySpki)!==fp)
+   throw Error("FRIEND_KEY_INVALID");
+  if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)
+   throw Error("FRIEND_KEY_CHANGED");
+  if(!existing&&items.length>=50)throw Error("FRIEND_LIST_FULL");
+  if(lastAutoPeer===fp&&existing?.name===newName&&
+     (existing?.profileName||"")===profileName&&
+     existing?.nickname===explicitAlias&&
+     (existing?.avatar||"")===(avatar||""))return items;
+  const next=items.filter(row=>row.fp!==fp);
+  next.unshift({...existing,fp,name:newName,profileName,nickname:explicitAlias,
    spki:identitySpki,identityVersion:existing?.identityVersion??2,
    ...(avatar?{avatar}:{})});
- if(next.length>50)next.length=50;
- try{localStorage.setItem(FRIENDS,JSON.stringify(next));}
- catch(_){friendStatus.textContent=t("friendError");return false;}
+  return next;
+ });
+ if(!result.ok){
+  friendStatus.textContent=t("friendError");
+  return false;
+ }
  lastAutoPeer=fp;
  friendStatus.textContent=t("friendSaved");
- document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{detail:{fp,automatic:true}}));
+ document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{
+  detail:{fp,automatic:true}
+ }));
  return true;
 }
 document.addEventListener("ezero:peer-signed-verified",e=>{
