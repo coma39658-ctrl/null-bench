@@ -168,10 +168,11 @@ function startRingtone(){
     }
     if(typeof e.key==="string"&&e.key.startsWith(BLOCKLIST_KEY+":")){
       const changedFp=e.key.slice((BLOCKLIST_KEY+":").length);
-      if(!FP.test(changedFp)||(e.newValue!=="blocked"&&e.newValue!=="unblocked")){
+      if(!FP.test(changedFp)||
+         (e.newValue!=="blocked"&&e.newValue!=="unblocked"&&e.newValue!==null)){
         clearIncoming();return;
       }
-      if((changedFp===incoming.from&&e.newValue==="blocked")||
+      if((changedFp===incoming.from&&e.newValue!=="unblocked")||
          !canReceiveFrom(incoming.from))clearIncoming();
     }
   });
