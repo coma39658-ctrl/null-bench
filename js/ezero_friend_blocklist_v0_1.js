@@ -8,19 +8,21 @@ const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
 function readState(){
- try{
-   const raw=localStorage.getItem(KEY);
-   if(raw===null)return {status:"valid",list:[]};
-   const value=JSON.parse(raw);
-   if(!Array.isArray(value)||value.length>LIMIT)return {status:"corrupt",list:null};
-   const seen=new Set();
-   for(const fp of value){
-     if(typeof fp!=="string"||!FP.test(fp)||seen.has(fp))
-       return {status:"corrupt",list:null};
-     seen.add(fp);
-   }
-   return {status:"valid",list:value.slice()};
- }catch(_){return {status:"unavailable",list:null};}
+ let raw;
+ try{raw=localStorage.getItem(KEY);}
+ catch(_){return {status:"unavailable",list:null};}
+ if(raw===null)return {status:"valid",list:[]};
+ let value;
+ try{value=JSON.parse(raw);}
+ catch(_){return {status:"corrupt",list:null};}
+ if(!Array.isArray(value)||value.length>LIMIT)return {status:"corrupt",list:null};
+ const seen=new Set();
+ for(const fp of value){
+   if(typeof fp!=="string"||!FP.test(fp)||seen.has(fp))
+     return {status:"corrupt",list:null};
+   seen.add(fp);
+ }
+ return {status:"valid",list:value.slice()};
 }
 function accessStatus(fp){
  if(!FP.test(fp))return "unavailable";
