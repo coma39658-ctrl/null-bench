@@ -1,30 +1,51 @@
 /* E-ZERO local block/delete controls (bounded browser-origin deny list).
- * A block is unilateral, revocable and effective across saved-contact calls,
- * received saved-friend invitations and verified signed QR signaling.
- * Neither deleting nor blocking claims to delete data on the other device.
+ * Corrupt or unavailable storage is never treated as an empty allow-list.
+ * A block is unilateral and local to this browser origin; it is not server-wide.
  */
 (()=>{"use strict";
 const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
-function read(){
+function readState(){
  try{
-   const a=JSON.parse(localStorage.getItem(KEY)||"[]");
-   if(!Array.isArray(a))return[];
-   return [...new Set(a.filter(x=>typeof x==="string"&&FP.test(x)))].slice(0,LIMIT);
- }catch(_){return[];}
+   const raw=localStorage.getItem(KEY);
+   if(raw===null)return {status:"valid",list:[]};
+   const value=JSON.parse(raw);
+   if(!Array.isArray(value)||value.length>LIMIT)return {status:"corrupt",list:null};
+   const seen=new Set();
+   for(const fp of value){
+     if(typeof fp!=="string"||!FP.test(fp)||seen.has(fp))
+       return {status:"corrupt",list:null};
+     seen.add(fp);
+   }
+   return {status:"valid",list:value.slice()};
+ }catch(_){return {status:"unavailable",list:null};}
+}
+function accessStatus(fp){
+ if(!FP.test(fp))return "unavailable";
+ const state=readState();
+ if(state.status!=="valid")return "unavailable";
+ return state.list.includes(fp)?"blocked":"allowed";
+}
+function writeList(next){
+ try{
+   const encoded=JSON.stringify(next);
+   localStorage.setItem(KEY,encoded);
+   const check=readState();
+   return check.status==="valid"&&JSON.stringify(check.list)===encoded;
+ }catch(_){return false;}
 }
 function emit(fp,action){
  document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{
    detail:{fp,action}
  }));
 }
-function isBlocked(fp){return FP.test(fp)&&read().includes(fp);}
 function removeLocal(fp){
  if(!FP.test(fp))return false;
  try{
-   const source=JSON.parse(localStorage.getItem(FRIENDS)||"[]");
+   const raw=localStorage.getItem(FRIENDS);
+   const source=raw===null?[]:JSON.parse(raw);
    if(!Array.isArray(source))return false;
    const next=source.filter(x=>x?.fp!==fp);
    localStorage.setItem(FRIENDS,JSON.stringify(next));
@@ -36,35 +57,40 @@ function removeLocal(fp){
 }
 function block(fp){
  if(!FP.test(fp))return false;
- try{
-   const list=read();
-   if(!list.includes(fp)){
-     if(list.length>=LIMIT)return false;
-     localStorage.setItem(KEY,JSON.stringify([fp,...list]));
-   }
-   // A block takes effect even if the separate local friend removal fails.
-   removeLocal(fp);
-   const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
-   if(peer?.connected()===true&&peer.peerFingerprint()===fp)
-     document.getElementById("hangup")?.click();
-   emit(fp,"blocked");
-   return true;
- }catch(_){return false;}
+ const state=readState();
+ if(state.status!=="valid")return false;
+ if(!state.list.includes(fp)){
+   if(state.list.length>=LIMIT)return false;
+   if(!writeList([fp,...state.list]))return false;
+ }
+ // The deny-list write is authoritative even if the separate friend cleanup fails.
+ removeLocal(fp);
+ const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
+ if(peer?.connected()===true&&peer.peerFingerprint()===fp)
+   document.getElementById("hangup")?.click();
+ emit(fp,"blocked");
+ return true;
 }
 function unblock(fp){
  if(!FP.test(fp))return false;
- try{
-   localStorage.setItem(KEY,JSON.stringify(read().filter(x=>x!==fp)));
-   emit(fp,"unblocked");
-   return true;
- }catch(_){return false;}
+ const state=readState();
+ if(state.status!=="valid")return false;
+ if(state.list.includes(fp)&&!writeList(state.list.filter(x=>x!==fp)))return false;
+ emit(fp,"unblocked");
+ return true;
 }
 function remove(fp){
- if(!FP.test(fp))return false;
- if(!removeLocal(fp))return false;
- emit(fp,"removed");return true;
+ if(!FP.test(fp)||!removeLocal(fp))return false;
+ emit(fp,"removed");
+ return true;
+}
+function listBlocked(){
+ const state=readState();
+ return state.status==="valid"?state.list:null;
 }
 window.EZERO_FRIEND_ACCESS=Object.freeze({
- isBlocked,block,unblock,remove,listBlocked:read
+ accessStatus,readStatus:()=>readState().status,
+ isBlocked:fp=>accessStatus(fp)!=="allowed",
+ block,unblock,remove,listBlocked
 });
 })();
