@@ -11,6 +11,7 @@ const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
 const friendStore=window.EZERO_FRIEND_STORE;
 let initialized=false;
+const sessionDenied=new Set();
 function storage(){
  try{
   const store=window.localStorage;
@@ -85,7 +86,7 @@ function emit(fp,action){
  document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{detail:{fp,action}}));
 }
 function access(fp){
- if(!FP.test(fp))return "UNAVAILABLE";
+ if(!FP.test(fp)||sessionDenied.has(fp))return "UNAVAILABLE";
  const state=readState();
  if(state.status!=="VALID")return "UNAVAILABLE";
  return state.list.includes(fp)?"BLOCKED":"ALLOWED";
@@ -115,7 +116,10 @@ function removeLocalUnlocked(fp){
  }catch(_){return false;}
 }
 async function block(fp){
- if(!FP.test(fp)||await ready!==true||!friendStore?.withLock)return false;
+ if(!FP.test(fp))return false;
+ if(await ready!==true||!friendStore?.withLock){
+  sessionDenied.add(fp);emit(fp,"block-unavailable");return false;
+ }
  const result=await friendStore.withLock(()=>{
   const store=storage();if(!store||readState().status!=="VALID")return false;
   const state=readState();if(state.status!=="VALID")return false;
@@ -127,7 +131,13 @@ async function block(fp){
   removeLocalUnlocked(fp);
   return true;
  });
- if(!result.ok||result.value!==true)return false;
+ if(!result.ok||result.value!==true){
+  // A failed Block attempt denies this peer for the rest of this page session.
+  // The UI is told to revoke any prompt; reload is required to clear this
+  // temporary deny if persistent storage cannot be repaired.
+  sessionDenied.add(fp);emit(fp,"block-unavailable");return false;
+ }
+ sessionDenied.delete(fp);
  try{
   const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
   if(peer?.connected()===true&&peer.peerFingerprint()===fp)
@@ -148,6 +158,7 @@ async function unblock(fp){
   return true;
  });
  if(!result.ok||result.value!==true)return false;
+ sessionDenied.delete(fp);
  emit(fp,"unblocked");return true;
 }
 async function remove(fp){
