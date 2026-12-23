@@ -1,7 +1,7 @@
-/* E-ZERO local block/delete controls (bounded browser-origin deny list).
- * Storage is treated as untrusted input. Unknown/corrupt state denies calls and
- * is never rewritten as an empty list. Migration only adds blocklist metadata;
- * it never edits the existing saved-friend records. This is device-local.
+/* E-ZERO local block/delete controls.
+ * Blocklist and saved-friend writes share one same-origin Web Lock.
+ * If the lock is unavailable, mutations fail closed; no unsafe fallback.
+ * Device-local only. Existing friend records are not rewritten during migration.
  */
 (()=>{"use strict";
 const KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
@@ -9,146 +9,157 @@ const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const INIT_KEY="ezero_secure_connect_blocklist_initialized_v1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
+const friendStore=window.EZERO_FRIEND_STORE;
+let initialized=false;
 function storage(){
-  try{
-    const store=window.localStorage;
-    return store&&typeof store.getItem==="function"&&
-      typeof store.setItem==="function"?store:null;
-  }catch(_){return null;}
+ try{
+  const store=window.localStorage;
+  return store&&typeof store.getItem==="function"&&
+   typeof store.setItem==="function"?store:null;
+ }catch(_){return null;}
 }
 function validList(value){
-  return Array.isArray(value)&&value.length<=LIMIT&&
-    value.every(x=>typeof x==="string"&&FP.test(x))&&
-    new Set(value).size===value.length;
+ return Array.isArray(value)&&value.length<=LIMIT&&
+  value.every(x=>typeof x==="string"&&FP.test(x))&&
+  new Set(value).size===value.length;
+}
+function validFriends(value){
+ if(!Array.isArray(value)||value.length>50)return false;
+ const seen=new Set();
+ return value.every(x=>{
+  if(!x||typeof x!=="object"||Array.isArray(x)||!FP.test(x.fp)||
+     typeof x.name!=="string"||!x.name.trim()||x.name.length>40||
+     seen.has(x.fp))return false;
+  if(x.spki!==undefined&&(typeof x.spki!=="string"||
+     !/^[A-Za-z0-9_-]{50,240}$/.test(x.spki)))return false;
+  seen.add(x.fp);return true;
+ });
 }
 function readState(){
-  const store=storage();
-  if(!store)return {status:"UNAVAILABLE",list:[]};
-  let raw,marker;
-  try{raw=store.getItem(KEY);marker=store.getItem(INIT_KEY);}
-  catch(_){return {status:"UNAVAILABLE",list:[]};}
-  if(marker!=="1")return {status:"UNAVAILABLE",list:[]};
-  if(raw===null)return {status:"CORRUPT",list:[]};
-  let value;
-  try{value=JSON.parse(raw);}
-  catch(_){return {status:"CORRUPT",list:[]};}
-  if(!validList(value))return {status:"CORRUPT",list:[]};
-  return {status:"VALID",list:value.slice()};
+ if(!initialized)return {status:"UNAVAILABLE",list:[]};
+ const store=storage();
+ if(!store)return {status:"UNAVAILABLE",list:[]};
+ let raw,marker;
+ try{raw=store.getItem(KEY);marker=store.getItem(INIT_KEY);}
+ catch(_){return {status:"UNAVAILABLE",list:[]};}
+ if(marker!=="1")return {status:"UNAVAILABLE",list:[]};
+ if(raw===null)return {status:"CORRUPT",list:[]};
+ let value;
+ try{value=JSON.parse(raw);}catch(_){return {status:"CORRUPT",list:[]};}
+ if(!validList(value))return {status:"CORRUPT",list:[]};
+ return {status:"VALID",list:value.slice()};
 }
-function initialize(){
-  const store=storage();
-  if(!store)return false;
-  try{
-    const marker=store.getItem(INIT_KEY);
-    const raw=store.getItem(KEY);
-    if(marker==="1")return readState().status==="VALID";
-    if(marker!==null)return false;
-    if(raw!==null){
-      let existing;
-      try{existing=JSON.parse(raw);}catch(_){return false;}
-      if(!validList(existing))return false;
-      // A valid pre-marker blocklist is preserved exactly.
-    }else{
-      // Safe a05 migration: validate the legacy friend array, then add only
-      // an empty blocklist key. Existing friend records are never rewritten.
-      const friendRaw=store.getItem(FRIENDS);
-      let friends=[];
-      if(friendRaw!==null){
-        try{friends=JSON.parse(friendRaw);}catch(_){return false;}
-        if(!Array.isArray(friends)||friends.length>100||
-           friends.some(x=>!x||!FP.test(x.fp)||typeof x.name!=="string"||
-             !x.name.trim()||x.name.length>40))return false;
-        const fingerprints=friends.map(x=>x.fp);
-        if(new Set(fingerprints).size!==fingerprints.length)return false;
-      }
-      store.setItem(KEY,"[]");
-    }
-    store.setItem(INIT_KEY,"1");
-    return readState().status==="VALID";
-  }catch(_){return false;}
+async function initialize(){
+ if(!friendStore?.withLock)return false;
+ const result=await friendStore.withLock(()=>{
+  const store=storage();if(!store)return false;
+  let marker,raw;
+  try{marker=store.getItem(INIT_KEY);raw=store.getItem(KEY);}
+  catch(_){return false;}
+  if(marker==="1"){
+   if(raw===null)return false;
+   try{return validList(JSON.parse(raw));}catch(_){return false;}
+  }
+  if(marker!==null)return false;
+  if(raw!==null){
+   let existing;
+   try{existing=JSON.parse(raw);}catch(_){return false;}
+   if(!validList(existing))return false;
+  }else{
+   let friendsRaw,friends=[];
+   try{friendsRaw=store.getItem(FRIENDS);}catch(_){return false;}
+   if(friendsRaw!==null){
+    try{friends=JSON.parse(friendsRaw);}catch(_){return false;}
+    if(!validFriends(friends))return false;
+   }
+   try{store.setItem(KEY,"[]");}catch(_){return false;}
+  }
+  try{store.setItem(INIT_KEY,"1");}catch(_){return false;}
+  try{return store.getItem(INIT_KEY)==="1"&&validList(JSON.parse(store.getItem(KEY)));}catch(_){return false;}
+ });
+ initialized=result.ok&&result.value===true;
+ return initialized;
 }
+let ready=initialize();
 function emit(fp,action){
-  document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{
-    detail:{fp,action}
-  }));
+ document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{detail:{fp,action}}));
 }
 function access(fp){
-  if(!FP.test(fp))return "UNAVAILABLE";
-  const state=readState();
-  if(state.status!=="VALID")return "UNAVAILABLE";
-  return state.list.includes(fp)?"BLOCKED":"ALLOWED";
+ if(!FP.test(fp))return "UNAVAILABLE";
+ const state=readState();
+ if(state.status!=="VALID")return "UNAVAILABLE";
+ return state.list.includes(fp)?"BLOCKED":"ALLOWED";
 }
 function isBlocked(fp){return access(fp)!=="ALLOWED";}
-function removeLocal(fp){
-  if(!FP.test(fp))return false;
-  const store=storage();
-  if(!store)return false;
-  try{
-    const raw=store.getItem(FRIENDS);
-    const source=raw===null?[]:JSON.parse(raw);
-    if(!Array.isArray(source))return false;
-    const next=source.filter(x=>x?.fp!==fp);
-    store.setItem(FRIENDS,JSON.stringify(next));
-    document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{
-      detail:{fp}
-    }));
-    return true;
-  }catch(_){return false;}
+function read(){const state=readState();return state.status==="VALID"?state.list:null;}
+function writeBlocklist(store,next){
+ try{
+  const encoded=JSON.stringify(next);
+  store.setItem(KEY,encoded);
+  const raw=store.getItem(KEY),check=raw===null?null:JSON.parse(raw);
+  return raw===encoded&&validList(check)&&JSON.stringify(check)===encoded;
+ }catch(_){return false;}
 }
-function writeAndVerify(next,expectedBlocked){
-  const store=storage();
-  if(!store)return false;
-  try{
-    store.setItem(KEY,JSON.stringify(next));
-    const check=readState();
-    return check.status==="VALID"&&
-      check.list.length===next.length&&
-      check.list.every((fp,index)=>fp===next[index])&&
-      check.list.includes(expectedBlocked)===(expectedBlocked!==null);
-  }catch(_){return false;}
+function removeLocalUnlocked(fp){
+ const store=storage();if(!store)return false;
+ try{
+  const raw=store.getItem(FRIENDS);
+  const source=raw===null?[]:JSON.parse(raw);
+  if(!validFriends(source))return false;
+  const next=source.filter(x=>x.fp!==fp);
+  const encoded=JSON.stringify(next);
+  store.setItem(FRIENDS,encoded);
+  if(store.getItem(FRIENDS)!==encoded)return false;
+  document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{detail:{fp}}));
+  return true;
+ }catch(_){return false;}
 }
-function block(fp){
-  if(!FP.test(fp))return false;
-  const state=readState();
-  if(state.status!=="VALID")return false;
+async function block(fp){
+ if(!FP.test(fp)||await ready!==true||!friendStore?.withLock)return false;
+ const result=await friendStore.withLock(()=>{
+  const store=storage();if(!store||readState().status!=="VALID")return false;
+  const state=readState();if(state.status!=="VALID")return false;
   if(!state.list.includes(fp)){
-    if(state.list.length>=LIMIT)return false;
-    if(!writeAndVerify([fp,...state.list],fp))return false;
+   if(state.list.length>=LIMIT)return false;
+   if(!writeBlocklist(store,[fp,...state.list]))return false;
   }
-  // A block remains effective even if separate friend cleanup fails.
-  removeLocal(fp);
-  try{
-    const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
-    if(peer?.connected()===true&&peer.peerFingerprint()===fp)
-      document.getElementById("hangup")?.click();
-  }catch(_){}
-  emit(fp,"blocked");
+  // The deny-list is authoritative even if local friend cleanup fails.
+  removeLocalUnlocked(fp);
   return true;
+ });
+ if(!result.ok||result.value!==true)return false;
+ try{
+  const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
+  if(peer?.connected()===true&&peer.peerFingerprint()===fp)
+   document.getElementById("hangup")?.click();
+ }catch(_){}
+ emit(fp,"blocked");
+ return true;
 }
-function unblock(fp){
-  if(!FP.test(fp))return false;
-  const state=readState();
-  if(state.status!=="VALID")return false;
+async function unblock(fp){
+ if(!FP.test(fp)||await ready!==true||!friendStore?.withLock)return false;
+ const result=await friendStore.withLock(()=>{
+  const store=storage();if(!store)return false;
+  const state=readState();if(state.status!=="VALID")return false;
   if(state.list.includes(fp)){
-    const next=state.list.filter(x=>x!==fp);
-    if(!writeAndVerify(next,null))return false;
+   const next=state.list.filter(x=>x!==fp);
+   if(!writeBlocklist(store,next))return false;
   }
-  emit(fp,"unblocked");
   return true;
+ });
+ if(!result.ok||result.value!==true)return false;
+ emit(fp,"unblocked");return true;
 }
-function remove(fp){
-  if(!FP.test(fp)||!removeLocal(fp))return false;
-  emit(fp,"removed");
-  return true;
+async function remove(fp){
+ if(!FP.test(fp)||await ready!==true||!friendStore?.update)return false;
+ const result=await friendStore.update(current=>current.filter(x=>x.fp!==fp));
+ if(!result.ok)return false;
+ emit(fp,"removed");return true;
 }
-function read(){
-  const state=readState();
-  return state.status==="VALID"?state.list:null;
-}
-const initialized=initialize();
 window.EZERO_FRIEND_ACCESS=Object.freeze({
-  access,isBlocked,block,unblock,remove,listBlocked:read,
-  initialize,
-  getStatus:()=>readState().status
+ access,isBlocked,block,unblock,remove,listBlocked:read,
+ initialize:async()=>{initialized=false;ready=initialize();return await ready;},
+ ready:()=>ready,
+ getStatus:()=>readState().status
 });
 })();
