@@ -176,7 +176,7 @@ class IncomingCallWakeSignatureVerifierTest {
 
     @Test fun verifiesSharedWorkerGoldenVectorWithAndroidJca() {
         val fixture = Properties().apply {
-            val stream = javaClass.classLoader!!.getResourceAsStream("ezero_call_wake_golden_v1.properties")
+            val stream = javaClass.getResourceAsStream("/ezero_call_wake_golden_v1.properties")
                 ?: error("Missing shared Worker/Android golden vector")
             stream.use { load(it) }
         }
