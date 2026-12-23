@@ -45,7 +45,7 @@ async function withLock(task){
 }
 async function update(mutator){
  if(typeof mutator!=="function")return {ok:false,error:"INVALID_MUTATOR"};
- return withLock(async()=>{
+ const result=await withLock(async()=>{
   const current=readUnlocked();
   const proposed=await mutator(current.map(row=>({...row})));
   if(!validRecords(proposed))throw Error("INVALID_FRIEND_UPDATE");
@@ -58,6 +58,7 @@ async function update(mutator){
    throw Error("FRIEND_STORE_READBACK_FAILED");
   return checked;
  });
+ return result.ok?{...result,records:result.value}:result;
 }
 function read(){
  try{return {ok:true,records:readUnlocked()};}
