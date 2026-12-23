@@ -133,7 +133,7 @@ function audioStub(){
     assert.equal(result.access,"ALLOWED");
     assert.equal(result.marker,"1");
     assert.equal(result.blocklist,"[]");
-    assert.deepEqual(JSON.parse(result.friends),[{fp:FP_A,name:"Legacy friend",spki:"legacy"}]);
+    assert.deepEqual(JSON.parse(result.friends),[{fp:FP_A,name:"Legacy friend",spki:"A".repeat(64)}]);
    });
   }
 
