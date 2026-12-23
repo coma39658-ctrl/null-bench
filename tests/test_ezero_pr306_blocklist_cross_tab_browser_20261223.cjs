@@ -263,6 +263,39 @@ function audioStub(){
    });
   }
 
+  // Concurrent two-tab operations: race probe only. The calls are issued together
+  // from separate pages; this is not a formal proof that every scheduler interleaving
+  // has been exercised.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const pageA=await context.newPage();
+   await seed(pageA,[{fp:FP_A,name:"Concurrent A"},{fp:FP_B,name:"Concurrent B"}]);
+   const pageB=await context.newPage();
+   await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:BLOCKLIST});
+   let allPreserved=true;
+   let firstFailure=null;
+   for(let i=0;i<40;i++){
+    await pageA.evaluate(({friends,blocks,a,b})=>{
+     localStorage.setItem(friends,JSON.stringify([{fp:a,name:"Concurrent A"},{fp:b,name:"Concurrent B"}]));
+     localStorage.setItem(blocks,"[]");
+    },{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,a:FP_A,b:FP_B});
+    const outcomes=await Promise.all([
+     pageA.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A),
+     pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_B)
+    ]);
+    const finalList=await pageA.evaluate(key=>JSON.parse(localStorage.getItem(key)),BLOCKS_KEY);
+    if(!outcomes.every(Boolean)||!finalList.includes(FP_A)||!finalList.includes(FP_B)){
+     allPreserved=false;
+     firstFailure={iteration:i+1,outcomes,finalList};
+     break;
+    }
+   }
+   check("40 simultaneous two-tab Block attempts preserve both fingerprints",()=>{
+    assert.equal(allPreserved,true,JSON.stringify(firstFailure));
+   });
+  }
+
   // Real same-origin storage event: tab B blocks while tab A has a live prompt.
   {
    const context=await browser.newContext();
