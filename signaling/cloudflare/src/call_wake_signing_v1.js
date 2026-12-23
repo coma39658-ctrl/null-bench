@@ -19,6 +19,40 @@ export function canonicalCallWakeV1({ wake_v, call_id, mode, expires_at, nonce }
   );
 }
 
+// P-256 subgroup order and half-order. ECDSA accepts (r, n-s) as an
+// equivalent signature; canonical low-S encoding removes that malleability.
+const P256_ORDER = BigInt("0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551");
+const P256_HALF_ORDER = P256_ORDER / 2n;
+
+export function normalizeP256Signature(signature) {
+  if (!(signature instanceof Uint8Array) || signature.length !== 64) {
+    throw new TypeError("Invalid P-256 P1363 signature length");
+  }
+  const readInt = (part) => {
+    let value = 0n;
+    for (const byte of part) value = (value << 8n) | BigInt(byte);
+    return value;
+  };
+  const writeInt = (value) => {
+    const out = new Uint8Array(32);
+    for (let i = 31; i >= 0; i -= 1) {
+      out[i] = Number(value & 0xffn);
+      value >>= 8n;
+    }
+    return out;
+  };
+  const r = readInt(signature.slice(0, 32));
+  let s = readInt(signature.slice(32, 64));
+  if (r < 1n || r >= P256_ORDER || s < 1n || s >= P256_ORDER) {
+    throw new TypeError("P-256 signature scalar is out of range");
+  }
+  if (s > P256_HALF_ORDER) s = P256_ORDER - s;
+  const normalized = new Uint8Array(64);
+  normalized.set(writeInt(r), 0);
+  normalized.set(writeInt(s), 32);
+  return normalized;
+}
+
 // WebCrypto ECDSA returns IEEE-P1363 (r || s); Android SHA256withECDSA expects ASN.1 DER.
 function p1363ToDer(signature) {
   if (!(signature instanceof Uint8Array) || signature.length !== 64) {
@@ -71,7 +105,7 @@ export async function signCallWakeV1({ privateKey, call_id, mode, nonce, nowMill
   const p1363Signature = new Uint8Array(await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" }, privateKey, bytes
   ));
-  const signature = p1363ToDer(p1363Signature);
+  const signature = p1363ToDer(normalizeP256Signature(p1363Signature));
   let binary = "";
   for (const byte of signature) binary += String.fromCharCode(byte);
   const server_sig = btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
