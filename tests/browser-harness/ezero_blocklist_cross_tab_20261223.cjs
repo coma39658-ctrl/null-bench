@@ -135,7 +135,7 @@ async function main(){
      await seed(page,[friend(A,"Alice")]);
      const result=await page.evaluate(({key,fp})=>{
        const before=localStorage.getItem(key),native=Storage.prototype.setItem;
-       Storage.prototype.setItem=function(k,v){if(k===key)throw new DOMException("full","QuotaExceededError");return native.call(this,k,v);};
+       Storage.prototype.setItem=function(k,v){if(k===key||k.startsWith(key+":"))throw new DOMException("full","QuotaExceededError");return native.call(this,k,v);};
        const ok=window.EZERO_FRIEND_ACCESS.block(fp);
        return {ok,before,after:localStorage.getItem(key)};
      },{key:BLOCK_KEY,fp:A});
@@ -184,6 +184,18 @@ async function main(){
      const unblocked=await b.evaluate(fp=>window.EZERO_FRIEND_ACCESS.unblock(fp),A);
      assert.equal(unblocked,true);
      assert.equal(await a.locator("#ezeroTrustedIncoming").isHidden(),true);
+     await context.close();
+   });
+   await check("simultaneous blocks for different friends do not overwrite each other",async()=>{
+     const context=await browser.newContext(),a=await openFixture(context,url),b=await openFixture(context,url);
+     await seed(a,[friend(A,"Alice"),friend(B,"Bob")]);
+     const results=await Promise.all([
+       a.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),A),
+       b.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),B)
+     ]);
+     assert.deepEqual(results,[true,true]);
+     const blocked=await a.evaluate(()=>window.EZERO_FRIEND_ACCESS.listBlocked().sort());
+     assert.deepEqual(blocked,[A,B].sort());
      await context.close();
    });
    await check("blocking a different friend does not clear an unrelated incoming prompt",async()=>{
