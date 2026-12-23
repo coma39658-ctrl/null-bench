@@ -129,9 +129,12 @@ assert.ok(dockAt>=0&&resetAt>dockAt&&resetAt<contactsCardAt&&
   "The reset control is placed in the visible friend picker, not buried in advanced identity details");
 assert.ok(html.includes("ezero_saved_friends_reset_staging_v0_1.js"),
   "The reset controller is loaded by the current app page");
-assert.ok(qr.includes('const contactKey="ezero_secure_connect_staging_fingerprints_v0_1"')&&
-  qr.includes("localStorage.setItem(contactKey,JSON.stringify(next))"),
-  "The existing signed permanent-QR save flow still writes fresh friends to the cleared store");
+assert.ok(qr.includes("friendStore.update(")&&
+  qr.includes("const contactKey=")===false,
+  "The signed permanent-QR save flow writes fresh friends through the shared locked store");
+assert.ok(fs.readFileSync("js/ezero_saved_friend_storage_lock_v1.js","utf8")
+  .includes('const KEY="ezero_secure_connect_staging_fingerprints_v0_1"'),
+  "The shared locked store retains the existing saved-friends storage key");
 assert.ok(legacyModule.includes('const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"')&&
   legacyModule.includes("localStorage.setItem(STORAGE_KEY"),
   "The existing verified QR contact-save flow still writes to the cleared legacy store");
