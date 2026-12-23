@@ -141,13 +141,13 @@ function remove(fp){
   emit(fp,"removed");
   return true;
 }
-function listBlocked(){
+function read(){
   const state=readState();
   return state.status==="VALID"?state.list:null;
 }
 const initialized=initialize();
 window.EZERO_FRIEND_ACCESS=Object.freeze({
-  access,isBlocked,block,unblock,remove,listBlocked,
+  access,isBlocked,block,unblock,remove,listBlocked:read,
   initialize,
   getStatus:()=>readState().status
 });
