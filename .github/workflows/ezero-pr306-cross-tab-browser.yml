@@ -1,0 +1,41 @@
+name: E-ZERO PR306 cross-tab blocklist browser regression
+
+on:
+  push:
+    branches:
+      - ezero-pr306-blocklist-cross-tab-20261223
+  pull_request:
+    branches:
+      - ezero-a05-wire-blocklist-20261220
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr306-cross-tab-browser-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  chromium-blocklist-regression:
+    name: Disposable Chromium blocklist and ringtone tests
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout isolated patch without persisted credentials
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+
+      - name: Install pinned browser harness
+        run: npm install --prefix tests/browser-harness --no-package-lock
+
+      - name: Install matching Chromium
+        run: tests/browser-harness/node_modules/.bin/playwright install chromium --with-deps
+
+      - name: Run isolated same-tab and cross-tab regression tests
+        run: node tests/browser-harness/ezero_blocklist_cross_tab_20261223.cjs
