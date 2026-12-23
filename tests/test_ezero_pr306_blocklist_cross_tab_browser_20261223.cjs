@@ -5,6 +5,7 @@
  */
 const http=require("node:http");
 const assert=require("node:assert/strict");
+const fs=require("node:fs");
 const {chromium}=require("./browser-harness/node_modules/playwright");
 const ROOT=process.cwd();
 const BLOCKLIST=ROOT+"/js/ezero_friend_blocklist_v0_1.js";
@@ -119,7 +120,7 @@ function audioStub(){
    const context=await browser.newContext();contexts.push(context);
    const page=await context.newPage();
    await page.addInitScript(audioStub());
-   await seed(page,[{fp:FP_A,name:"Legacy friend",spki:"legacy"}]);
+   await seed(page,[{fp:FP_A,name:"Legacy friend",spki:"A".repeat(64)}]);
    const result=await page.evaluate(({friends,blocks,marker,fp})=>({
     status:window.EZERO_FRIEND_ACCESS.getStatus(),
     access:window.EZERO_FRIEND_ACCESS.access(fp),
@@ -220,7 +221,8 @@ function audioStub(){
     assert.equal(apiMissing,"FRIEND_NOT_VERIFIED_LOCALLY");
    });
    await page.addScriptTag({path:BLOCKLIST});
-   const result=await page.evaluate(({key,fp})=>{
+   await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+   const result=await page.evaluate(async ({key,fp})=>{
     const nativeStore=window.localStorage;
     const before=nativeStore.getItem(key);
     // Replace the Window getter with a fault-injected Storage proxy so every
@@ -232,7 +234,7 @@ function audioStub(){
         return typeof value==="function"?value.bind(target):value;
       }});
     }});
-    const blocked=window.EZERO_FRIEND_ACCESS.block(fp);
+    const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
     return {before,after:nativeStore.getItem(key),blocked};
    },{key:BLOCKS_KEY,fp:FP_A});
    check("block write failure is surfaced and leaves blocklist unchanged",()=>{
