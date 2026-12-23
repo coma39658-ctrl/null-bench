@@ -112,7 +112,7 @@ async function main(){
        return {status:api.accessStatus(fp),blocked:api.isBlocked(fp),block:api.block(fp),
          unblock:api.unblock(fp),list:api.listBlocked(),after:localStorage.getItem(key),before};
      },{key:BLOCK_KEY,fp:A});
-     assert.equal(result.status,"unavailable");assert.equal(result.blocked,true);
+     assert.equal(result.status,"corrupt");assert.equal(result.blocked,true);
      assert.equal(result.block,false);assert.equal(result.unblock,false);
      assert.equal(result.list,null);assert.equal(result.after,result.before);
      await context.close();
