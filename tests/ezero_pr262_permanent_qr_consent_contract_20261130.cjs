@@ -31,10 +31,10 @@ const tests=[
  }],
  ["friend record uses the shared locked friend-only store, not the device identity database",()=>{
    const page=fs.readFileSync("ezero_trusted_friends_staging_20261106.html","utf8");
-   assert.match(qr,/const friendStore=window\\.EZERO_FRIEND_STORE/);
-   assert.match(qr,/friendStore\\.update\\(items=>/);
-   assert.match(qr,/accessApi\\.access\\(verified\\.fingerprint\\)!=="ALLOWED"/);
-   assert.doesNotMatch(qr,/localStorage\\.setItem\\(contactKey/);
+   assert.match(qr,/const friendStore=window\.EZERO_FRIEND_STORE/);
+   assert.match(qr,/friendStore\.update\(items=>/);
+   assert.match(qr,/accessApi\.access\(verified\.fingerprint\)!=="ALLOWED"/);
+   assert.doesNotMatch(qr,/localStorage\.setItem\(contactKey/);
    const lockIndex=page.indexOf("ezero_saved_friend_storage_lock_v1.js");
    const qrIndex=page.indexOf("ezero_permanent_identity_qr_staging_20261118.js");
    assert.ok(lockIndex>=0&&qrIndex>lockIndex,"shared lock must load before permanent QR writer");
