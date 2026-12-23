@@ -168,7 +168,7 @@ function audioStub(){
    const page=await context.newPage();
    await seed(page,[{fp:FP_A,name:"Friend A"}]);
    await page.evaluate(key=>localStorage.setItem(key,"{bad-json"),BLOCKS_KEY);
-   const result=await page.evaluate(({key,fp})=>{
+   const result=await page.evaluate(async ({key,fp})=>{
     const before=localStorage.getItem(key);
     const access=window.EZERO_FRIEND_ACCESS.access(fp);
     const block=await window.EZERO_FRIEND_ACCESS.block(fp);
