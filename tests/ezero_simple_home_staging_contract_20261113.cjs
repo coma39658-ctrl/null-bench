@@ -34,6 +34,7 @@ const builtFriendAccess=fs.readFileSync(builtRoot+'js/ezero_friend_blocklist_v0_
 const trustedControls=fs.readFileSync('js/ezero_trusted_friends_controls_candidate_v0_1.js','utf8');
 const friendAccess=fs.readFileSync('js/ezero_friend_blocklist_v0_1.js','utf8');
 const contactDock=fs.readFileSync('js/ezero_contact_first_call_dock_v0_1.js','utf8');
+const foreground=fs.readFileSync('js/ezero_trusted_friend_foreground_client_candidate_v0_1.js','utf8');
 const checks=[
  ['block/delete/unblock API is loaded before saved-friend controls',()=>{
    const blockIndex=page.indexOf('js/ezero_friend_blocklist_v0_1.js');
@@ -53,7 +54,26 @@ const checks=[
    assert.match(builtFriendAccess,/function block\(fp\)/);
    assert.match(builtFriendAccess,/function unblock\(fp\)/);
    assert.match(builtFriendAccess,/function remove\(fp\)/);
-   assert.match(builtFriendAccess,/listBlocked:read/);
+   assert.match(builtFriendAccess,/function listBlocked\(\)/);
+ }],
+ ['blocklist storage errors fail closed without overwriting records',()=>{
+   assert.match(friendAccess,/function readState\(\)/);
+   assert.match(friendAccess,/status:"corrupt"/);
+   assert.match(friendAccess,/status:"unavailable"/);
+   assert.match(friendAccess,/accessStatus/);
+   assert.match(friendAccess,/if\(state\.status!=="valid"\)return false/);
+   assert.match(friendAccess,/function listBlocked\(\)/);
+   assert.match(trustedControls,/access\.accessStatus\(x\.fp\)==="allowed"/);
+   assert.match(foreground,/access\.accessStatus\(x\.fp\)==="allowed"/);
+ }],
+ ['incoming prompt is revoked same-tab and cross-tab; review rechecks access',()=>{
+   assert.match(trustedControls,/ezero:friend-access-updated/);
+   assert.match(trustedControls,/window\.addEventListener\("storage"/);
+   assert.match(trustedControls,/e\.key!==BLOCKLIST_KEY/);
+   assert.match(trustedControls,/canReceiveFrom\(selected\.from\)/);
+   assert.match(trustedControls,/stopRingtone\(\);incoming=null;paintIncoming\(\)/);
+   assert.match(contactDock,/e\.key===BLOCKLIST_KEY/);
+   assert.match(contactDock,/blockedUnavailable/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
  ['new JS is referenced',()=>assert.match(page,/js\/ezero_simple_home_staging_20261113\.js/)],
