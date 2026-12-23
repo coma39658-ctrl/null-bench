@@ -56,8 +56,10 @@ function contacts(){
     if(!Array.isArray(saved))return[];
     const seen=new Set();
     return saved.slice(0,50).filter(x=>{
-      if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-         !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
+      if(!x||!FP.test(x.fp)||
+         window.EZERO_FRIEND_ACCESS?.access?.(x.fp)!=="ALLOWED"||
+         typeof x.name!=="string"||!x.name.trim()||
+         x.name.length>40||seen.has(x.fp))return false;
       seen.add(x.fp);return true;
     }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
