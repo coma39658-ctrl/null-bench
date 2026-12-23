@@ -235,10 +235,11 @@ function audioStub(){
       }});
     }});
     const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
-    return {before,after:nativeStore.getItem(key),blocked};
+    return {before,after:nativeStore.getItem(key),blocked,access:window.EZERO_FRIEND_ACCESS.access(fp)};
    },{key:BLOCKS_KEY,fp:FP_A});
    check("block write failure is surfaced and leaves blocklist unchanged",()=>{
     assert.equal(result.blocked,false);
+    assert.equal(result.access,"UNAVAILABLE");
     assert.equal(result.before,result.after);
    });
   }
@@ -454,11 +455,12 @@ function audioStub(){
     Object.defineProperty(navigator,"locks",{configurable:true,value:undefined});
     const friend=await window.EZERO_FRIEND_STORE.update(rows=>rows.filter(x=>x.fp!==fp));
     const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
-    return {before,after:localStorage.getItem(key),friendOk:friend.ok,blocked};
+    return {before,after:localStorage.getItem(key),friendOk:friend.ok,blocked,access:window.EZERO_FRIEND_ACCESS.access(fp)};
    },{fp:FP_A,key:FRIENDS_KEY});
    check("missing Web Locks fails closed without overwriting friend or blocklist state",()=>{
     assert.equal(result.friendOk,false);
     assert.equal(result.blocked,false);
+    assert.equal(result.access,"UNAVAILABLE");
     assert.equal(result.before,result.after);
    });
   }
