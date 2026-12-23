@@ -52,12 +52,15 @@ const copy={
 const tr=k=>(copy[document.documentElement.lang]||copy.ur)[k];
 function contacts(){
   try{
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.accessStatus!=="function")return[];
     const saved=JSON.parse(localStorage.getItem(KEY)||"[]");
     if(!Array.isArray(saved))return[];
     const seen=new Set();
     return saved.slice(0,50).filter(x=>{
-      if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-         !x.name.trim()||x.name.length>40||seen.has(x.fp))return false;
+      if(!x||!FP.test(x.fp)||access.accessStatus(x.fp)!=="allowed"||
+         typeof x.name!=="string"||!x.name.trim()||x.name.length>40||
+         seen.has(x.fp))return false;
       seen.add(x.fp);return true;
     }).map(x=>({fp:x.fp,spki:typeof x.spki==="string"?x.spki:"",name:x.name.trim(),
       profileName:typeof x.profileName==="string"?x.profileName.trim().slice(0,40):"",
