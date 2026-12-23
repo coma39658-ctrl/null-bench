@@ -298,6 +298,7 @@
         throw Error("CALL_ENDED_BEFORE_SAVE");
       if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
       const result=await friendStore.update(current=>{
+        if(window.EZERO_FRIEND_ACCESS?.access?.(fp)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
         const existing=current.find(x=>x.fp===fp);
         if(!existing&&current.length>=50)throw Error("FRIEND_LIST_FULL");
         const updated={...(existing||{}),fp,name};
