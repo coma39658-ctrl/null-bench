@@ -1,0 +1,37 @@
+name: E-ZERO Android Wake Security Tests Only
+
+on:
+  push:
+    branches:
+      - ezero-a05-android-ringtone-bridge-staging-20261223
+    paths:
+      - "signaling/cloudflare/src/call_wake_signing_v1.js"
+      - "signaling/cloudflare/src/call_wake_signing_v1*.test.mjs"
+      - ".github/workflows/ezero-android-wake-security-tests-only.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-android-wake-security-tests-only-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  wake-security-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated staging source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Run call-wake protocol and security tests
+        run: >-
+          node --experimental-default-type=module --test
+          signaling/cloudflare/src/call_wake_signing_v1.test.mjs
+          signaling/cloudflare/src/call_wake_signing_v1.security.test.mjs
