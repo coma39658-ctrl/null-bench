@@ -14,7 +14,7 @@ const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
 const INIT_KEY="ezero_secure_connect_blocklist_initialized_v1";
 const FP_A="a".repeat(64),FP_B="b".repeat(64);
 const failures=[];
-const html='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><h2 id="ezeroTrustedTitle"></h2><p id="ezeroTrustedHelp"></p><button id="ezeroTrustedEnable" type="button"></button><div id="ezeroTrustedList"></div><section id="ezeroTrustedFriendsLab"></section><div id="ezeroTrustedIncoming" hidden></div><p id="ezeroTrustedStatus" role="status" aria-live="polite"></p></body></html>';
+const html='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><section id="ezeroTrustedFriendsLab"></section></body></html>';
 const server=http.createServer((_req,res)=>{
  res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});
  res.end(html);
