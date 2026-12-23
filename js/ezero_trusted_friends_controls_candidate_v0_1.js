@@ -154,16 +154,26 @@ function startRingtone(){
   window.addEventListener("storage",e=>{
     if(!incoming)return;
     if(e.key===null){clearIncoming();return;}
-    if(e.key!==BLOCKLIST_KEY)return;
-    let list;
-    try{
-      if(e.newValue===null)throw new Error("missing-blocklist");
-      list=JSON.parse(e.newValue);
-      if(!Array.isArray(list)||list.length>100||
-         list.some((fp,i)=>!FP.test(fp)||list.indexOf(fp)!==i))
-        throw new Error("invalid-blocklist");
-    }catch(_){clearIncoming();return;}
-    if(list.includes(incoming.from)||!canReceiveFrom(incoming.from))clearIncoming();
+    if(e.key===BLOCKLIST_KEY){
+      let list;
+      try{
+        if(e.newValue===null)throw new Error("missing-blocklist");
+        list=JSON.parse(e.newValue);
+        if(!Array.isArray(list)||list.length>100||
+           list.some((fp,i)=>!FP.test(fp)||list.indexOf(fp)!==i))
+          throw new Error("invalid-blocklist");
+      }catch(_){clearIncoming();return;}
+      if(list.includes(incoming.from)||!canReceiveFrom(incoming.from))clearIncoming();
+      return;
+    }
+    if(typeof e.key==="string"&&e.key.startsWith(BLOCKLIST_KEY+":")){
+      const changedFp=e.key.slice((BLOCKLIST_KEY+":").length);
+      if(!FP.test(changedFp)||(e.newValue!=="blocked"&&e.newValue!=="unblocked")){
+        clearIncoming();return;
+      }
+      if((changedFp===incoming.from&&e.newValue==="blocked")||
+         !canReceiveFrom(incoming.from))clearIncoming();
+    }
   });
   function status(key,err=false){
     const node=document.getElementById("ezeroTrustedStatus");
