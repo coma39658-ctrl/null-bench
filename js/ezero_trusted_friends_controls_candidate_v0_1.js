@@ -115,14 +115,18 @@ function startRingtone(){
       notConnected:"فعّل استقبال المكالمات أولاً."}
   };
   const t=k=>(copy[document.documentElement.lang]||copy.ur)[k];
+  function canReceiveFrom(fp){
+    return window.EZERO_FRIEND_ACCESS?.access?.(fp)==="ALLOWED";
+  }
   const contacts=()=>{
     try{
       const arr=JSON.parse(localStorage.getItem(FRIENDS_KEY)||"[]");
       if(!Array.isArray(arr))return[];
       const unique=new Set();
       return arr.slice(0,50).filter(x=>{
-        if(!x||!FP.test(x.fp)||typeof x.name!=="string"||
-           !x.name.trim()||x.name.length>40||unique.has(x.fp))return false;
+        if(!x||!FP.test(x.fp)||!canReceiveFrom(x.fp)||
+           typeof x.name!=="string"||!x.name.trim()||
+           x.name.length>40||unique.has(x.fp))return false;
         unique.add(x.fp);return true;
       });
     }catch(_){return[];}
@@ -148,6 +152,14 @@ function startRingtone(){
     const heading=$("strong");heading.textContent=t("callIncoming")+" · "+incoming.name;
     const review=button(t("review"),()=>{
       const selected=incoming;
+      if(!selected)return;
+      // Recheck at the final user-action boundary. A prompt can outlive a
+      // block made in another tab or a storage/API failure.
+      if(!canReceiveFrom(selected.from)||
+         !contacts().some(x=>x.fp===selected.from)){
+        stopRingtone();incoming=null;paintIncoming();status("failed",true);
+        return;
+      }
       stopRingtone();
       incoming=null;paintIncoming();
       // This is an EXPLICIT user click and only opens the existing
@@ -160,6 +172,16 @@ function startRingtone(){
     });
     const dismiss=button(t("dismiss"),()=>{stopRingtone();incoming=null;paintIncoming();});
     view.append(heading,review,dismiss);
+  }
+  function reconcileIncomingAccess(){
+    if(!incoming)return;
+    if(!canReceiveFrom(incoming.from)||
+       !contacts().some(x=>x.fp===incoming.from)){
+      stopRingtone();
+      incoming=null;
+      paintIncoming();
+      status("failed",true);
+    }
   }
   // One call path for both the saved-friend row and the new adjacent
   // contact-first controls. The user must explicitly select a saved friend.
@@ -284,6 +306,7 @@ function startRingtone(){
     const packet=e.detail;
     // A hidden/background tab must not claim the user saw a call prompt.
     if(document.hidden||!active||!packet||
+       !canReceiveFrom(packet.from)||
        !contacts().some(x=>x.fp===packet.from)||
        !api.safeInvite(packet.invite,packet.kind))return;
     incoming=packet;paintIncoming();
@@ -297,6 +320,13 @@ function startRingtone(){
     }catch(_){
       incoming=null;paintIncoming();status("failed",true);
     }
+  });
+  // Same-tab block actions use the custom event; other same-origin tabs
+  // are synchronized by the browser's native localStorage storage event.
+  document.addEventListener("ezero:friend-access-updated",reconcileIncomingAccess);
+  window.addEventListener("storage",e=>{
+    if(e.key==="ezero_secure_connect_blocked_peer_fingerprints_v0_1"||
+       e.key===FRIENDS_KEY)reconcileIncomingAccess();
   });
   api.on("outgoing-delivered",()=>{
     if(!outgoingInFlight)return;

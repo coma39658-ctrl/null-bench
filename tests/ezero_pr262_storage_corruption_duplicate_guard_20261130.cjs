@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const assert=require("node:assert/strict");
 const identity=fs.readFileSync("js/ezero_secure_connect_device_identity_v0_1.js","utf8");
 const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","utf8");
+const friendStore=fs.readFileSync("js/ezero_saved_friend_storage_lock_v1.js","utf8");
 const read=identity.slice(identity.indexOf("async read(){"),identity.indexOf("async save(keys,spki,fingerprint)"));
 const saveGuard=identity.slice(identity.indexOf("async function saveOnlyIfEmptyOrSame"),identity.indexOf("async function saveProofAtomically"));
 const friend=qr.slice(qr.indexOf("async function saveFriend(token,name){"),qr.indexOf('document.addEventListener("ezero:friend-verification"'));
@@ -25,13 +26,14 @@ const tests=[
    assert.ok(saveGuard.indexOf("EXISTING_IDENTITY_UNVERIFIED")<saveGuard.indexOf("store.put(row,KEY)"));
  }],
  ["malformed friend JSON rejects before any write",()=>{
-   assert.match(friend,/try\{items=JSON\.parse\(raw\);\}catch\(_\)\{throw Error\("BAD_FRIEND_STORE"\);\}/);
-   assert.ok(friend.indexOf("JSON.parse(raw)")<friend.indexOf("localStorage.setItem(contactKey"));
+   assert.match(friendStore,/try\{value=JSON\.parse\(raw\);\}catch\(_\)\{throw Error\("BAD_FRIEND_STORE"\);\}/);
+   assert.match(friendStore,/function readUnlocked\(\)/);
+   assert.ok(friendStore.indexOf("JSON.parse(raw)")<friendStore.indexOf("localStorage.setItem(KEY,encoded)"));
  }],
  ["malformed friend rows and duplicate fingerprints reject without replacing the raw store",()=>{
-   assert.match(friend,/seen\.has\(item\.fp\)/);
-   assert.match(friend,/throw Error\("BAD_FRIEND_STORE"\)/);
-   assert.ok(friend.indexOf("seen.has(item.fp)")<friend.indexOf("localStorage.setItem(contactKey"));
+   assert.match(friendStore,/seen\.has\(row\.fp\)/);
+   assert.match(friendStore,/throw Error\("BAD_FRIEND_STORE"\)/);
+   assert.ok(friendStore.indexOf("seen.has(row.fp)")<friendStore.indexOf("localStorage.setItem(KEY,encoded)"));
  }],
  ["saving an already-present peer replaces one matching row rather than duplicating it",()=>{
    assert.match(friend,/const existing=items\.find\(x=>x\.fp===verified\.fingerprint\)/);
@@ -44,7 +46,9 @@ const tests=[
    assert.doesNotMatch(friend,/store\.save\(|EZERO_DEVICE_IDENTITY_STORE\.save/);
  }],
  ["friend write is read back and validated after save",()=>{
-   assert.match(friend,/localStorage\.setItem\(contactKey,JSON\.stringify\(next\)\)/);
+   assert.match(friend,/friendStore\.update\(items=>/);
+   assert.match(friendStore,/localStorage\.setItem\(KEY,encoded\)/);
+   assert.match(friendStore,/JSON\.stringify\(checked\)!==encoded/);
    assert.match(friend,/saved\.spki!==verified\.spki\|\|saved\.name!==clean/);
    assert.match(friend,/FRIEND_SAVE_READBACK_FAILED/);
  }]

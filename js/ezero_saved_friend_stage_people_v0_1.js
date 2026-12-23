@@ -9,6 +9,7 @@
   const $=id=>document.getElementById(id);
   if(!$("ezeroPeopleHub")||!$("ezeroPeopleList"))return;
   const CONTACTS="ezero_secure_connect_staging_fingerprints_v0_1";
+  const friendStore=window.EZERO_FRIEND_STORE;
   const HISTORY="ezero_staging_local_completed_call_history_v0_1";
   const CONSENT="ezero_staging_local_call_history_consent_v0_1";
   const TEN_MINUTES=600000, LIMIT=40;
@@ -189,15 +190,13 @@
         const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",t("friends"),"");
         const remove=el("button","ezero-friend-remove",sw("remove"));
         remove.type="button";
-        remove.addEventListener("click",()=>{
+        remove.addEventListener("click",async()=>{
           if(!window.confirm(sw("confirmRemove")))return;
           try{
-            const current=readFriendRecords();
-            const next=current.filter(v=>v.fp!==x.fp);
-            localStorage.setItem(CONTACTS,JSON.stringify(next));
-            const check=readFriendRecords();
-            if(check.some(v=>v.fp===x.fp)||check.length!==next.length)
-              throw Error("FRIEND_REMOVE_READBACK_FAILED");
+            if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
+            const result=await friendStore.update(current=>current.filter(v=>v.fp!==x.fp));
+            if(!result.ok||result.records?.some(v=>v.fp===x.fp))
+              throw Error(result.error||"FRIEND_REMOVE_FAILED");
           }catch(_){saveNotice="error";render();return;}
           document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{
             detail:{fp:x.fp}
@@ -297,14 +296,17 @@
       if(durable!==true)throw Error("DEVICE_KEY_NOT_SAVED");
       if(!transport.connected()||transport.peerFingerprint()!==fp)
         throw Error("CALL_ENDED_BEFORE_SAVE");
-      const updated={...(existing||{}),fp,name};
-      const next=items.filter(x=>x.fp!==fp);
-      next.unshift(updated);
-      localStorage.setItem(CONTACTS,JSON.stringify(next));
-      const check=readFriendRecords();
-      const saved=check.find(x=>x.fp===fp);
-      if(!saved||JSON.stringify(saved)!==JSON.stringify(updated))
-        throw Error("FRIEND_SAVE_READBACK_FAILED");
+      if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
+      const result=await friendStore.update(current=>{
+        if(window.EZERO_FRIEND_ACCESS?.access?.(fp)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
+        const existing=current.find(x=>x.fp===fp);
+        if(!existing&&current.length>=50)throw Error("FRIEND_LIST_FULL");
+        const updated={...(existing||{}),fp,name};
+        return [updated,...current.filter(x=>x.fp!==fp)];
+      });
+      if(!result.ok)throw Error(result.error||"FRIEND_SAVE_FAILED");
+      const saved=result.records.find(x=>x.fp===fp);
+      if(!saved||saved.name!==name)throw Error("FRIEND_SAVE_READBACK_FAILED");
       active.name=name;
       saveNotice="saved";
       document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{detail:{fp}}));
