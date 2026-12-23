@@ -77,7 +77,7 @@ test("refuses a public key or a non-P256 signing key", async () => {
 test("shared Android/Worker golden vector verifies the exact same DER signature", () => {
   const values = Object.fromEntries(
     readFileSync(new URL("../../../android/app/src/test/resources/ezero_call_wake_golden_v1.properties", import.meta.url), "utf8")
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .filter(line => line && !line.startsWith("#"))
       .map(line => { const i = line.indexOf("="); return [line.slice(0, i), line.slice(i + 1)]; })
   );

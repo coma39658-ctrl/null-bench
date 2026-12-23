@@ -173,8 +173,6 @@ class IncomingCallWakeSignatureVerifierTest {
             )
         )
     }
-}
-
 
     @Test fun verifiesSharedWorkerGoldenVectorWithAndroidJca() {
         val fixture = Properties().apply {
@@ -204,3 +202,5 @@ class IncomingCallWakeSignatureVerifierTest {
             "the shared signature must not verify after a signed field is changed"
         )
     }
+
+}
