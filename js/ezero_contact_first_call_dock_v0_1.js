@@ -365,7 +365,7 @@ featureGrid.addEventListener("click",e=>{
 document.addEventListener("ezero:friend-local-saved",paint);
 document.addEventListener("ezero:friend-local-removed",paint);
 document.addEventListener("ezero:friend-access-updated",paint);
-window.addEventListener("storage",e=>{if(e.key===KEY||e.key===BLOCKLIST_KEY||e.key===null)paint();});
+window.addEventListener("storage",e=>{if(e.key===KEY||e.key===BLOCKLIST_KEY||e.key?.startsWith(BLOCKLIST_KEY+":")||e.key===null)paint();});
 $("language")?.addEventListener("change",paint);
 document.addEventListener("ezero:call-status",e=>{
   if(["idle","micDenied","iceNoRoute","signalInvalid","fingerprintMismatch"].includes(e.detail?.stage))
