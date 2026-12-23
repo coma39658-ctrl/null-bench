@@ -28,7 +28,9 @@ async function seed(page,friends){
  await page.goto("http://127.0.0.1:41741/");
  await page.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),
   {key:FRIENDS_KEY,value:friends});
+ await page.addScriptTag({path:FRIEND_STORE});
  await page.addScriptTag({path:BLOCKLIST});
+ await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
 }
 async function installControls(page,{suppressStorage=false}={}){
  await page.evaluate(({fp,suppress})=>{
