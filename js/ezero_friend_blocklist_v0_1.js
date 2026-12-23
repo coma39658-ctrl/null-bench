@@ -41,7 +41,7 @@ function readState(){
  return {status:"valid",legacy,overrides};
 }
 function stateFor(state,fp){
- if(state.status!=="valid")return "unavailable";
+ if(state.status!=="valid")return state.status;
  if(state.overrides.has(fp))return state.overrides.get(fp)==="blocked"?"blocked":"allowed";
  return state.legacy.includes(fp)?"blocked":"allowed";
 }
