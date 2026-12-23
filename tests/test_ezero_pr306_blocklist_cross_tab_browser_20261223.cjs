@@ -186,6 +186,7 @@ function audioStub(){
    const context=await browser.newContext();contexts.push(context);
    const page=await context.newPage();
    await seed(page,[{fp:FP_A,name:"Friend A"}]);
+   await page.evaluate(()=>{window.EZERO_FRIEND_ACCESS=undefined;});
    await page.addScriptTag({path:ROOT+"/js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"});
    const apiMissing=await page.evaluate(fp=>
     window.EZERO_TRUSTED_FRIEND_LAB.callSavedFriend(fp,"audio","unused")
@@ -193,6 +194,7 @@ function audioStub(){
    check("foreground client denies saved-friend call when Blocklist API is missing",()=>{
     assert.equal(apiMissing,"FRIEND_NOT_VERIFIED_LOCALLY");
    });
+   await page.addScriptTag({path:BLOCKLIST});
    const result=await page.evaluate(({key,fp})=>{
     const before=localStorage.getItem(key);
     Object.defineProperty(localStorage,"setItem",{configurable:true,value(){
