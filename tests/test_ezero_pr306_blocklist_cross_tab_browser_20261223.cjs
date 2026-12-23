@@ -186,6 +186,13 @@ function audioStub(){
    const context=await browser.newContext();contexts.push(context);
    const page=await context.newPage();
    await seed(page,[{fp:FP_A,name:"Friend A"}]);
+   await page.addScriptTag({path:ROOT+"/js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"});
+   const apiMissing=await page.evaluate(fp=>
+    window.EZERO_TRUSTED_FRIEND_LAB.callSavedFriend(fp,"audio","unused")
+      .then(()=>false).catch(error=>error.message),FP_A);
+   check("foreground client denies saved-friend call when Blocklist API is missing",()=>{
+    assert.equal(apiMissing,"FRIEND_NOT_VERIFIED_LOCALLY");
+   });
    const result=await page.evaluate(({key,fp})=>{
     const before=localStorage.getItem(key);
     Object.defineProperty(localStorage,"setItem",{configurable:true,value(){
@@ -252,6 +259,9 @@ function audioStub(){
    await pageB.goto("http://127.0.0.1:41741/");
    await pageB.addScriptTag({path:BLOCKLIST});
    await pageB.bringToFront();
+   await pageB.evaluate(()=>localStorage.setItem("unrelated-test-key","1"));
+   await pageA.waitForTimeout(100);
+   const unrelatedDidNotClear=await prompt.isVisible();
    const blockResult=await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
    await prompt.waitFor({state:"hidden",timeout:3000});
    await pageA.waitForTimeout(2050);
@@ -262,6 +272,9 @@ function audioStub(){
     opened:window.__openInviteCalls
    }));
    const migration=await pageA.evaluate(key=>localStorage.getItem(key),INIT_KEY);
+   check("unrelated localStorage changes do not clear an incoming prompt",()=>{
+    assert.equal(unrelatedDidNotClear,true);
+   });
    check("native storage event synchronizes the other same-origin tab",()=>{
     assert.equal(blockResult,true);
     assert.ok(after.storageKeys.includes(BLOCKS_KEY));
@@ -275,7 +288,6 @@ function audioStub(){
    });
    await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.unblock(fp),FP_A);
    await pageA.waitForTimeout(100);
-   check("Unblock does not resurrect the old incoming prompt",async()=>{});
    const stillHidden=await prompt.isHidden();
    check("Unblock does not resurrect the old incoming prompt",()=>assert.equal(stillHidden,true));
   }
