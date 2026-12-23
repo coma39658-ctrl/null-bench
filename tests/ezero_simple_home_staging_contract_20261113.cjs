@@ -75,6 +75,7 @@ const checks=[
    assert.match(trustedControls,/stopRingtone\(\);incoming=null;paintIncoming\(\)/);
    assert.match(contactDock,/e\.key===BLOCKLIST_KEY/);
    assert.match(contactDock,/blockedUnavailable/);
+   assert.match(contactDock,/access\.accessStatus\(x\.fp\)==="allowed"/);
  }],
  ['new CSS is referenced',()=>assert.match(page,/css\/ezero_simple_home_staging_20261113\.css/)],
  ['new JS is referenced',()=>assert.match(page,/js\/ezero_simple_home_staging_20261113\.js/)],
