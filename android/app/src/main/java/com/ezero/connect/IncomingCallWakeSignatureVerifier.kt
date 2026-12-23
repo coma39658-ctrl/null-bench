@@ -2,6 +2,7 @@ package com.ezero.connect
 
 import android.util.Base64
 import java.nio.charset.StandardCharsets
+import java.math.BigInteger
 import java.security.KeyFactory
 import java.security.PublicKey
 import java.security.Signature
@@ -20,6 +21,8 @@ internal object IncomingCallWakeSignatureVerifier {
 
     private val NONCE = Regex("^[A-Za-z0-9_-]{16,128}$")
     private const val MAX_WAKE_LIFETIME_MS = 120_000L
+    private val P256_ORDER = BigInteger("FFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551", 16)
+    private val P256_HALF_ORDER = P256_ORDER.shiftRight(1)
 
     fun verify(data: Map<String, String>): Boolean {
         val pinned = PINNED_STAGING_PUBLIC_KEY_SPKI_BASE64
@@ -60,7 +63,7 @@ internal object IncomingCallWakeSignatureVerifier {
         if (expiryMillis <= nowMillis) return false
         if (expiryMillis - nowMillis > MAX_WAKE_LIFETIME_MS) return false
         if (!NONCE.matches(nonce)) return false
-        if (signatureBytes.isEmpty() || signatureBytes.size > 256) return false
+        if (!isCanonicalLowSP256DerSignature(signatureBytes)) return false
 
         val canonical = canonicalMessage(wakeVersion, callId, mode, expiresAt, nonce)
         return try {
@@ -72,6 +75,40 @@ internal object IncomingCallWakeSignatureVerifier {
         } catch (_: Exception) {
             false
         }
+    }
+
+    /**
+     * Accept only strict, minimal DER ECDSA signatures with 1 <= r < n and
+     * 1 <= s <= n/2. This prevents high-S signature malleability and parser
+     * ambiguity before delegating cryptographic verification to the provider.
+     */
+    internal fun isCanonicalLowSP256DerSignature(signature: ByteArray): Boolean {
+        if (signature.size !in 8..72) return false
+        if (signature[0] != 0x30.toByte()) return false
+        if ((signature[1].toInt() and 0xff) != signature.size - 2) return false
+        var offset = 2
+
+        fun readInteger(): BigInteger? {
+            if (offset + 2 > signature.size || signature[offset] != 0x02.toByte()) return null
+            val length = signature[offset + 1].toInt() and 0xff
+            offset += 2
+            if (length !in 1..33 || offset + length > signature.size) return null
+            val first = signature[offset].toInt() and 0xff
+            if ((first and 0x80) != 0) return null // DER INTEGER must be non-negative.
+            if (length > 1 && first == 0) {
+                val second = signature[offset + 1].toInt() and 0xff
+                if ((second and 0x80) == 0) return null // No redundant sign octet.
+            }
+            val value = BigInteger(1, signature.copyOfRange(offset, offset + length))
+            offset += length
+            return value
+        }
+
+        val r = readInteger() ?: return false
+        val s = readInteger() ?: return false
+        if (offset != signature.size) return false
+        return r >= BigInteger.ONE && r < P256_ORDER &&
+            s >= BigInteger.ONE && s <= P256_HALF_ORDER
     }
 
     internal fun canonicalMessage(
