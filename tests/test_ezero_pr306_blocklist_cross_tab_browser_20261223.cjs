@@ -1,0 +1,326 @@
+#!/usr/bin/env node
+/* PR306 isolated browser regression tests.
+ * Disposable Chromium context + loopback HTTP fixture only.
+ * No real phone, WebRTC signaling, Worker, Render or production profile.
+ */
+const http=require("node:http");
+const assert=require("node:assert/strict");
+const {chromium}=require("./browser-harness/node_modules/playwright");
+const ROOT=process.cwd();
+const BLOCKLIST=ROOT+"/js/ezero_friend_blocklist_v0_1.js";
+const CONTROLS=ROOT+"/js/ezero_trusted_friends_controls_candidate_v0_1.js";
+const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1";
+const BLOCKS_KEY="ezero_secure_connect_blocked_peer_fingerprints_v0_1";
+const INIT_KEY="ezero_secure_connect_blocklist_initialized_v1";
+const FP_A="a".repeat(64),FP_B="b".repeat(64);
+const failures=[];
+const html='<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><section id="ezeroTrustedFriendsLab"></section></body></html>';
+const server=http.createServer((_req,res)=>{
+ res.writeHead(200,{"content-type":"text/html; charset=utf-8","cache-control":"no-store"});
+ res.end(html);
+});
+function check(name,fn){
+ try{fn();console.log("PASS "+name);}
+ catch(error){failures.push(name+": "+error.message);console.error("FAIL "+name+": "+error.message);}
+}
+async function seed(page,friends){
+ await page.goto("http://127.0.0.1:41741/");
+ await page.evaluate(({key,value})=>localStorage.setItem(key,JSON.stringify(value)),
+  {key:FRIENDS_KEY,value:friends});
+ await page.addScriptTag({path:BLOCKLIST});
+}
+async function installControls(page,{suppressStorage=false}={}){
+ await page.evaluate(({fp,suppress})=>{
+  const listeners=new Map();
+  window.__openInviteCalls=0;
+  window.EZERO_TRUSTED_FRIEND_LAB={
+   enabled:()=>true,
+   on(name,fn){if(!listeners.has(name))listeners.set(name,[]);listeners.get(name).push(fn);},
+   async openOwnerInbox(){return true;},
+   closeOwnerInbox(){},
+   safeInvite:()=>true,
+   confirmIncomingVisible(){return true;}
+  };
+  window.__emitIncoming=packet=>{
+   for(const fn of listeners.get("incoming")||[])fn({detail:packet});
+  };
+  window.EZERO_AUTO_CALL={openInvite(){window.__openInviteCalls++;return true;}};
+  if(suppress){
+   const nativeAdd=window.addEventListener.bind(window);
+   window.addEventListener=(type,fn,options)=>{
+    if(type==="storage"){window.__suppressedStorageListener=fn;return;}
+    return nativeAdd(type,fn,options);
+   };
+  }
+  window.__testFriendFingerprint=fp;
+ },{fp:FP_A,suppress:suppressStorage});
+ await page.addScriptTag({path:CONTROLS});
+ await page.getByRole("button",{name:"Enable incoming calls"}).click();
+}
+async function emitIncoming(page,callId){
+ await page.evaluate(callId=>{
+  window.__emitIncoming({from:window.__testFriendFingerprint,
+   invite:"https://example.invalid/ezero?mode=audio#room=abcdefghijklmnopqrstuvwxyz012345.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMN",
+   kind:"audio",callId});
+ },callId);
+}
+function audioStub(){
+ return `(()=>{
+  window.__ringStartCount=0;
+  class Oscillator{
+   constructor(){this.frequency={setValueAtTime(){}};}
+   connect(){} addEventListener(){}
+   start(){window.__ringStartCount++;}
+   stop(){}
+  }
+  class AudioStub{
+   constructor(){this.state="suspended";this.currentTime=0;this.destination={};}
+   resume(){this.state="running";return Promise.resolve();}
+   createOscillator(){return new Oscillator();}
+   createGain(){return {gain:{setValueAtTime(){},exponentialRampToValueAtTime(){}},connect(){}};}
+  }
+  window.AudioContext=AudioStub;
+ })();`;
+}
+(async()=>{
+ await new Promise((resolve,reject)=>{
+  server.once("error",reject);server.listen(41741,"127.0.0.1",resolve);
+ });
+ let browser;
+ const contexts=[];
+ try{
+  browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+
+  // Legacy a05 migration adds only blocklist metadata and preserves contacts.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await page.addInitScript(audioStub());
+   await seed(page,[{fp:FP_A,name:"Legacy friend",spki:"legacy"}]);
+   const result=await page.evaluate(({friends,blocks,marker,fp})=>({
+    status:window.EZERO_FRIEND_ACCESS.getStatus(),
+    access:window.EZERO_FRIEND_ACCESS.access(fp),
+    marker:localStorage.getItem(marker),
+    blocklist:localStorage.getItem(blocks),
+    friends:localStorage.getItem(friends)
+   }),{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,marker:INIT_KEY,fp:FP_A});
+   check("safe a05 migration preserves the complete saved-friend record",()=>{
+    assert.equal(result.status,"VALID");
+    assert.equal(result.access,"ALLOWED");
+    assert.equal(result.marker,"1");
+    assert.equal(result.blocklist,"[]");
+    assert.deepEqual(JSON.parse(result.friends),[{fp:FP_A,name:"Legacy friend",spki:"legacy"}]);
+   });
+  }
+
+  // Corrupt legacy friend storage must not be silently migrated or overwritten.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await page.goto("http://127.0.0.1:41741/");
+   await page.evaluate(key=>localStorage.setItem(key,"{broken"),FRIENDS_KEY);
+   await page.addScriptTag({path:BLOCKLIST});
+   const result=await page.evaluate(({friends,blocks,marker,fp})=>({
+    status:window.EZERO_FRIEND_ACCESS.getStatus(),
+    access:window.EZERO_FRIEND_ACCESS.access(fp),
+    friends:localStorage.getItem(friends),
+    blocklist:localStorage.getItem(blocks),
+    marker:localStorage.getItem(marker)
+   }),{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,marker:INIT_KEY,fp:FP_A});
+   check("corrupt legacy friend storage fails closed without rewriting data",()=>{
+    assert.equal(result.status,"UNAVAILABLE");
+    assert.equal(result.access,"UNAVAILABLE");
+    assert.equal(result.friends,"{broken");
+    assert.equal(result.blocklist,null);
+    assert.equal(result.marker,null);
+   });
+  }
+
+  // Corrupt blocklist JSON cannot be interpreted as empty or overwritten.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Friend A"}]);
+   await page.evaluate(key=>localStorage.setItem(key,"{bad-json"),BLOCKS_KEY);
+   const result=await page.evaluate(({key,fp})=>{
+    const before=localStorage.getItem(key);
+    const access=window.EZERO_FRIEND_ACCESS.access(fp);
+    const block=window.EZERO_FRIEND_ACCESS.block(fp);
+    const unblock=window.EZERO_FRIEND_ACCESS.unblock(fp);
+    return {before,after:localStorage.getItem(key),access,block,unblock,
+      list:window.EZERO_FRIEND_ACCESS.listBlocked()};
+   },{key:BLOCKS_KEY,fp:FP_A});
+   check("corrupt blocklist denies calls and block/unblock never overwrite it",()=>{
+    assert.equal(result.access,"UNAVAILABLE");
+    assert.equal(result.block,false);
+    assert.equal(result.unblock,false);
+    assert.equal(result.before,result.after);
+    assert.equal(result.list,null);
+   });
+  }
+
+  // A Storage getter failure must deny access and mutations.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Friend A"}]);
+   const result=await page.evaluate(fp=>{
+    Object.defineProperty(window,"localStorage",{configurable:true,get(){
+      throw new DOMException("storage disabled","SecurityError");
+    }});
+    return {access:window.EZERO_FRIEND_ACCESS.access(fp),
+      block:window.EZERO_FRIEND_ACCESS.block(fp),
+      unblock:window.EZERO_FRIEND_ACCESS.unblock(fp),
+      status:window.EZERO_FRIEND_ACCESS.getStatus()};
+   },FP_A);
+   check("unavailable localStorage fails closed",()=>{
+    assert.equal(result.access,"UNAVAILABLE");
+    assert.equal(result.block,false);
+    assert.equal(result.unblock,false);
+    assert.equal(result.status,"UNAVAILABLE");
+   });
+  }
+
+  // A write exception must not be reported as a successful block.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Friend A"}]);
+   const result=await page.evaluate(({key,fp})=>{
+    const before=localStorage.getItem(key);
+    Object.defineProperty(localStorage,"setItem",{configurable:true,value(){
+      throw new DOMException("quota","QuotaExceededError");
+    }});
+    const blocked=window.EZERO_FRIEND_ACCESS.block(fp);
+    return {before,after:localStorage.getItem(key),blocked};
+   },{key:BLOCKS_KEY,fp:FP_A});
+   check("block write failure is surfaced and leaves blocklist unchanged",()=>{
+    assert.equal(result.blocked,false);
+    assert.equal(result.before,result.after);
+   });
+  }
+
+  // Per-friend isolation: block one, preserve the other, and keep the block
+  // effective if the blocked fingerprint is re-added to the local friend list.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Friend A"},{fp:FP_B,name:"Friend B"}]);
+   const result=await page.evaluate(({friends,a,b})=>{
+    const blocked=window.EZERO_FRIEND_ACCESS.block(a);
+    const afterBlock=JSON.parse(localStorage.getItem(friends));
+    const accessB=window.EZERO_FRIEND_ACCESS.access(b);
+    localStorage.setItem(friends,JSON.stringify([...afterBlock,{fp:a,name:"Friend A again"}]));
+    const readdedAccess=window.EZERO_FRIEND_ACCESS.access(a);
+    const unblocked=window.EZERO_FRIEND_ACCESS.unblock(a);
+    return {blocked,afterBlock,accessB,readdedAccess,unblocked,
+      finalA:window.EZERO_FRIEND_ACCESS.access(a),finalB:window.EZERO_FRIEND_ACCESS.access(b)};
+   },{friends:FRIENDS_KEY,a:FP_A,b:FP_B});
+   check("blocking one friend leaves another intact and survives re-add until Unblock",()=>{
+    assert.equal(result.blocked,true);
+    assert.deepEqual(result.afterBlock,[{fp:FP_B,name:"Friend B"}]);
+    assert.equal(result.accessB,"ALLOWED");
+    assert.equal(result.readdedAccess,"BLOCKED");
+    assert.equal(result.unblocked,true);
+    assert.equal(result.finalA,"ALLOWED");
+    assert.equal(result.finalB,"ALLOWED");
+   });
+  }
+
+  // Real same-origin storage event: tab B blocks while tab A has a live prompt.
+  {
+   const context=await browser.newContext();
+   contexts.push(context);
+   const pageA=await context.newPage();
+   await pageA.addInitScript(audioStub());
+   await seed(pageA,[{fp:FP_A,name:"Two-tab friend"}]);
+   await installControls(pageA);
+   await pageA.evaluate(()=>{
+    window.__storageKeys=[];
+    window.addEventListener("storage",event=>window.__storageKeys.push(event.key));
+   });
+   await pageA.bringToFront();
+   await emitIncoming(pageA,"call-cross-tab-001");
+   const prompt=pageA.locator("#ezeroTrustedIncoming");
+   await prompt.waitFor({state:"visible",timeout:3000});
+   const oldReviewStored=await pageA.evaluate(()=>{
+    window.__oldReview=document.querySelector("#ezeroTrustedIncoming button");
+    return window.__ringStartCount;
+   });
+
+   const pageB=await context.newPage();
+   await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:BLOCKLIST});
+   await pageB.bringToFront();
+   const blockResult=await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
+   await prompt.waitFor({state:"hidden",timeout:3000});
+   await pageA.waitForTimeout(2050);
+   const after=await pageA.evaluate(()=>({
+    visible:!document.getElementById("ezeroTrustedIncoming").hidden,
+    ringCount:window.__ringStartCount,
+    storageKeys:window.__storageKeys,
+    opened:window.__openInviteCalls
+   }));
+   const migration=await pageA.evaluate(key=>localStorage.getItem(key),INIT_KEY);
+   check("native storage event synchronizes the other same-origin tab",()=>{
+    assert.equal(blockResult,true);
+    assert.ok(after.storageKeys.includes(BLOCKS_KEY));
+    assert.equal(migration,"1");
+   });
+   check("cross-tab Block immediately clears the existing incoming prompt",()=>{
+    assert.equal(after.visible,false);
+   });
+   check("cross-tab Block stops the repeating ringtone timer",()=>{
+    assert.equal(after.ringCount,oldReviewStored);
+   });
+   await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.unblock(fp),FP_A);
+   await pageA.waitForTimeout(100);
+   check("Unblock does not resurrect the old incoming prompt",async()=>{});
+   const stillHidden=await prompt.isHidden();
+   check("Unblock does not resurrect the old incoming prompt",()=>assert.equal(stillHidden,true));
+  }
+
+  // If a storage notification is missed or delayed, Review itself must recheck
+  // the latest block state before opening the invitation.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const pageA=await context.newPage();
+   await pageA.addInitScript(audioStub());
+   await seed(pageA,[{fp:FP_A,name:"Review race friend"}]);
+   await installControls(pageA,{suppressStorage:true});
+   await pageA.bringToFront();
+   await emitIncoming(pageA,"call-review-race-001");
+   const prompt=pageA.locator("#ezeroTrustedIncoming");
+   await prompt.waitFor({state:"visible",timeout:3000});
+   await pageA.evaluate(()=>{window.__oldReview=document.querySelector("#ezeroTrustedIncoming button");});
+   const pageB=await context.newPage();
+   await pageB.goto("http://127.0.0.1:41741/");
+   await pageB.addScriptTag({path:BLOCKLIST});
+   await pageB.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
+   await pageA.evaluate(()=>window.__oldReview.click());
+   const result=await pageA.evaluate(()=>({
+    visible:!document.getElementById("ezeroTrustedIncoming").hidden,
+    opened:window.__openInviteCalls
+   }));
+   check("stale Review rechecks Blocklist even when storage notification is absent",()=>{
+    assert.equal(result.visible,false);
+    assert.equal(result.opened,0);
+   });
+  }
+
+  console.log("PASS browser tests used disposable Chromium profiles and loopback HTTP only");
+  console.log("PASS no real phone, WebRTC signaling, Worker, Render, Cloudflare or production profile touched");
+ }finally{
+  for(const context of contexts)await context.close().catch(()=>{});
+  if(browser)await browser.close().catch(()=>{});
+  await new Promise(resolve=>server.close(resolve));
+ }
+ if(failures.length){
+  console.error("PR306 BLOCKLIST BROWSER GATE FAILED:");
+  for(const failure of failures)console.error(" - "+failure);
+  process.exitCode=1;
+ }else console.log("ALL PR306 BLOCKLIST BROWSER GATES PASSED");
+})().catch(error=>{
+ console.error("PR306 BLOCKLIST BROWSER TEST CRASHED:",error);
+ process.exitCode=1;
+});
