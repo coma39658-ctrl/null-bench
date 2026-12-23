@@ -202,9 +202,14 @@ function paint(){
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
-  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
-  if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
-  for(const fp of blocked){
+  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.();
+  if(blocked===null||!Array.isArray(blocked)){
+    const unavailable=el("small");unavailable.textContent=tr("actionError");
+    blockedList.append(unavailable);
+  }else if(!blocked.length){
+    const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);
+  }
+  for(const fp of Array.isArray(blocked)?blocked:[]){
     const row=el("div",null,"ezero-blocked-row");
     const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
@@ -359,7 +364,9 @@ featureGrid.addEventListener("click",e=>{
 document.addEventListener("ezero:friend-local-saved",paint);
 document.addEventListener("ezero:friend-local-removed",paint);
 document.addEventListener("ezero:friend-access-updated",paint);
-window.addEventListener("storage",e=>{if(e.key===KEY)paint();});
+window.addEventListener("storage",e=>{
+  if(e.key===KEY||e.key==="ezero_secure_connect_blocked_peer_fingerprints_v0_1")paint();
+});
 $("language")?.addEventListener("change",paint);
 document.addEventListener("ezero:call-status",e=>{
   if(["idle","micDenied","iceNoRoute","signalInvalid","fingerprintMismatch"].includes(e.detail?.stage))
