@@ -187,7 +187,9 @@ test("real Chromium Save racing Reset leaves valid state and preserves unrelated
     assert.equal(save.ok, true);
     assert.equal(reset.ok, true);
 
-    const result = await pageA.evaluate(keys => Object.fromEntries(
+    // Reset is invoked in pageB; pageA receives the storage event and reloads
+    // by design. Read the post-reset state from the initiating tab (pageB).
+    const result = await pageB.evaluate(keys => Object.fromEntries(
       Object.entries(keys).map(([name, key]) => [name, localStorage.getItem(key)])
     ), {
       friend: FRIEND_KEY, legacy: LEGACY_KEY, block: BLOCK_KEY, blockInit: BLOCK_INIT_KEY,
@@ -226,9 +228,9 @@ test("real Chromium Block racing Reset preserves the durable deny-list", async (
     ]);
     assert.equal(blocked, true);
     assert.equal(reset.ok, true);
-    assert.deepEqual(JSON.parse(await stored(pageA, BLOCK_KEY)), [fpA]);
-    assert.equal(await stored(pageA, BLOCK_INIT_KEY), "1");
-    assert.equal(await pageA.evaluate(fp => window.EZERO_FRIEND_ACCESS.access(fp), fpA), "BLOCKED");
+    assert.deepEqual(JSON.parse(await stored(pageB, BLOCK_KEY)), [fpA]);
+    assert.equal(await stored(pageB, BLOCK_INIT_KEY), "1");
+    assert.equal(await pageB.evaluate(fp => window.EZERO_FRIEND_ACCESS.access(fp), fpA), "BLOCKED");
   } finally {
     await context.close();
   }
