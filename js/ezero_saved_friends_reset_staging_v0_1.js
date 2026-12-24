@@ -3,36 +3,13 @@
  * device identity, profile, call history/consent, block list, or call state.
  */
 (()=>{"use strict";
-const FRIEND_KEYS=Object.freeze([
-  "ezero_secure_connect_staging_fingerprints_v0_1",
-  "ezero_secure_connect_staging_identity_contacts_v0_1"
-]);
-function resetFriendStores(storage){
-  let before;
-  try{
-    before=FRIEND_KEYS.map(key=>[key,storage.getItem(key)]);
-  }catch(_){
-    return {ok:false,rollbackOk:true,reason:"read-failed"};
-  }
-  try{
-    for(const key of FRIEND_KEYS)storage.removeItem(key);
-    for(const key of FRIEND_KEYS){
-      if(storage.getItem(key)!==null)throw Error("RESET_VERIFY_FAILED");
-    }
-    return {ok:true,rollbackOk:true};
-  }catch(_){
-    let rollbackOk=true;
-    for(const [key,value] of before){
-      try{
-        if(value===null)storage.removeItem(key);
-        else storage.setItem(key,value);
-        if(storage.getItem(key)!==value)rollbackOk=false;
-      }catch(__){rollbackOk=false;}
-    }
-    return {ok:false,rollbackOk,reason:"remove-or-verify-failed"};
-  }
+const friendStore=window.EZERO_FRIEND_STORE;
+async function resetFriendStores(){
+ if(!friendStore||typeof friendStore.reset!=="function")
+  return {ok:false,error:"FRIEND_STORE_UNAVAILABLE",rollbackOk:true};
+ return await friendStore.reset();
 }
-const api=Object.freeze({reset:resetFriendStores,keys:FRIEND_KEYS});
+const api=Object.freeze({reset:resetFriendStores});
 window.EZERO_SAVED_FRIENDS_RESET=api;
 const button=document.getElementById("resetSavedFriends");
 const status=document.getElementById("resetSavedFriendsStatus");
@@ -62,11 +39,11 @@ if(button&&status){
   };
   const wordsFor=()=>words[document.documentElement.lang]||words.ur;
   const localize=()=>{button.textContent=wordsFor().label;};
-  button.addEventListener("click",()=>{
+  button.addEventListener("click",async()=>{
     const w=wordsFor();
     if(!window.confirm(w.confirm)){status.textContent=w.cancelled;return;}
     button.disabled=true;
-    const result=resetFriendStores(window.localStorage);
+    const result=await resetFriendStores();
     if(!result.ok){
       button.disabled=false;
       status.textContent=w.failed+(result.rollbackOk?"":" Rollback could not be fully verified.");
