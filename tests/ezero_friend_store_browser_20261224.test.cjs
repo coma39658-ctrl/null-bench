@@ -283,6 +283,8 @@ test("production contact-first UI Block keeps re-added friend blocked until the 
       document.dispatchEvent(new CustomEvent("ezero:friend-local-saved"));
     }, fpA);
     assert.equal(await page.evaluate(fp => window.EZERO_FRIEND_ACCESS.access(fp), fpA), "BLOCKED");
+    // Selecting a friend intentionally closes the side panel; reopen it before using its Unblock control.
+    await page.locator("#ezeroFriendListToggle").click();
     await page.locator("#ezeroFriendSidePanel .ezero-blocked-row button").click();
     await page.waitForFunction(fp => window.EZERO_FRIEND_ACCESS.access(fp) === "ALLOWED", fpA);
     assert.deepEqual(JSON.parse(await stored(page, FRIEND_KEY)).map(x => x.fp), [fpA]);
