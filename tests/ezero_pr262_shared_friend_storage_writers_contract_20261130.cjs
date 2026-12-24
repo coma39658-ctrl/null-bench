@@ -41,5 +41,8 @@ assert.ok(nicknameSave.includes("friendStore.update("),"Nickname updates use sha
 assert.ok(nicknameSave.includes("...x,name:nick,nickname:true"),"Nickname updates preserve peer identity and other records");
 assert.ok(controls.includes('const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1"'),"Trusted-friend controls read the shared friend store");
 assert.ok(!controls.includes("localStorage.setItem(FRIENDS_KEY"),"Trusted-friend controls remain read-only");
-assert.ok(legacy.includes('const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"'),"Legacy contacts use a separate storage key");
+assert.ok(legacy.includes("friendStore.migrateLegacy()"),"Legacy contacts delegate migration to the canonical Friend Store");
+assert.ok(legacy.includes("friendStore.update("),"Contacts Save/Delete use the canonical Friend Store");
+assert.ok(!/localStorage\.(?:setItem|removeItem)/.test(legacy),"Legacy Contacts must not remain a direct storage writer");
+assert.ok(friendStore.includes('const LEGACY_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"'),"The canonical coordinator owns the legacy migration key");
 console.log("EZERO_PR262_SHARED_FRIEND_STORAGE_WRITERS_CONTRACT: PASS");

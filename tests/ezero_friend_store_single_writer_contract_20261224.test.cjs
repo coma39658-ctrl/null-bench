@@ -69,8 +69,9 @@ test("QR, Profile, People and Contact Dock delegate friend mutations to Friend S
 });
 
 test("legacy Contacts writer no longer persists a second friend list", () => {
-  assert.match(files.legacyContacts, /EZERO_FRIEND_STORE|friendStore/);
-  assert.doesNotMatch(files.legacyContacts, /localStorage\.setItem\(STORAGE_KEY/);
+  assert.match(files.legacyContacts, /friendStore\.update\s*\(/);
+  assert.match(files.legacyContacts, /friendStore\.migrateLegacy\s*\(/);
+  assert.doesNotMatch(files.legacyContacts, /localStorage\.(?:setItem|removeItem)/);
   assert.doesNotMatch(files.legacyContacts, /ezero_secure_connect_staging_identity_contacts_v0_1/);
 });
 
@@ -79,16 +80,22 @@ test("Block and Unblock mutations use the same shared lock", () => {
   assert.match(files.blocklist, /friendStore\.update\s*\(/);
 });
 
-test("Reset serializes with Save and Block using the shared Friend Store lock", () => {
-  assert.match(files.reset, /EZERO_FRIEND_STORE|friendStore/);
-  assert.match(files.reset, /withLock\s*\(/);
-  assert.doesNotMatch(files.reset, /storage\.removeItem\(key\)/);
-  assert.doesNotMatch(files.reset, /localStorage\.removeItem/);
+test("Reset serializes with Save and Block through the shared Friend Store API", () => {
+  assert.match(files.reset, /friendStore\.reset\s*\(/);
+  assert.doesNotMatch(files.reset, /storage\.removeItem|localStorage\.removeItem/);
 });
 
-test("Reset remains scoped and does not clear identity, profile, blocklist or call history", () => {
-  assert.match(files.reset, /ezero_secure_connect_staging_fingerprints_v0_1/);
-  assert.doesNotMatch(files.reset, /ezero_secure_connect_blocked_peer_fingerprints_v0_1/);
-  assert.doesNotMatch(files.reset, /ezero_secure_connect_staging_local_profile_v0_1/);
-  assert.doesNotMatch(files.reset, /ezero_secure_connect_staging_local_identity_v0_1/);
+test("Legacy friend migration validates and verifies canonical data before removing legacy storage", () => {
+  assert.match(files.store, /async function migrateLegacy\s*\(/);
+  assert.match(files.store, /BAD_LEGACY_FRIEND_STORE/);
+  assert.match(files.store, /FRIEND_STORE_MIGRATION_LIMIT/);
+  assert.ok(files.store.indexOf("writeAndVerify(merged)") < files.store.indexOf("removeItem(LEGACY_KEY)"));
+  assert.match(files.store, /migrateLegacy/);
+});
+
+test("Reset clears only the two saved-friend keys and preserves identity, profile, blocklist and history", () => {
+  assert.match(files.store, /const FRIEND_KEYS=Object\.freeze\(\[KEY,LEGACY_KEY\]\)/);
+  assert.doesNotMatch(files.store, /ezero_secure_connect_blocked_peer_fingerprints_v0_1/);
+  assert.doesNotMatch(files.store, /ezero_secure_connect_staging_local_profile_v0_1/);
+  assert.doesNotMatch(files.store, /ezero_secure_connect_staging_local_identity_v0_1/);
 });

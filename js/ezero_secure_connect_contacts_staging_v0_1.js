@@ -8,7 +8,7 @@
 (() => {
   "use strict";
   const $=id=>document.getElementById(id);
-  const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1";
+  const friendStore=window.EZERO_FRIEND_STORE;
   const MAX_CONTACTS=50;
   const dict={
     ur:{
@@ -66,26 +66,7 @@
   const normalize=s=>s.trim().replace(/\s+/g," ").slice(0,40);
   let verifiedCandidate=null;
   let contacts=[];
-  function safeRead(){
-    try {
-      const raw=localStorage.getItem(STORAGE_KEY);
-      if(!raw)return[];
-      const decoded=JSON.parse(raw);
-      if(!Array.isArray(decoded))return[];
-      const out=[],used=new Set();
-      for(const rec of decoded.slice(0,MAX_CONTACTS)){
-        if(!rec || !validFingerprint(rec.fp) || !validName(rec.name) || used.has(rec.fp))continue;
-        used.add(rec.fp);out.push({fp:rec.fp,name:normalize(rec.name)});
-      }
-      return out;
-    }catch(_){return[];}
-  }
-  function safeWrite(items){
-    try {
-      localStorage.setItem(STORAGE_KEY,JSON.stringify(items.map(x=>({name:x.name,fp:x.fp}))));
-      return true;
-    }catch(_){return false;}
-  }
+  let storeReady=false;
   function announce(key){$("friendsStatus").textContent=t(key);}
   function monogram(name){
     const units=Array.from(name.trim());
@@ -128,9 +109,11 @@
       const remove=el("button","friend-remove",t("remove"));
       remove.type="button";
       remove.addEventListener("click",()=>{
-        const next=contacts.filter(x=>x.fp!==friend.fp);
-        if(!safeWrite(next)){announce("storageBlocked");return;}
-        contacts=next;render();announce("removed");
+        void (async()=>{
+          const result=await friendStore.update(current=>current.filter(x=>x.fp!==friend.fp));
+          if(!result.ok){announce("storageBlocked");return;}
+          contacts=result.records;render();announce("removed");
+        })();
       });
       actions.append(choose,remove);
       row.append(avatar,details,actions);
@@ -146,9 +129,8 @@
     render();
   }
   function updateEnabled(){
-    $("saveVerifiedFriend").disabled=!(verifiedCandidate&&validName($("friendDisplayName").value));
+    $("saveVerifiedFriend").disabled=!(storeReady&&verifiedCandidate&&validName($("friendDisplayName").value));
   }
-  contacts=safeRead();
   document.addEventListener("ezero:friend-verification",event=>{
     const e=event.detail||{};
     verifiedCandidate=e.ok===true && e.signed===true && validFingerprint(e.fingerprint)
@@ -156,21 +138,44 @@
     updateEnabled();
   });
   $("friendDisplayName").addEventListener("input",updateEnabled);
-  $("saveVerifiedFriend").addEventListener("click",()=>{
-    if(!verifiedCandidate){announce("notVerified");return;}
+  $("saveVerifiedFriend").addEventListener("click",async()=>{
+    if(!storeReady||!verifiedCandidate){announce("notVerified");return;}
+    const fingerprint=verifiedCandidate;
     const name=normalize($("friendDisplayName").value);
     if(!validName(name)){announce("needName");return;}
-    const old=contacts.findIndex(x=>x.fp===verifiedCandidate);
-    if(old<0 && contacts.length>=MAX_CONTACTS){announce("storageFull");return;}
-    const next=contacts.slice();
-    if(old>=0)next[old]={name,fp:verifiedCandidate};
-    else next.unshift({name,fp:verifiedCandidate});
-    if(!safeWrite(next)){announce("storageBlocked");return;}
-    contacts=next;render();announce(old>=0?"updated":"saved");
+    $("saveVerifiedFriend").disabled=true;
+    let existed=false;
+    const result=await friendStore.update(current=>{
+      const old=current.findIndex(x=>x.fp===fingerprint);
+      existed=old>=0;
+      if(old<0&&current.length>=MAX_CONTACTS)throw Error("FRIEND_STORE_FULL");
+      const next=current.slice();
+      if(old>=0)next[old]={name,fp:fingerprint};
+      else next.unshift({name,fp:fingerprint});
+      return next;
+    });
+    if(!result.ok){announce(result.error==="FRIEND_STORE_FULL"?"storageFull":"storageBlocked");updateEnabled();return;}
+    contacts=result.records;render();announce(existed?"updated":"saved");
     verifiedCandidate=null;updateEnabled();
     $("friendDisplayName").value="";
   });
   $("friendSearch").addEventListener("input",render);
   $("language").addEventListener("change",translate);
+  async function initializeFriendStore(){
+    const saveButton=$("saveVerifiedFriend");
+    if(saveButton)saveButton.disabled=true;
+    if(!friendStore||typeof friendStore.migrateLegacy!=="function"){
+      announce("storageBlocked");return;
+    }
+    const migration=await friendStore.migrateLegacy();
+    if(!migration.ok){announce("storageBlocked");return;}
+    const snapshot=friendStore.read();
+    if(!snapshot.ok){announce("storageBlocked");return;}
+    contacts=snapshot.records;
+    storeReady=true;
+    translate();
+    updateEnabled();
+  }
   translate();
+  void initializeFriendStore();
 })();
