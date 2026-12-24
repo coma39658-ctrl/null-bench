@@ -109,7 +109,7 @@ preview_css = (
 (OUT / "ezero-static-preview.css").write_text(preview_css, encoding="utf-8")
 source, head_count = re.subn(
     r"(</head\s*>)",
-    '<link rel="stylesheet" href="./ezero-static-preview.css">\\n\\1',
+    lambda match: '<link rel="stylesheet" href="./ezero-static-preview.css">\\n' + match.group(1),
     source,
     count=1,
     flags=re.I,
