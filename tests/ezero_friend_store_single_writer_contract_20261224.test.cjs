@@ -22,7 +22,7 @@ const files = {
 
 test("shared Friend Store exposes one exclusive same-origin lock", () => {
   assert.match(files.store, /const LOCK\s*=\s*["']ezero-secure-connect-saved-friends-v1["']/);
-  assert.match(files.store, /navigator\.locks\.request/);
+  assert.match(files.store, /manager\.request\(LOCK/);
   assert.match(files.store, /window\.EZERO_FRIEND_STORE\s*=\s*Object\.freeze/);
   assert.ok(files.store.includes(friendKey));
 });
