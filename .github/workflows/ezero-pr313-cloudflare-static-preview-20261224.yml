@@ -3,7 +3,7 @@ name: E-ZERO PR313 Cloudflare Static Preview Validation
 on:
   push:
     branches:
-      - ezero-pr313-cloudflare-static-preview-20261224
+      - ezero-pr313-static-preview-validation-fix-20261224
   pull_request:
     branches:
       - ezero-friend-store-single-writer-fix-20261224
@@ -45,9 +45,14 @@ jobs:
           page = Path(cfg["assets"]["directory"]) / "ezero_trusted_friends_staging_20261106.html"
           html = page.read_text()
           assert "connect-src 'self'" in html
+          assert 'class="ezero-static-preview-warning"' in html
+          assert 'style=' not in html[html.index('class="ezero-static-preview-warning"')-20:html.index("</aside>")]
+          preview_css = Path(cfg["assets"]["directory"]) / "ezero-static-preview.css"
+          assert preview_css.is_file()
+          assert ".ezero-static-preview-warning" in preview_css.read_text()
           assert "ezero-browser-signaling-" not in html
           assert "ezero-trusted-inbox-" not in html
           print("PASS: isolated static config; no runtime, DO, service, or existing Worker bindings")
           PY
-      - name: Wrangler dry-run only (no deployment)
+      - name: Wrangler config dry-run only (no deployment)
         run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
