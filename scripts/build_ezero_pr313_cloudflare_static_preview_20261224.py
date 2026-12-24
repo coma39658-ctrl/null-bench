@@ -73,9 +73,9 @@ for raw in ATTR.findall(source):
 
 # Make this preview strictly static: no WebSocket, fetch, signaling, or
 # external Worker requests. Friend storage/UI can be examined locally only.
-csp = re.compile(r'(<meta\\s+http-equiv=["\']Content-Security-Policy["\']\\s+content=["\'])(.*?)(["\']\\s*/?>)', re.I)
+csp = re.compile(r'(<meta\s+http-equiv=["\']Content-Security-Policy["\']\s+content=["\'])(.*?)(["\']\s*/?>)', re.I)
 source, count = csp.subn(
-    r"\\1default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'\\3",
+    r"\1default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'\3",
     source, count=1
 )
 if count != 1:
@@ -88,7 +88,7 @@ source = re.sub(
 )
 source = source.replace(
     '<meta name="robots" content="noindex,nofollow">',
-    '<meta name="robots" content="noindex,nofollow">\\n<meta name="referrer" content="no-referrer">'
+    '<meta name="robots" content="noindex,nofollow">\n<meta name="referrer" content="no-referrer">'
 )
 banner = (
     '<aside role="note" style="margin:8px;padding:10px;border:2px solid #b7791f;'
@@ -97,12 +97,11 @@ banner = (
     'یہ صرف UI اور مقامی Friend Store جانچ ہے۔ حقیقی کال، سگنلنگ، Worker یا آف لائن بیل اس Preview میں فعال نہیں۔'
     '</aside>'
 )
-source, body_count = re.subn(r'(<body\\b[^>]*>)', r'\\1\\n' + banner, source, count=1, flags=re.I)
+source, body_count = re.subn(r'(<body\b[^>]*>)', r'\1\n' + banner, source, count=1, flags=re.I)
 if body_count != 1:
     raise RuntimeError("Could not add static-preview safety banner")
 (OUT / PAGE).write_text(source, encoding="utf-8")
 
-# A small index makes the preview entry point explicit.
 (OUT / "index.html").write_text(
     '<!doctype html><html lang="ur" dir="rtl"><meta charset="utf-8">'
     '<meta name="robots" content="noindex,nofollow">'
