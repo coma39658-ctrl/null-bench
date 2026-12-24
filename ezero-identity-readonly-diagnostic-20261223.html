@@ -80,14 +80,21 @@ async function inspect(){
       show(["NOT FOUND — ڈیٹابیس موجود ہے مگر موجودہ شناختی ریکارڈ نہیں ملا۔"]);
       return;
     }
+    const keys = row.keys;
     const valid = row.v === 1 &&
       typeof row.spki === "string" &&
       /^[A-Za-z0-9_-]{50,240}$/.test(row.spki) &&
       typeof row.fingerprint === "string" &&
       /^[a-f0-9]{64}$/.test(row.fingerprint) &&
-      row.keys?.privateKey?.type === "private" &&
-      row.keys.privateKey.extractable === false &&
-      row.keys?.publicKey?.type === "public";
+      keys?.privateKey?.type === "private" &&
+      keys.privateKey.extractable === false &&
+      keys.privateKey.algorithm?.name === "ECDSA" &&
+      keys.privateKey.algorithm?.namedCurve === "P-256" &&
+      keys.privateKey.usages?.includes("sign") &&
+      keys?.publicKey?.type === "public" &&
+      keys.publicKey.algorithm?.name === "ECDSA" &&
+      keys.publicKey.algorithm?.namedCurve === "P-256" &&
+      keys.publicKey.usages?.includes("verify");
     if (!valid) {
       show(["INVALID — ریکارڈ موجود ہے مگر مطلوبہ شناختی ساخت پوری نہیں کرتا۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
       return;
@@ -100,13 +107,52 @@ async function inspect(){
       show(["FAIL — عوامی شناخت کے فنگرپرنٹ کا ریکارڈ سے میل نہیں۔"]);
       return;
     }
+    const publicKey = await crypto.subtle.importKey(
+      "spki", bytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+    );
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const challengeSignature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, keys.privateKey, challenge
+    );
+    const pairMatches = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, publicKey, challengeSignature, challenge
+    ) && await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, keys.publicKey, challengeSignature, challenge
+    );
+    if (!pairMatches) {
+      show(["FAIL — محفوظ نجی چابی، عوامی SPKI اور محفوظ Public CryptoKey ایک ہی جوڑا ثابت نہیں ہوئے۔"]);
+      return;
+    }
+    const identityOrigin = "https://coma39658-ctrl.github.io";
+    const canonical = [
+      "EZERO-PERMANENT-IDENTITY-1",
+      identityOrigin,
+      row.spki,
+      row.fingerprint
+    ].join("\n");
+    const qrSignature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      keys.privateKey,
+      new TextEncoder().encode(canonical)
+    );
+    const qrSignatureValid = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      publicKey,
+      qrSignature,
+      new TextEncoder().encode(canonical)
+    );
+    if (!qrSignatureValid) {
+      show(["FAIL — مستقل QR کے اصل دستخطی متن کی مقامی تصدیق ناکام ہوئی۔"]);
+      return;
+    }
     show([
-      "PASS — موجودہ شناختی ریکارڈ ملا اور عوامی فنگرپرنٹ درست ہے۔",
+      "PASS — موجودہ شناختی ریکارڈ، عوامی فنگرپرنٹ اور P-256 نجی/عوامی چابی کا جوڑا درست ثابت ہوا۔",
       "Origin: " + location.origin,
       "Fingerprint: " + row.fingerprint,
-      "مستقل QR دستخط: " + (typeof row.permanentProof === "string" ? "موجود" : "ابھی محفوظ نہیں"),
+      "مستقل QR دستخطی طریقہ: PASS (عارضی دستخط صرف یادداشت میں؛ QR نہیں بنایا گیا اور کچھ محفوظ نہیں کیا گیا)",
+      "QR کے مقررہ Origin سے مطابقت: " + (location.origin === identityOrigin ? "PASS" : "PARTIAL — یہ Origin مستقل QR بنانے کے لیے منظور شدہ نہیں"),
       "نجی چابی: نہ دکھائی گئی، نہ برآمد کی گئی۔",
-      "لین دین: readonly؛ کوئی تبدیلی نہیں کی گئی۔"
+      "IndexedDB: صرف readonly؛ کوئی ریکارڈ تبدیل یا حذف نہیں ہوا۔"
     ]);
   } catch (_) {
     show(["UNKNOWN — ریکارڈ کی read-only جانچ مکمل نہیں ہو سکی۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
