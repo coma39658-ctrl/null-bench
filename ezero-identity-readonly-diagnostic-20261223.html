@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<title>E-ZERO شناخت — صرف پڑھنے کی جانچ</title>
+<style>
+:root{color-scheme:light dark;font-family:system-ui,sans-serif}
+body{max-width:42rem;margin:2rem auto;padding:0 1rem;line-height:1.7}
+main{border:1px solid #8886;border-radius:14px;padding:1rem}
+button{font:inherit;padding:.7rem 1rem;border-radius:9px}
+code{overflow-wrap:anywhere;direction:ltr;display:inline-block}
+#result{white-space:pre-wrap;overflow-wrap:anywhere}
+.note{opacity:.8;font-size:.94rem}
+</style>
+</head>
+<body>
+<main>
+<h1>موجودہ شناخت کی محفوظ جانچ</h1>
+<p>یہ صفحہ صرف اسی ویب Origin کی پہلے سے موجود E-ZERO شناخت پڑھتا ہے۔ یہ شناخت، QR، دوست یا کوئی ریکارڈ نہیں بناتا، تبدیل یا حذف نہیں کرتا۔</p>
+<p class="note">نجی چابی نہ دکھائی جائے گی، نہ برآمد ہوگی۔ چابیوں کا جوڑا جانچنے کے لیے عارضی دستخط صرف اسی فون کی یادداشت میں بنتا ہے؛ محفوظ یا بھیجا نہیں جاتا۔ کوئی نیٹ ورک درخواست یا بیرونی اسکرپٹ استعمال نہیں ہوتا۔</p>
+<p>موجودہ Origin: <code id="origin"></code></p>
+<button id="check" type="button">صرف پڑھنے کی جانچ کریں</button>
+<p id="result" role="status" aria-live="polite">جانچ ابھی شروع نہیں ہوئی۔</p>
+</main>
+<script>
+"use strict";
+const DB_NAME = "ezero_secure_connect_device_identity_staging_v0_1";
+const STORE_NAME = "device";
+const KEY = "current";
+const out = document.getElementById("result");
+document.getElementById("origin").textContent = location.origin;
+function show(lines){out.textContent=lines.join("\n");}
+async function inspect(){
+  const lines = ["جانچ جاری ہے…"];
+  show(lines);
+  if (!("indexedDB" in window) || typeof indexedDB.databases !== "function") {
+    show(["UNKNOWN — اس براؤزر میں بغیر نیا ڈیٹابیس بنائے موجودہ ڈیٹابیس کی فہرست حاصل نہیں ہو سکی۔", "کوئی ڈیٹابیس نہیں کھولا گیا۔"]);
+    return;
+  }
+  let known;
+  try { known = await indexedDB.databases(); }
+  catch (_) {
+    show(["UNKNOWN — موجودہ ڈیٹابیس کی فہرست پڑھنے میں ناکامی۔", "کوئی ڈیٹابیس نہیں کھولا گیا۔"]);
+    return;
+  }
+  if (!known.some(item => item.name === DB_NAME)) {
+    show(["NOT FOUND — اس Origin پر E-ZERO شناختی ڈیٹابیس موجود نہیں۔", "یہ نتیجہ صرف اسی Origin کے لیے ہے۔"]);
+    return;
+  }
+  let db;
+  try { db = await new Promise((resolve,reject) => {
+    const request = indexedDB.open(DB_NAME);
+    request.onupgradeneeded = () => {
+      try { request.transaction.abort(); } catch (_) {}
+      reject(Error("DATABASE_CHANGED_DURING_PREFLIGHT"));
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || Error("OPEN_FAILED"));
+    request.onblocked = () => reject(Error("OPEN_BLOCKED"));
+  }); } catch (_) {
+    show(["UNKNOWN — پہلے سے موجود ڈیٹابیس کھل نہیں سکا۔"]);
+    return;
+  }
+  try {
+    if (!db.objectStoreNames.contains(STORE_NAME)) {
+      show(["INVALID — ڈیٹابیس موجود ہے مگر مطلوبہ ریکارڈ اسٹور موجود نہیں۔"]);
+      return;
+    }
+    const row = await new Promise((resolve,reject) => {
+      let result = null;
+      let requestSucceeded = false;
+      let settled = false;
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error || Error("TRANSACTION_FAILED"));
+      };
+      try {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const request = tx.objectStore(STORE_NAME).get(KEY);
+        request.onsuccess = () => {
+          requestSucceeded = true;
+          result = request.result ?? null;
+        };
+        request.onerror = () => fail(request.error || Error("READ_FAILED"));
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          if (!requestSucceeded) {
+            reject(Error("READ_NOT_CONFIRMED"));
+            return;
+          }
+          resolve(result);
+        };
+        tx.onerror = () => fail(tx.error || Error("TRANSACTION_FAILED"));
+        tx.onabort = () => fail(tx.error || Error("TRANSACTION_ABORTED"));
+      } catch (error) {
+        fail(error);
+      }
+    });
+    if (!row) {
+      show(["NOT FOUND — ڈیٹابیس موجود ہے مگر موجودہ شناختی ریکارڈ نہیں ملا۔"]);
+      return;
+    }
+    const keys = row.keys;
+    const valid = row.v === 1 &&
+      typeof row.spki === "string" &&
+      /^[A-Za-z0-9_-]{50,240}$/.test(row.spki) &&
+      typeof row.fingerprint === "string" &&
+      /^[a-f0-9]{64}$/.test(row.fingerprint) &&
+      keys?.privateKey?.type === "private" &&
+      keys.privateKey.extractable === false &&
+      keys.privateKey.algorithm?.name === "ECDSA" &&
+      keys.privateKey.algorithm?.namedCurve === "P-256" &&
+      keys.privateKey.usages?.includes("sign") &&
+      keys?.publicKey?.type === "public" &&
+      keys.publicKey.algorithm?.name === "ECDSA" &&
+      keys.publicKey.algorithm?.namedCurve === "P-256" &&
+      keys.publicKey.usages?.includes("verify");
+    if (!valid) {
+      show(["INVALID — ریکارڈ موجود ہے مگر مطلوبہ شناختی ساخت پوری نہیں کرتا۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
+      return;
+    }
+    const raw = atob(row.spki.replace(/-/g,"+").replace(/_/g,"/") + "=".repeat((4-row.spki.length%4)%4));
+    const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
+    let canonicalBase64 = "";
+    for (const byte of bytes) canonicalBase64 += String.fromCharCode(byte);
+    const canonicalSpki = btoa(canonicalBase64).split("+").join("-").split("/").join("_").replace(/=+$/g,"");
+    if (canonicalSpki !== row.spki) {
+      show(["INVALID — عوامی کلید کا Base64URL متن اصل محفوظ شناختی فارمیٹ کے مطابق نہیں۔"]);
+      return;
+    }
+    const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
+    const calculated = Array.from(digest, b => b.toString(16).padStart(2,"0")).join("");
+    if (calculated !== row.fingerprint) {
+      show(["FAIL — عوامی شناخت کے فنگرپرنٹ کا ریکارڈ سے میل نہیں۔"]);
+      return;
+    }
+    const publicKey = await crypto.subtle.importKey(
+      "spki", bytes, { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]
+    );
+    const challenge = crypto.getRandomValues(new Uint8Array(32));
+    const challengeSignature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" }, keys.privateKey, challenge
+    );
+    const pairMatches = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, publicKey, challengeSignature, challenge
+    ) && await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" }, keys.publicKey, challengeSignature, challenge
+    );
+    if (!pairMatches) {
+      show(["FAIL — محفوظ نجی چابی، عوامی SPKI اور محفوظ Public CryptoKey ایک ہی جوڑا ثابت نہیں ہوئے۔"]);
+      return;
+    }
+    const identityOrigin = "https://coma39658-ctrl.github.io";
+    const canonical = [
+      "EZERO-PERMANENT-IDENTITY-1",
+      identityOrigin,
+      row.spki,
+      row.fingerprint
+    ].join("\n");
+    const qrSignature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      keys.privateKey,
+      new TextEncoder().encode(canonical)
+    );
+    const qrSignatureValid = await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      publicKey,
+      qrSignature,
+      new TextEncoder().encode(canonical)
+    );
+    if (!qrSignatureValid) {
+      show(["FAIL — مستقل QR کے اصل دستخطی متن کی مقامی تصدیق ناکام ہوئی۔"]);
+      return;
+    }
+    show([
+      "PASS — موجودہ شناختی ریکارڈ، عوامی فنگرپرنٹ اور P-256 نجی/عوامی چابی کا جوڑا درست ثابت ہوا۔",
+      "Origin: " + location.origin,
+      "Fingerprint: " + row.fingerprint,
+      "مستقل QR دستخطی طریقہ: PASS (عارضی دستخط صرف یادداشت میں؛ QR نہیں بنایا گیا اور کچھ محفوظ نہیں کیا گیا)",
+      "QR کے مقررہ Origin سے مطابقت: " + (location.origin === identityOrigin ? "PASS" : "PARTIAL — یہ Origin مستقل QR بنانے کے لیے منظور شدہ نہیں"),
+      "نجی چابی: نہ دکھائی گئی، نہ برآمد کی گئی۔",
+      "IndexedDB: صرف readonly؛ کوئی ریکارڈ تبدیل یا حذف نہیں ہوا۔"
+    ]);
+  } catch (_) {
+    show(["UNKNOWN — ریکارڈ کی read-only جانچ مکمل نہیں ہو سکی۔", "نجی معلومات ظاہر نہیں کی گئیں۔"]);
+  } finally {
+    try { db.close(); } catch (_) {}
+  }
+}
+document.getElementById("check").addEventListener("click", inspect);
+</script>
+</body>
+</html>
