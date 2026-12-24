@@ -29,5 +29,10 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
+      - name: Check modified browser JavaScript syntax
+        run: |
+          node --check js/ezero_saved_friend_storage_lock_v1.js
+          node --check js/ezero_secure_connect_contacts_staging_v0_1.js
+          node --check js/ezero_saved_friends_reset_staging_v0_1.js
       - name: Run isolated Friend Store contract tests
         run: node --test tests/ezero_friend_store_single_writer_contract_20261224.test.cjs
