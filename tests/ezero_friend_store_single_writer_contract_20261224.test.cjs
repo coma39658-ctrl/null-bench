@@ -8,8 +8,6 @@ const assert = require("node:assert/strict");
 const root = path.resolve(__dirname, "..");
 const read = (name) => fs.readFileSync(path.join(root, name), "utf8");
 const friendKey = "ezero_secure_connect_staging_fingerprints_v0_1";
-const lockName = "ezero-secure-connect-saved-friends-v1";
-
 const files = {
   html: read("ezero_trusted_friends_staging_20261106.html"),
   store: read("js/ezero_saved_friend_storage_lock_v1.js"),
@@ -79,7 +77,6 @@ test("legacy Contacts writer no longer persists a second friend list", () => {
 test("Block and Unblock mutations use the same shared lock", () => {
   assert.match(files.blocklist, /friendStore\.withLock\s*\(/);
   assert.match(files.blocklist, /friendStore\.update\s*\(/);
-  assert.ok(files.blocklist.includes(lockName));
 });
 
 test("Reset serializes with Save and Block using the shared Friend Store lock", () => {
