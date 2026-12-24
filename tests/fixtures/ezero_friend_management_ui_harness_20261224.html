@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>E-ZERO Friend Management UI Harness</title></head>
+<body>
+  <main>
+    <label for="language">Language</label>
+    <select id="language"><option value="en" selected>English</option><option value="ur">اردو</option><option value="ar">العربية</option></select>
+    <div id="ezeroUnifiedCard"><div class="modern-feature-grid">
+      <button type="button" data-modern-select="audio">Audio</button>
+      <button type="button" data-modern-select="video">Video</button>
+    </div></div>
+    <section id="ezeroContactFirstDock"></section>
+    <div id="ezeroAutoPilot" hidden></div>
+    <label for="friendDisplayName">Friend name</label>
+    <input id="friendDisplayName" maxlength="40">
+    <button id="saveVerifiedFriend" type="button" disabled>Save verified friend</button>
+    <input id="friendSearch" aria-label="Search friends">
+    <p id="friendsStatus" role="status"></p>
+    <div id="friendsList"></div>
+    <button id="chooseRemote" type="button">Choose remote</button>
+    <input id="friendIdInput">
+    <button id="resetSavedFriends" type="button">Reset saved friends</button>
+    <p id="resetSavedFriendsStatus" role="status"></p>
+    <button id="hangup" type="button">Hang up</button>
+  </main>
+  <script defer src="/js/ezero_saved_friend_storage_lock_v1.js"></script>
+  <script defer src="/js/ezero_secure_connect_contacts_staging_v0_1.js"></script>
+  <script defer src="/js/ezero_friend_blocklist_v0_1.js"></script>
+  <script defer src="/js/ezero_saved_friends_reset_staging_v0_1.js"></script>
+  <script defer src="/js/ezero_contact_first_call_dock_v0_1.js"></script>
+</body>
+</html>
