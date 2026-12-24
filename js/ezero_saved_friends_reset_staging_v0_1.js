@@ -56,7 +56,7 @@ if(button&&status){
   localize();
 }
 window.addEventListener("storage",event=>{
-  if(FRIEND_KEYS.includes(event.key)&&event.newValue===null)
+  if(friendStore?.keys?.includes(event.key)&&event.newValue===null)
     window.location.reload();
 });
 })();
