@@ -101,35 +101,21 @@ function writeBlocklist(store,next){
   return raw===encoded&&validList(check)&&JSON.stringify(check)===encoded;
  }catch(_){return false;}
 }
-function removeLocalUnlocked(fp){
- const store=storage();if(!store)return false;
- try{
-  const raw=store.getItem(FRIENDS);
-  const source=raw===null?[]:JSON.parse(raw);
-  if(!validFriends(source))return false;
-  const next=source.filter(x=>x.fp!==fp);
-  const encoded=JSON.stringify(next);
-  store.setItem(FRIENDS,encoded);
-  if(store.getItem(FRIENDS)!==encoded)return false;
-  document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{detail:{fp}}));
-  return true;
- }catch(_){return false;}
-}
 async function block(fp){
  if(!FP.test(fp))return false;
  if(await ready!==true||!friendStore?.withLock){
   sessionDenied.add(fp);emit(fp,"block-unavailable");return false;
  }
- const result=await friendStore.withLock(()=>{
-  const store=storage();if(!store||readState().status!=="VALID")return false;
-  const state=readState();if(state.status!=="VALID")return false;
+ const result=await friendStore.update(current=>{
+  const store=storage();if(!store||readState().status!=="VALID")throw Error("BLOCKLIST_UNAVAILABLE");
+  const state=readState();if(state.status!=="VALID")throw Error("BLOCKLIST_UNAVAILABLE");
   if(!state.list.includes(fp)){
-   if(state.list.length>=LIMIT)return false;
-   if(!writeBlocklist(store,[fp,...state.list]))return false;
+   if(state.list.length>=LIMIT)throw Error("BLOCKLIST_FULL");
+   if(!writeBlocklist(store,[fp,...state.list]))throw Error("BLOCKLIST_WRITE_FAILED");
   }
-  // The deny-list is authoritative even if local friend cleanup fails.
-  removeLocalUnlocked(fp);
-  return true;
+  // Persist the deny-list first while holding the same lock; then remove
+  // the peer from the canonical saved-friend list in this transaction.
+  return current.filter(friend=>friend.fp!==fp);
  });
  if(!result.ok||result.value!==true){
   // A failed Block attempt denies this peer for the rest of this page session.
