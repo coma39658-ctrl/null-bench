@@ -1,0 +1,53 @@
+name: E-ZERO PR313 Cloudflare Static Preview Validation
+
+on:
+  push:
+    branches:
+      - ezero-pr313-cloudflare-static-preview-20261224
+  pull_request:
+    branches:
+      - ezero-friend-store-single-writer-fix-20261224
+      - ezero-friend-store-contract-tests-20261224
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr313-cloudflare-static-preview-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-preview-validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout isolated preview branch
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build static-only preview bundle
+        run: python3 scripts/build_ezero_pr313_cloudflare_static_preview_20261224.py
+      - name: Validate Wrangler config and static output
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          cfg = json.loads(Path("wrangler.jsonc").read_text())
+          assert cfg["name"] == "ezero-friend-store-pr313-preview"
+          assert cfg["assets"]["directory"] == "./dist_ezero_pr313_cloudflare_preview"
+          assert cfg.get("previews") == {}
+          assert "main" not in cfg
+          assert "durable_objects" not in cfg
+          assert "services" not in cfg
+          assert Path(cfg["assets"]["directory"]).is_dir()
+          page = Path(cfg["assets"]["directory"]) / "ezero_trusted_friends_staging_20261106.html"
+          html = page.read_text()
+          assert "connect-src 'self'" in html
+          assert "ezero-browser-signaling-" not in html
+          assert "ezero-trusted-inbox-" not in html
+          print("PASS: isolated static config; no runtime, DO, service, or existing Worker bindings")
+          PY
+      - name: Wrangler dry-run only (no deployment)
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
