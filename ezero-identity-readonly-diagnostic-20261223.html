@@ -100,6 +100,10 @@ async function inspect(){
         fail(error);
       }
     });
+    if (!row) {
+      show(["NOT FOUND — ڈیٹابیس موجود ہے مگر موجودہ شناختی ریکارڈ نہیں ملا۔"]);
+      return;
+    }
     const keys = row.keys;
     const valid = row.v === 1 &&
       typeof row.spki === "string" &&
