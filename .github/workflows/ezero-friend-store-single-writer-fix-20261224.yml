@@ -6,7 +6,7 @@ on:
       - ezero-friend-store-single-writer-fix-20261224
   pull_request:
     branches:
-      - ezero-a05-wire-blocklist-20261220
+      - ezero-friend-store-contract-tests-20261224
 
 permissions:
   contents: read
@@ -33,6 +33,9 @@ jobs:
         run: |
           node --check js/ezero_saved_friend_storage_lock_v1.js
           node --check js/ezero_secure_connect_contacts_staging_v0_1.js
+          node --check js/ezero_friend_blocklist_v0_1.js
           node --check js/ezero_saved_friends_reset_staging_v0_1.js
-      - name: Run isolated Friend Store contract tests
+      - name: Run isolated Friend Store runtime tests
+        run: node --test tests/ezero_friend_store_runtime_20261224.test.cjs
+      - name: Run isolated Friend Store static contracts
         run: node --test tests/ezero_friend_store_single_writer_contract_20261224.test.cjs
