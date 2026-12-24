@@ -8,6 +8,7 @@ on:
     branches:
       - ezero-friend-store-single-writer-fix-20261224
       - ezero-friend-store-contract-tests-20261224
+      - ezero-pr313-cloudflare-static-preview-20261224
 
 permissions:
   contents: read
