@@ -82,7 +82,7 @@ async function migrateLegacy(){
       !row.name.trim()||row.name.trim().length>40||seen.has(row.fp))
     throw Error("BAD_LEGACY_FRIEND_STORE");
    seen.add(row.fp);
-   clean.push({fp:row.fp,name:row.name.trim().replace(/\\s+/g," ")});
+   clean.push({fp:row.fp,name:row.name.trim().replace(/\s+/g," ")});
   }
   const merged=current.slice();
   const existing=new Set(current.map(row=>row.fp));
