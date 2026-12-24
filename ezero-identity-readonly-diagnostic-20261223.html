@@ -127,7 +127,7 @@ async function inspect(){
     const bytes = Uint8Array.from(raw, ch => ch.charCodeAt(0));
     let canonicalBase64 = "";
     for (const byte of bytes) canonicalBase64 += String.fromCharCode(byte);
-    const canonicalSpki = btoa(canonicalBase64).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/g,"");
+    const canonicalSpki = btoa(canonicalBase64).split("+").join("-").split("/").join("_").replace(/=+$/g,"");
     if (canonicalSpki !== row.spki) {
       show(["INVALID — عوامی کلید کا Base64URL متن اصل محفوظ شناختی فارمیٹ کے مطابق نہیں۔"]);
       return;
