@@ -91,8 +91,7 @@ source = source.replace(
     '<meta name="robots" content="noindex,nofollow">\n<meta name="referrer" content="no-referrer">'
 )
 banner = (
-    '<aside role="note" style="margin:8px;padding:10px;border:2px solid #b7791f;'
-    'border-radius:10px;background:#fff8e6;color:#4a3510">'
+    '<aside role="note" class="ezero-static-preview-warning">'
     '<strong>E-ZERO PR #313 — STATIC PREVIEW ONLY</strong><br>'
     'یہ صرف UI اور مقامی Friend Store جانچ ہے۔ حقیقی کال، سگنلنگ، Worker یا آف لائن بیل اس Preview میں فعال نہیں۔'
     '</aside>'
@@ -100,6 +99,25 @@ banner = (
 source, body_count = re.subn(r'(<body\b[^>]*>)', r'\1\n' + banner, source, count=1, flags=re.I)
 if body_count != 1:
     raise RuntimeError("Could not add static-preview safety banner")
+
+# The preview CSP intentionally blocks inline styles. Keep the warning banner
+# visibly styled through a same-origin stylesheet instead of a style attribute.
+preview_css = (
+    ".ezero-static-preview-warning{margin:8px;padding:10px;border:2px solid #b7791f;"
+    "border-radius:10px;background:#fff8e6;color:#4a3510}"
+)
+(OUT / "ezero-static-preview.css").write_text(preview_css, encoding="utf-8")
+source, head_count = re.subn(
+    r"(</head\s*>)",
+    '<link rel="stylesheet" href="./ezero-static-preview.css">\\n\\1',
+    source,
+    count=1,
+    flags=re.I,
+)
+if head_count != 1:
+    raise RuntimeError("Could not attach same-origin static-preview stylesheet")
+if 'class="ezero-static-preview-warning"' not in source or 'style=' in banner:
+    raise RuntimeError("Static-preview warning markup failed CSP-safe validation")
 (OUT / PAGE).write_text(source, encoding="utf-8")
 
 (OUT / "index.html").write_text(
