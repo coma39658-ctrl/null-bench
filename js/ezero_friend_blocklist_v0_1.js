@@ -117,7 +117,7 @@ async function block(fp){
   // the peer from the canonical saved-friend list in this transaction.
   return current.filter(friend=>friend.fp!==fp);
  });
- if(!result.ok||result.value!==true){
+ if(!result.ok){
   // A failed Block attempt denies this peer for the rest of this page session.
   // The UI is told to revoke any prompt; reload is required to clear this
   // temporary deny if persistent storage cannot be repaired.
