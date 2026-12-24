@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ezero-friend-store-single-writer-fix-20261224
+      - ezero-friend-store-ui-tests-20261224
   pull_request:
     branches:
       - ezero-friend-store-contract-tests-20261224
@@ -35,6 +36,7 @@ jobs:
           node --check js/ezero_secure_connect_contacts_staging_v0_1.js
           node --check js/ezero_friend_blocklist_v0_1.js
           node --check js/ezero_saved_friends_reset_staging_v0_1.js
+          node --check js/ezero_contact_first_call_dock_v0_1.js
       - name: Run isolated Friend Store runtime tests
         run: node --test tests/ezero_friend_store_runtime_20261224.test.cjs
       - name: Run isolated Friend Store static contracts
