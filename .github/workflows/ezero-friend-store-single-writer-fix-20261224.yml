@@ -19,7 +19,7 @@ jobs:
   friend-store-contract:
     name: Friend Store static safety contract (no deploy)
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Checkout without persisted credentials
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -39,3 +39,9 @@ jobs:
         run: node --test tests/ezero_friend_store_runtime_20261224.test.cjs
       - name: Run isolated Friend Store static contracts
         run: node --test tests/ezero_friend_store_single_writer_contract_20261224.test.cjs
+      - name: Install pinned Playwright
+        run: npm install --no-save --no-package-lock playwright@1.57.0
+      - name: Install Chromium for real-browser tests
+        run: npx playwright install --with-deps chromium
+      - name: Run isolated real Chromium Friend Store tests
+        run: node --test tests/ezero_friend_store_browser_20261224.test.cjs
