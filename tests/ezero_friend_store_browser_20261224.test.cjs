@@ -248,3 +248,118 @@ test("real Chromium corrupt legacy data fails closed without deleting the source
     await context.close();
   }
 });
+
+
+const managementFixture = "/tests/fixtures/ezero_friend_management_ui_harness_20261224.html";
+
+async function openManagementHarness() {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto(baseURL + managementFixture);
+  await page.evaluate(async () => {
+    await window.EZERO_FRIEND_ACCESS.ready();
+    await window.EZERO_FRIEND_STORE.migrateLegacy();
+  });
+  return { context, page };
+}
+
+test("production contact-first UI Block keeps re-added friend blocked until the Unblock button is used", async () => {
+  const { context, page } = await openManagementHarness();
+  try {
+    await page.evaluate(async fp => {
+      await window.EZERO_FRIEND_STORE.update(() => [{ fp, name: "UI Block Friend" }]);
+      document.dispatchEvent(new CustomEvent("ezero:friend-local-saved"));
+    }, fpA);
+
+    await page.locator("#ezeroFriendListToggle").click();
+    await page.locator("#ezeroFriendSidePanel [data-friend-fp]").click();
+    await page.locator("#ezeroBlockSelectedFriend").click();
+    await page.waitForFunction(fp => window.EZERO_FRIEND_ACCESS.access(fp) === "BLOCKED", fpA);
+
+    await page.evaluate(async fp => {
+      const result = await window.EZERO_FRIEND_STORE.update(current =>
+        [...current, { fp, name: "Re-added while blocked" }]);
+      if (!result.ok) throw new Error("re-add failed");
+      document.dispatchEvent(new CustomEvent("ezero:friend-local-saved"));
+    }, fpA);
+    assert.equal(await page.evaluate(fp => window.EZERO_FRIEND_ACCESS.access(fp), fpA), "BLOCKED");
+    await page.locator("#ezeroFriendSidePanel .ezero-blocked-row button").click();
+    await page.waitForFunction(fp => window.EZERO_FRIEND_ACCESS.access(fp) === "ALLOWED", fpA);
+    assert.deepEqual(JSON.parse(await stored(page, FRIEND_KEY)).map(x => x.fp), [fpA]);
+    assert.deepEqual(JSON.parse(await stored(page, BLOCK_KEY)), []);
+  } finally {
+    await context.close();
+  }
+});
+
+test("production contact-first UI Delete removes only the selected friend", async () => {
+  const { context, page } = await openManagementHarness();
+  try {
+    await page.evaluate(async fps => {
+      await window.EZERO_FRIEND_STORE.update(() => [
+        { fp: fps[0], name: "Delete Me" }, { fp: fps[1], name: "Keep Me" }
+      ]);
+      document.dispatchEvent(new CustomEvent("ezero:friend-local-saved"));
+    }, [fpA, fpB]);
+
+    await page.locator("#ezeroFriendListToggle").click();
+    await page.locator('#ezeroFriendSidePanel [data-friend-fp="' + fpA + '"]').click();
+    await page.locator("#ezeroDeleteSelectedFriend").click();
+    await page.waitForFunction(fp => {
+      const rows = JSON.parse(localStorage.getItem("ezero_secure_connect_staging_fingerprints_v0_1"));
+      return Array.isArray(rows) && rows.length === 1 && rows[0].fp === fp;
+    }, fpB);
+    assert.equal(await page.evaluate(fp => window.EZERO_FRIEND_ACCESS.access(fp), fpB), "ALLOWED");
+  } finally {
+    await context.close();
+  }
+});
+
+test("Reset UI dismissal cancels without changing either saved-friend store", async () => {
+  const { context, page } = await openHarness();
+  try {
+    await page.evaluate(async fp => {
+      await window.EZERO_FRIEND_STORE.update(() => [{ fp, name: "Keep on Cancel" }]);
+    }, fpA);
+    page.once("dialog", dialog => dialog.dismiss());
+    await page.locator("#resetSavedFriends").click();
+    await page.waitForFunction(() =>
+      document.getElementById("resetSavedFriendsStatus").textContent.includes("cancelled")
+    );
+    assert.deepEqual(JSON.parse(await stored(page, FRIEND_KEY)).map(x => x.fp), [fpA]);
+    assert.equal(await stored(page, LEGACY_KEY), null);
+  } finally {
+    await context.close();
+  }
+});
+
+test("Reset UI confirmation clears only friend stores and preserves blocklist, profile, identity and history", async () => {
+  const { context, page } = await openHarness();
+  try {
+    await page.evaluate(({ keys, fp }) => {
+      localStorage.setItem(keys.friend, JSON.stringify([{ fp, name: "Reset Me" }]));
+      localStorage.setItem(keys.block, JSON.stringify(["d".repeat(64)]));
+      localStorage.setItem(keys.blockInit, "1");
+      localStorage.setItem(keys.profile, "profile-preserved");
+      localStorage.setItem(keys.identity, "identity-preserved");
+      localStorage.setItem(keys.history, "history-preserved");
+    }, {
+      keys: { friend: FRIEND_KEY, block: BLOCK_KEY, blockInit: BLOCK_INIT_KEY, profile: PROFILE_KEY, identity: IDENTITY_KEY, history: HISTORY_KEY },
+      fp: fpA
+    });
+    page.once("dialog", dialog => dialog.accept());
+    await Promise.all([
+      page.waitForNavigation({ waitUntil: "domcontentloaded" }),
+      page.locator("#resetSavedFriends").click()
+    ]);
+    assert.equal(await stored(page, FRIEND_KEY), null);
+    assert.equal(await stored(page, LEGACY_KEY), null);
+    assert.equal(await stored(page, BLOCK_KEY), JSON.stringify(["d".repeat(64)]));
+    assert.equal(await stored(page, BLOCK_INIT_KEY), "1");
+    assert.equal(await stored(page, PROFILE_KEY), "profile-preserved");
+    assert.equal(await stored(page, IDENTITY_KEY), "identity-preserved");
+    assert.equal(await stored(page, HISTORY_KEY), "history-preserved");
+  } finally {
+    await context.close();
+  }
+});
