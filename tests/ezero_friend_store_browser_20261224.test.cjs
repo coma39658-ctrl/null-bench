@@ -7,7 +7,7 @@ const test = require("node:test");
 const assert = require("node:assert/strict");
 const { chromium } = require("playwright");
 
-const root = path.resolve(__dirname, "..", "..");
+const root = path.resolve(__dirname, "..");
 const fixture = "/tests/fixtures/ezero_friend_store_browser_harness_20261224.html";
 const FRIEND_KEY = "ezero_secure_connect_staging_fingerprints_v0_1";
 const LEGACY_KEY = "ezero_secure_connect_staging_identity_contacts_v0_1";
