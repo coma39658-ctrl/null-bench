@@ -254,6 +254,14 @@ license_dest = OUT / "licenses/jsQR-Apache-2.0.txt"
 license_dest.parent.mkdir(parents=True, exist_ok=True)
 shutil.copyfile(vendor_notice, license_dest)
 
+# Publish only the isolated same-origin identity diagnostic alongside the existing preview.
+# The diagnostic is self-contained, noindex, and reads the existing identity DB in readonly mode.
+diagnostic_source = ROOT / "ezero-identity-readonly-diagnostic-20261223.html"
+if not diagnostic_source.is_file():
+    raise RuntimeError("Read-only identity diagnostic source missing")
+diagnostic_copy = OUT / "ezero-identity-readonly-diagnostic-20261223.html"
+shutil.copyfile(diagnostic_source, diagnostic_copy)
+
 # A build must never publish source control or unrelated project materials.
 result_files = [p for p in OUT.rglob("*") if p.is_file()]
 if not result_files or any(p.name.startswith(".") for p in result_files):
