@@ -124,5 +124,5 @@ function read(){
  try{return {ok:true,records:readUnlocked()};}
  catch(error){return {ok:false,error:error?.message||"FRIEND_STORE_UNAVAILABLE"};}
 }
-window.EZERO_FRIEND_STORE=Object.freeze({withLock,update,read,migrateLegacy,reset,lockName:LOCK});
+window.EZERO_FRIEND_STORE=Object.freeze({withLock,update,read,migrateLegacy,reset,keys:FRIEND_KEYS,lockName:LOCK});
 })();
