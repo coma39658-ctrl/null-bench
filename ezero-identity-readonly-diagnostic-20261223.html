@@ -69,17 +69,37 @@ async function inspect(){
       return;
     }
     const row = await new Promise((resolve,reject) => {
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const request = tx.objectStore(STORE_NAME).get(KEY);
-      request.onsuccess = () => resolve(request.result ?? null);
-      request.onerror = () => reject(request.error || Error("READ_FAILED"));
-      tx.onerror = () => reject(tx.error || Error("TRANSACTION_FAILED"));
-      tx.onabort = () => reject(tx.error || Error("TRANSACTION_ABORTED"));
+      let result = null;
+      let requestSucceeded = false;
+      let settled = false;
+      const fail = (error) => {
+        if (settled) return;
+        settled = true;
+        reject(error || Error("TRANSACTION_FAILED"));
+      };
+      try {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const request = tx.objectStore(STORE_NAME).get(KEY);
+        request.onsuccess = () => {
+          requestSucceeded = true;
+          result = request.result ?? null;
+        };
+        request.onerror = () => fail(request.error || Error("READ_FAILED"));
+        tx.oncomplete = () => {
+          if (settled) return;
+          settled = true;
+          if (!requestSucceeded) {
+            reject(Error("READ_NOT_CONFIRMED"));
+            return;
+          }
+          resolve(result);
+        };
+        tx.onerror = () => fail(tx.error || Error("TRANSACTION_FAILED"));
+        tx.onabort = () => fail(tx.error || Error("TRANSACTION_ABORTED"));
+      } catch (error) {
+        fail(error);
+      }
     });
-    if (!row) {
-      show(["NOT FOUND — ڈیٹابیس موجود ہے مگر موجودہ شناختی ریکارڈ نہیں ملا۔"]);
-      return;
-    }
     const keys = row.keys;
     const valid = row.v === 1 &&
       typeof row.spki === "string" &&
