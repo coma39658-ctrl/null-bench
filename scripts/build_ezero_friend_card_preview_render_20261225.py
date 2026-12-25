@@ -144,20 +144,24 @@ linked_documents(privacy_html, PRIVACY)
 old_ws = "wss://ezero-browser-signaling-pilot.coma39658.workers.dev"
 new_ws = "wss://ezero-browser-signaling-friend-card-preview-20261225.coma39658.workers.dev"
 pr156_ws = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
-if call_html.count(old_ws) != 1 or call_html.count(pr156_ws) != 1:
+legacy_pr266_ws = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"
+if call_html.count(old_ws) != 1 or call_html.count(pr156_ws) != 1 or call_html.count(legacy_pr266_ws) != 1:
     raise RuntimeError("Unexpected Friend-Card Preview signaling CSP: fail closed")
 call_html = call_html.replace(old_ws, new_ws, 1)
-# The PR261 bundle must not retain the PR156 signaling endpoint as a fallback.
+# Remove both legacy PR156 and former PR266 Worker endpoints from this Preview CSP.
 call_html = call_html.replace(pr156_ws, "", 1)
+call_html = call_html.replace(legacy_pr266_ws, "", 1)
 # Permit only the isolated signed-inbox Worker on the Render preview CSP.
 old_inbox = "wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev"
 legacy_inbox = "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev"
 new_inbox = "wss://ezero-trusted-inbox-friend-card-preview-20261225.coma39658.workers.dev"
-if call_html.count(old_inbox) != 1 or call_html.count(legacy_inbox) != 1 or call_html.count(new_inbox) != 1:
+source_inbox = "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
+if call_html.count(old_inbox) != 1 or call_html.count(legacy_inbox) != 1 or call_html.count(source_inbox) != 1:
     raise RuntimeError("Unexpected Friend-Card Preview inbox CSP: fail closed")
-# Remove the retired generic and PR156 inbox origins from this PR261-only preview.
+# Remove retired generic/PR156 endpoints and replace the old PR261 endpoint with this Preview Worker.
 call_html = call_html.replace(old_inbox, "", 1)
 call_html = call_html.replace(legacy_inbox, "", 1)
+call_html = call_html.replace(source_inbox, new_inbox, 1)
 
 # Existing scripts and media engine are not changed; only the preview copies
 # of navigation, page metadata and incompatible inbox configuration differ.
@@ -284,6 +288,6 @@ if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" in (OUT / 
     raise RuntimeError("Legacy PR156 inbox fallback must not be published in Friend-Card Preview")
 if "wss://ezero-trusted-inbox-friend-card-preview-20261225.coma39658.workers.dev" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("Friend-Card Preview signed inbox WSS missing from browser config")
-if "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev" not in (OUT / CALL).read_text():
-    raise RuntimeError("Dedicated Friend-Card Preview signaling WSS missing from preview Content Security Policy")
+if "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev" in (OUT / CALL).read_text():
+    raise RuntimeError("Former PR266 signaling Worker must not remain in Friend-Card Preview CSP")
 print(f"FRIEND_CARD_PREVIEW_STATIC_BUNDLE_PASS files={len(result_files)} commit={short}")
