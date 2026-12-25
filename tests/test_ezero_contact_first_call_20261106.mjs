@@ -166,7 +166,9 @@ async function completeFirstTimeProfile(page,name){
 try{
   const caller=await createPhone("CONTACT_CALLER");
   assert.equal(await caller.locator("#ezeroContactFirstDock").isVisible(),true);
-  assert.equal(await caller.locator("#ezeroContactVideo").isEnabled(),false);
+  assert.equal(await caller.locator("#ezeroContactVideo").isHidden(),true);
+  assert.equal(await caller.locator(".modern-feature-grid").isHidden(),true,
+    "Global call/voice/chat tiles must not be visible; saved-friend cards own call actions");
   assert.equal(await caller.evaluate(()=>window.__mediaCalls.length),0,
     "Contact list itself must never activate microphone or camera");
   await caller.locator("#ezeroFriendListToggle").click();
@@ -229,14 +231,13 @@ try{
     "Preparing repeated saved-friend calls must not create a new invitation QR");
   assert.equal(await caller.locator("#ezeroOneQrBox").isHidden(),true,
     "A saved friend never needs the pairing QR again");
-  await caller.locator("#ezeroFriendListToggle").click();
-  await caller.locator("#ezeroFriendSidePanel").waitFor({state:"visible",timeout:10000});
-  await caller.locator("#ezeroFriendSideList .ezero-friend-option").filter({
-    hasText:"Second Phone"
-  }).click();
-  assert.equal(await caller.locator("#ezeroSelectedFriendName").innerText(),"Second Phone");
-  assert.equal(await caller.locator("#ezeroContactAudio").isEnabled(),true);
-  await caller.locator("#ezeroContactAudio").click();
+  await caller.locator("#ezeroPeopleHeading").click();
+  const savedCard=caller.locator("#ezeroPeopleList .ezero-person-card").filter({hasText:"Second Phone"});
+  await savedCard.waitFor({state:"visible",timeout:10000});
+  assert.equal(await savedCard.locator(".ezero-person-audio-call").isVisible(),true);
+  assert.equal(await savedCard.locator(".ezero-person-video-call").isVisible(),true);
+  assert.equal(await caller.locator("#ezeroContactAudio").isHidden(),true);
+  await savedCard.locator(".ezero-person-audio-call").click();
   await caller.waitForFunction(()=>!!window.__oneInvite,{timeout:20000});
   const audioInvite=await caller.evaluate(()=>window.__oneInvite);
   assert.match(audioInvite,/mode=audio#room=/);
@@ -282,14 +283,9 @@ try{
     window.EZERO_VOICE_TRANSPORT?.connected()===false,{timeout:15000})));
   const lastInvite=await caller.evaluate(()=>window.__oneInvite);
   const before=await caller.evaluate(()=>window.__mediaCalls.length);
-  await caller.locator("#ezeroFriendListToggle").click();
-  await caller.locator("#ezeroFriendSidePanel").waitFor({state:"visible",timeout:10000});
-  await caller.locator("#ezeroFriendSideList .ezero-friend-option").filter({
-    hasText:"Second Phone"
-  }).click();
-  assert.equal(await caller.locator("#ezeroSelectedFriendName").innerText(),"Second Phone");
-  assert.equal(await caller.locator("#ezeroContactVideo").isEnabled(),true);
-  await caller.locator("#ezeroContactVideo").click();
+  assert.equal(await savedCard.locator(".ezero-person-audio-call").isVisible(),true);
+  assert.equal(await savedCard.locator(".ezero-person-video-call").isVisible(),true);
+  await savedCard.locator(".ezero-person-video-call").click();
   await caller.waitForFunction(old=>
     !!window.__oneInvite&&window.__oneInvite!==old,lastInvite,{timeout:30000});
   const videoInvite=await caller.evaluate(()=>window.__oneInvite);
@@ -301,7 +297,7 @@ try{
     "The call status must appear beside the chosen Call control");
   const callerMedia=await caller.evaluate(()=>window.__mediaCalls.at(-1));
   assert.ok(callerMedia?.video&&callerMedia?.audio,
-    "Selected-contact video call must explicitly request camera AND mic");
+    "Saved-friend video card must explicitly request camera AND mic");
   assert.equal(await caller.locator("#ezeroSelectedFriendName").innerText(),"Second Phone");
   await callee.locator("#ezeroTrustedIncoming").waitFor({state:"visible",timeout:15000});
   const calleeMediaBeforeVideoReview=await callee.evaluate(()=>window.__mediaCalls.length);
