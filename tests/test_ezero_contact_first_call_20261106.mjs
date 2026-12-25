@@ -248,8 +248,9 @@ try{
     "Preparing repeated saved-friend calls must not create a new invitation QR");
   assert.equal(await caller.locator("#ezeroOneQrBox").isHidden(),true,
     "A saved friend never needs the pairing QR again");
-  // The Friends & Profile area is intentionally inside the collapsed optional
-  // settings disclosure. Open that real parent first, then the nested people hub.
+  // The simplified home collapses the Friends & Profile section. Use its real
+  // More options control first, then open the optional disclosure and Friends hub.
+  await caller.locator("#ezeroUnifiedCard .ezero-simple-more").click();
   await caller.locator("details.ezero-unified-options > summary").click();
   await caller.locator("#ezeroPeopleHeading").click();
   const savedCard=caller.locator("#ezeroPeopleList .ezero-person-card").filter({hasText:"Second Phone"});
