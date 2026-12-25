@@ -298,7 +298,7 @@ try{
   const callerMedia=await caller.evaluate(()=>window.__mediaCalls.at(-1));
   assert.ok(callerMedia?.video&&callerMedia?.audio,
     "Saved-friend video card must explicitly request camera AND mic");
-  assert.equal(await caller.locator("#ezeroSelectedFriendName").innerText(),"Second Phone");
+  assert.equal(await savedCard.locator(".ezero-person-info strong").innerText(),"Second Phone");
   await callee.locator("#ezeroTrustedIncoming").waitFor({state:"visible",timeout:15000});
   const calleeMediaBeforeVideoReview=await callee.evaluate(()=>window.__mediaCalls.length);
   const videoInboxUrl=callee.url();
