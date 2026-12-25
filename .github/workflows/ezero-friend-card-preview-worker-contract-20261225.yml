@@ -1,0 +1,33 @@
+name: E-ZERO Friend-Card Preview Worker Isolation Contract
+on:
+  push:
+    branches: [ezero-friend-card-calls-a05-20261225]
+    paths:
+      - 'signaling/cloudflare/src/worker_friend_card_preview_signaling_20261225.js'
+      - 'signaling/cloudflare/src/worker_friend_card_preview_trusted_inbox_20261225.js'
+      - 'signaling/cloudflare/wrangler.friend-card-preview-signaling-20261225.jsonc'
+      - 'signaling/cloudflare/wrangler.friend-card-preview-trusted-inbox-20261225.jsonc'
+      - 'tests/ezero_friend_card_preview_worker_isolation_contract_20261225.cjs'
+      - '.github/workflows/ezero-friend-card-preview-worker-contract-20261225.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-worker-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Syntax-check isolated Worker sources
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/worker_friend_card_preview_signaling_20261225.js
+          node --input-type=module --check < signaling/cloudflare/src/worker_friend_card_preview_trusted_inbox_20261225.js
+          node --check tests/ezero_friend_card_preview_worker_isolation_contract_20261225.cjs
+      - name: Validate Preview-only Worker and Origin isolation
+        run: node tests/ezero_friend_card_preview_worker_isolation_contract_20261225.cjs
