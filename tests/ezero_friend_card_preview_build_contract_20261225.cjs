@@ -25,6 +25,10 @@ assert.ok(blocklist.includes("catch(_){return true;}"),"Unreadable blocklist mus
 assert.ok(blocklist.includes("catch(_){return null;}"),"Unreadable blocklist must not look like an empty list");
 assert.ok(people.includes("pointerdown")&&people.includes("pointercancel")&&people.includes("ezero-friend-manage-menu"),"Friend management must use cancellable long press");
 assert.ok(!people.includes("ezero-friend-remove"),"Delete must not remain permanently visible on friend cards");
+assert.ok(!page.includes('id="resetSavedFriends"'),"Preview must not expose a destructive saved-friends reset control");
+assert.ok(page.includes('<section id="ezeroContactFirstDock" class="ezero-contact-first-dock" aria-label="Select a saved friend before calling"></section>'),"Contact-first dock mount must remain without reset controls");
+assert.ok(page.includes('id="ezeroFriendSaveStatus" role="status" aria-live="polite" hidden'),"Save guidance must not occupy the page before a verified call");
+assert.ok(people.includes("panel.hidden=!live"),"Save Friend panel must appear only for the matching live WebRTC peer");
 assert.ok(people.includes("friendIsBlocked(fp)"),"Outgoing calls must check the local blocklist");
 assert.ok(dock.includes("if(!Array.isArray(blocked))"),"Blocked-list storage errors must be visible");
 assert.ok(dock.includes('if(access.isBlocked?.(selected)!==false)'),"Contact-first outgoing calls must check the blocklist");
