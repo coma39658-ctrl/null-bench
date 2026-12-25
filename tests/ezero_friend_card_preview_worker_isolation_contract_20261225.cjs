@@ -1,0 +1,38 @@
+"use strict";
+const fs=require("node:fs");
+const assert=require("node:assert/strict");
+
+const root="signaling/cloudflare/";
+const placeholder="https://PREVIEW_ORIGIN_NOT_SET.invalid";
+const signaling=JSON.parse(fs.readFileSync(root+"wrangler.friend-card-preview-signaling-20261225.jsonc","utf8"));
+const inbox=JSON.parse(fs.readFileSync(root+"wrangler.friend-card-preview-trusted-inbox-20261225.jsonc","utf8"));
+const sigSource=fs.readFileSync(root+signaling.main,"utf8");
+const inboxSource=fs.readFileSync(root+inbox.main,"utf8");
+
+assert.equal(signaling.name,"ezero-browser-signaling-friend-card-preview-20261225");
+assert.equal(inbox.name,"ezero-trusted-inbox-friend-card-preview-20261225");
+assert.equal(signaling.vars.PUBLIC_ORIGIN,placeholder,"Signaling must fail closed until Preview hostname is set");
+assert.equal(inbox.vars.PUBLIC_ORIGIN,placeholder,"Inbox must fail closed until Preview hostname is set");
+assert.notEqual(signaling.name,inbox.name);
+assert.equal(signaling.durable_objects.bindings[0].name,"ROOMS");
+assert.equal(signaling.durable_objects.bindings[0].class_name,"SignalRoom");
+assert.ok(signaling.migrations.some(x=>x.tag==="v1"&&x.new_sqlite_classes.includes("SignalRoom")));
+assert.equal(inbox.durable_objects.bindings[0].name,"TRUSTED_INBOXES");
+assert.equal(inbox.durable_objects.bindings[0].class_name,"TrustedInbox");
+assert.ok(inbox.migrations.some(x=>x.tag==="v1"&&x.new_sqlite_classes.includes("TrustedInbox")));
+assert.ok(sigSource.includes('request.headers.get("Origin") !== env.PUBLIC_ORIGIN'));
+assert.ok(sigSource.includes('request.headers.get("Origin") !== this.env.PUBLIC_ORIGIN'));
+assert.ok(inboxSource.includes("originAllowed(origin,env.PUBLIC_ORIGIN)"));
+assert.ok(inboxSource.includes("originAllowed(origin,this.env.PUBLIC_ORIGIN)"));
+assert.ok(inboxSource.includes("validInvite(msg.invite,msg.kind,a.origin,this.env.PUBLIC_ORIGIN)"));
+assert.ok(!inboxSource.includes("ALLOWED_ORIGINS"));
+assert.ok(!inboxSource.includes("ezero-connect-clean-preview-20261120.onrender.com"));
+assert.ok(!inboxSource.includes("ezero-saved-friend-inbox-pr261-staging.onrender.com"));
+assert.ok(sigSource.includes("signal_stage"));
+assert.ok(sigSource.includes("REMOTE_DESC_FAILED"));
+assert.ok(inboxSource.includes("crypto.subtle.verify"));
+assert.ok(inboxSource.includes("RECIPIENT_OFFLINE"));
+assert.ok(inboxSource.includes("delivered-to-active-tab"));
+console.log("EZERO_FRIEND_CARD_PREVIEW_WORKER_ISOLATION_CONTRACT: PASS");
+console.log("PREVIEW_ORIGIN_PLACEHOLDER_FAIL_CLOSED: PASS");
+console.log("SEPARATE_WORKER_NAMES_AND_DURABLE_OBJECT_NAMESPACES: PASS");
