@@ -167,9 +167,9 @@
     const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
     const live=!!active&&transport?.connected()===true&&
       transport.peerFingerprint()===active.fp;
-    // Keep the Save Friend control visible on the main page at all times.
-    // It remains disabled until a real, matching WebRTC peer is connected.
-    panel.hidden=false;
+    // Reveal Save Friend only while the matching peer is genuinely connected.
+    // The panel stays hidden outside a verified live session.
+    panel.hidden=!live;
     if(live&&!$("ezeroFriendSaveName").value.trim()&&
        active.name!==t("unknown"))$("ezeroFriendSaveName").value=active.name;
     btn.disabled=!live||savingFriend||!nameOf($("ezeroFriendSaveName").value);
