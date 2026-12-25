@@ -240,7 +240,7 @@ diagnostic = """<!doctype html><html lang="ur" dir="rtl"><head><meta charset="ut
 (OUT / "inbox-health-staging.html").write_text(diagnostic, encoding="utf-8")
 health_js = """document.getElementById('check').addEventListener('click',async()=>{
 const el=document.getElementById('result');el.textContent='سرور چیک ہو رہا ہے…';
-try{const response=await fetch('https://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
+try{const response=await fetch('https://ezero-trusted-inbox-friend-card-preview-20261225.coma39658.workers.dev/health',{cache:'no-store',signal:AbortSignal.timeout(8000)});
 const data=await response.json();
 el.textContent=response.ok&&data.purpose==='trusted-inbox-staging'?'سرور نے درست جواب دیا؛ WebSocket اور کال ابھی غیر تصدیق شدہ ہیں':'سرور کا جواب غیر متوقع ہے: '+response.status;
 }catch(e){el.textContent='براؤزر سے سرور کی تصدیق نہیں ہوئی (نیٹ ورک یا CORS)';}
