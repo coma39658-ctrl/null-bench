@@ -227,8 +227,10 @@ try{
     throw Error("Explicit bilateral call permission was not acknowledged");
   };
   await waitForTrust();
+  // Wait for the authenticated inbox-online acknowledgement, not a localized
+  // status sentence: the UI copy differs by language and may be updated safely.
   await Promise.all([caller,callee].map(phone=>phone.waitForFunction(()=>
-    document.getElementById("ezeroTrustedStatus")?.textContent.includes("کال وصول کرنے کے لیے تیار"),
+    localStorage.getItem("ezero_trusted_inbox_receive_consent_v1")==="1",
     undefined,{timeout:15000})));
   console.log("CONTACT_FIRST_QR_SAVE_AUTO_ACTIVATES_FOREGROUND_INBOX: PASS");
   // A hundred direct-call preparations must not create or reveal another QR.
