@@ -27,6 +27,7 @@ assert.ok(people.includes("pointerdown")&&people.includes("pointercancel")&&peop
 assert.ok(!people.includes("ezero-friend-remove"),"Delete must not remain permanently visible on friend cards");
 assert.ok(people.includes("friendIsBlocked(fp)"),"Outgoing calls must check the local blocklist");
 assert.ok(dock.includes("if(!Array.isArray(blocked))"),"Blocked-list storage errors must be visible");
+assert.ok(dock.includes('if(access.isBlocked?.(selected)!==false)'),"Contact-first outgoing calls must check the blocklist");
 assert.ok(page.includes("./js/ezero_auto_signaling_config_pr261_staging_20261129.js"));
 assert.ok(page.includes("wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"),"Source page must contain the expected signaling CSP token before Preview-only rewrite");
 assert.ok(page.includes("wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"),"Source page must contain the expected inbox CSP token before Preview-only rewrite");
