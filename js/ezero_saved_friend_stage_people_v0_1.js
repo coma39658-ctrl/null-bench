@@ -26,7 +26,8 @@
       noMissed:"پس منظر میں آنے والی کال کی اطلاع موجود نہیں، اس لیے کوئی مس کال فرض نہیں کی جائے گی۔",callPending:"کال کی درخواست بھیج دی گئی؛ دوسرے فون پر قبول کرنا ضروری ہے۔",
       saved:"محفوظ شناخت · نئے سیشن میں دوبارہ تصدیق کریں",current:"ابھی WebRTC پر کنیکٹ",
       incoming:"آنے والی",outgoing:"کی گئی",audio:"آڈیو",video:"ویڈیو",audioCall:"📞 آڈیو کال",videoCall:"📹 ویڈیو کال",temporary:"عارضی تصدیق شدہ رابطہ",
-      unknown:"کنیکٹ شدہ رابطہ",recent:"10 منٹ کی ہسٹری",notOnline:"مستقل آن لائن حالت دستیاب نہیں"},
+      unknown:"کنیکٹ شدہ رابطہ",recent:"10 منٹ کی ہسٹری",notOnline:"مستقل آن لائن حالت دستیاب نہیں",
+      removeFriend:"دوست حذف کریں",blockFriend:"دوست بلاک کریں",confirmRemove:"کیا اس دوست کو صرف اس فون سے حذف کرنا ہے؟",confirmBlock:"کیا اس دوست کو بلاک کرنا ہے؟",blockedCall:"یہ شناخت بلاک ہے؛ کال نہیں ہوسکتی۔",accessUnavailable:"بلاک لسٹ دستیاب نہیں؛ حفاظت کے لیے کال روک دی گئی۔"},
     en:{verifyFriend:"+ First QR call, then save friend",hubTitle:"👥 Friends & call history",hubDescription:"Saved friends and genuinely connected calls; never fake online or missed-call status.",
       friends:"Friends",calls:"Calls",missed:"Missed",searchLabel:"Search friends or calls",
       historyConsent:"Keep minimal metadata about genuinely connected and completed audio/video calls on this phone for 10 minutes. Never save audio, video, photos or chat.",
@@ -38,7 +39,8 @@
       noMissed:"Background incoming-call notifications are not available, so missed calls cannot be determined.",callPending:"Call request sent; the other phone must accept it.",
       saved:"Saved ID · verify in each new session",current:"Connected via WebRTC now",
       incoming:"Incoming",outgoing:"Outgoing",audio:"Audio",video:"Video",audioCall:"📞 Audio call",videoCall:"📹 Video call",temporary:"Temporary verified peer",
-      unknown:"Connected peer",recent:"10-minute history",notOnline:"Permanent online status unavailable"},
+      unknown:"Connected peer",recent:"10-minute history",notOnline:"Permanent online status unavailable",
+      removeFriend:"Delete friend",blockFriend:"Block friend",confirmRemove:"Delete this friend from this phone only?",confirmBlock:"Block this friend on this phone?",blockedCall:"This identity is blocked; calling is disabled.",accessUnavailable:"Block list unavailable; calling is denied for safety."},
     ar:{verifyFriend:"+ اتصل أولاً عبر QR ثم احفظ الصديق",hubTitle:"👥 الأصدقاء وسجل المكالمات",hubDescription:"جهات الاتصال المحفوظة والمكالمات المتصلة فعليًا، دون حالة مزيفة.",
       friends:"الأصدقاء",calls:"المكالمات",missed:"الفائتة",searchLabel:"البحث عن صديق أو مكالمة",
       historyConsent:"احفظ البيانات المختصرة للمكالمات الصوتية/المرئية المتصلة والمكتملة على هذا الهاتف لمدة 10 دقائق؛ دون تسجيل الصوت أو الفيديو أو الصور أو الرسائل.",
@@ -50,7 +52,8 @@
       noMissed:"لا تتوفر إشعارات مكالمات واردة في الخلفية، لذا لا يمكن تحديد الفائتة بعد.",callPending:"تم إرسال طلب الاتصال؛ يجب على الهاتف الآخر قبوله.",
       saved:"هوية محفوظة · أعد التحقق في كل جلسة",current:"متصل الآن عبر WebRTC",
       incoming:"واردة",outgoing:"صادرة",audio:"صوتية",video:"مرئية",audioCall:"📞 اتصال صوتي",videoCall:"📹 اتصال مرئي",temporary:"طرف مؤقت متحقّق منه",
-      unknown:"طرف متصل",recent:"سجل لمدة 10 دقائق",notOnline:"حالة الاتصال الدائمة غير متاحة"}
+      unknown:"طرف متصل",recent:"سجل لمدة 10 دقائق",notOnline:"حالة الاتصال الدائمة غير متاحة",
+      removeFriend:"حذف الصديق",blockFriend:"حظر الصديق",confirmRemove:"هل تريد حذف هذا الصديق من هذا الهاتف فقط؟",confirmBlock:"هل تريد حظر هذا الصديق على هذا الهاتف؟",blockedCall:"هذه الهوية محظورة؛ الاتصال معطل.",accessUnavailable:"قائمة الحظر غير متاحة؛ تم منع الاتصال حفاظاً على الأمان."}
   };
   const t=k=>(dict[document.documentElement.lang]||dict.ur)[k]||k;
   const saveWords={
@@ -171,8 +174,14 @@
        active.name!==t("unknown"))$("ezeroFriendSaveName").value=active.name;
     btn.disabled=!live||savingFriend||!nameOf($("ezeroFriendSaveName").value);
   }
+  function friendIsBlocked(fp){
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.isBlocked!=="function")return true;
+    try{return access.isBlocked(fp)!==false;}catch(_){return true;}
+  }
   function startSavedFriendCall(fp,kind){
     if(!["audio","video"].includes(kind))return;
+    if(friendIsBlocked(fp)){note=window.EZERO_FRIEND_ACCESS?"blockedCall":"accessUnavailable";render();return;}
     const api=window.EZERO_TRUSTED_SAVED_CALL;
     const feature=document.querySelector('[data-modern-select="'+kind+'"]');
     const auto=document.getElementById("ezeroAutoPilot");
@@ -201,8 +210,8 @@
     const box=$("ezeroPeopleList");box.replaceChildren();
     let entries=[];
     if(tab==="friends"){
-      entries=friends().filter(x=>x.name.toLocaleLowerCase().includes(search)||
-        x.fp.includes(search)).map(x=>{
+      entries=friends().filter(x=>!friendIsBlocked(x.fp)&&(x.name.toLocaleLowerCase().includes(search)||
+        x.fp.includes(search))).map(x=>{
         const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",t("friends"),"");
         const calls=el("div","ezero-person-call-actions");
         const audioCall=el("button","ezero-person-audio-call",t("audioCall"));
@@ -214,24 +223,49 @@
         videoCall.addEventListener("click",()=>startSavedFriendCall(x.fp,"video"));
         calls.append(audioCall,videoCall);
         item.append(calls);
-        const remove=el("button","ezero-friend-remove",sw("remove"));
-        remove.type="button";
-        remove.addEventListener("click",()=>{
-          if(!window.confirm(sw("confirmRemove")))return;
-          try{
-            const current=readFriendRecords();
-            const next=current.filter(v=>v.fp!==x.fp);
-            localStorage.setItem(CONTACTS,JSON.stringify(next));
-            const check=readFriendRecords();
-            if(check.some(v=>v.fp===x.fp)||check.length!==next.length)
-              throw Error("FRIEND_REMOVE_READBACK_FAILED");
-          }catch(_){saveNotice="error";render();return;}
-          document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{
-            detail:{fp:x.fp}
-          }));
-          render();
+        const manage=el("div","ezero-friend-manage-menu");
+        manage.hidden=true;manage.setAttribute("role","group");
+        const remove=el("button","ezero-friend-manage-delete",t("removeFriend"));
+        const block=el("button","ezero-friend-manage-block",t("blockFriend"));
+        remove.type=block.type="button";
+        const closeMenu=()=>{manage.hidden=true;item.classList.remove("ezero-friend-menu-open");};
+        remove.addEventListener("click",e=>{
+          e.stopPropagation();
+          if(!window.confirm(t("confirmRemove")))return;
+          if(!window.EZERO_FRIEND_ACCESS?.remove?.(x.fp)){note="accessUnavailable";render();return;}
+          closeMenu();render();
         });
-        item.append(remove);
+        block.addEventListener("click",e=>{
+          e.stopPropagation();
+          if(!window.confirm(t("confirmBlock")))return;
+          if(!window.EZERO_FRIEND_ACCESS?.block?.(x.fp)){note="accessUnavailable";render();return;}
+          closeMenu();render();
+        });
+        manage.append(remove,block);item.append(manage);
+        let holdTimer=null,holdX=0,holdY=0;
+        const cancelHold=()=>{if(holdTimer!==null){clearTimeout(holdTimer);holdTimer=null;}};
+        item.tabIndex=0;item.setAttribute("aria-label",x.name);
+        item.addEventListener("pointerdown",e=>{
+          if(e.button!==0||e.target.closest("button"))return;
+          holdX=e.clientX;holdY=e.clientY;cancelHold();
+          holdTimer=setTimeout(()=>{
+            holdTimer=null;manage.hidden=false;
+            item.classList.add("ezero-friend-menu-open");remove.focus();
+          },650);
+        });
+        item.addEventListener("pointermove",e=>{
+          if(Math.abs(e.clientX-holdX)>10||Math.abs(e.clientY-holdY)>10)cancelHold();
+        });
+        ["pointerup","pointercancel","pointerleave"].forEach(type=>item.addEventListener(type,cancelHold));
+        item.addEventListener("contextmenu",e=>{
+          e.preventDefault();manage.hidden=false;item.classList.add("ezero-friend-menu-open");
+        });
+        item.addEventListener("keydown",e=>{
+          if(e.key==="ContextMenu"||(e.shiftKey&&e.key==="F10")){
+            e.preventDefault();manage.hidden=false;item.classList.add("ezero-friend-menu-open");remove.focus();
+          }
+          if(e.key==="Escape"&&!manage.hidden){closeMenu();item.focus();}
+        });
         return item;
       });
       if(active&&!friends().some(x=>x.fp===active.fp)&&

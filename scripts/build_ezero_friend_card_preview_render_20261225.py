@@ -32,6 +32,11 @@ subprocess.run(["node", "tests/ezero_pr262_saved_peer_fingerprint_display_contra
 subprocess.run(["node", "tests/ezero_pr262_storage_corruption_duplicate_guard_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_pr262_shared_friend_storage_writers_contract_20261130.cjs"], cwd=ROOT, check=True)
 subprocess.run(["node", "tests/ezero_friend_card_preview_worker_isolation_contract_20261225.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_friend_card_preview_build_contract_20261225.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "tests/ezero_friend_blocklist_runtime_contract_20261225.cjs"], cwd=ROOT, check=True)
+subprocess.run(["node", "--check", "js/ezero_friend_blocklist_v0_1.js"], cwd=ROOT, check=True)
+subprocess.run(["node", "--check", "js/ezero_saved_friend_stage_people_v0_1.js"], cwd=ROOT, check=True)
+subprocess.run(["node", "--check", "js/ezero_contact_first_call_dock_v0_1.js"], cwd=ROOT, check=True)
 OUT = ROOT / "dist_ezero_friend_card_preview_20261225"
 CALL = "ezero_trusted_friends_staging_20261106.html"
 PRIVACY = "ezero_secure_connect_privacy_v0_2.html"

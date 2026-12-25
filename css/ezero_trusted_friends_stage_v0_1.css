@@ -147,3 +147,23 @@
   .communication-page.ezero-one-lab .top .back{grid-area:back;justify-self:start}
   .communication-page.ezero-one-lab .top .language{grid-area:lang;justify-self:end}
 }
+
+/* Friend-card management appears only after a deliberate long press. */
+.communication-page.ezero-one-lab .ezero-person-card{touch-action:pan-y}
+.communication-page.ezero-one-lab .ezero-friend-manage-menu{
+  display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1;padding:8px 0 0;
+  border-top:1px solid #d5e5dc
+}
+.communication-page.ezero-one-lab .ezero-friend-manage-menu[hidden]{display:none!important}
+.communication-page.ezero-one-lab .ezero-friend-manage-menu button{
+  min-height:40px;border-radius:9px;padding:8px 12px;font-weight:750
+}
+.communication-page.ezero-one-lab .ezero-friend-manage-delete{
+  color:#8f2929;background:#fff5f3;border:1px solid #d9aaa4
+}
+.communication-page.ezero-one-lab .ezero-friend-manage-block{
+  color:#fff;background:#8c2929;border:1px solid #742020
+}
+.communication-page.ezero-one-lab .ezero-person-card.ezero-friend-menu-open{
+  outline:2px solid #b36b34;outline-offset:2px
+}

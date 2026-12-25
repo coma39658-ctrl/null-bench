@@ -206,9 +206,10 @@ function paint(){
   toggle.setAttribute("aria-label",tr("select"));
   blockedHeading.textContent=tr("blockedFriends");
   blockedList.replaceChildren();
-  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.()||[];
-  if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
-  for(const fp of blocked){
+  const blocked=window.EZERO_FRIEND_ACCESS?.listBlocked?.();
+  if(!Array.isArray(blocked)){const error=el("small");error.textContent=tr("actionError");blockedList.append(error);}
+  else if(!blocked.length){const empty=el("small");empty.textContent=tr("blockedEmpty");blockedList.append(empty);}
+  for(const fp of (Array.isArray(blocked)?blocked:[])){
     const row=el("div",null,"ezero-blocked-row");
     const hint=el("code");hint.textContent=fp.slice(0,10)+"…"+fp.slice(-7);
     const undo=el("button");undo.type="button";undo.textContent=tr("unblockFriend");
