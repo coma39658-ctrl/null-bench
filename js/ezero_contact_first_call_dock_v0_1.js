@@ -8,6 +8,10 @@ const $=id=>document.getElementById(id);
 const root=$("ezeroContactFirstDock");
 const featureGrid=document.querySelector("#ezeroUnifiedCard .modern-feature-grid");
 if(!root||!featureGrid)return;
+// Keep the original Audio/Video tiles as internal, non-visible call-engine
+// triggers. The only visible saved-friend call controls live on each friend card.
+featureGrid.hidden=true;
+featureGrid.setAttribute("aria-hidden","true");
 const KEY="ezero_secure_connect_staging_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const copy={
@@ -140,7 +144,7 @@ qr.type="button";
 const blockedHeading=el("strong","ezeroBlockedHeading");
 const blockedList=el("div","ezeroBlockedIdentities");
 side.append(sideHead,search,list,receive,qr,blockedHeading,blockedList);
-root.append(bar,selectedCard,editName,nameEditPanel,contactManagement,actions,fresh,freshModes,notice,backdrop,side);
+root.append(bar,selectedCard,editName,nameEditPanel,contactManagement,fresh,freshModes,notice,backdrop,side);
 // Keep the actual invitation QR beside the friend's actions, not under the
 // scanner and not halfway down a long settings page. All existing listeners
 // refer to these nodes by id; only their visual parent changes.
