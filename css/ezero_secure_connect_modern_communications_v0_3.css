@@ -581,3 +581,32 @@ body.communication-page{background:linear-gradient(155deg,#e6f7f6,#eff9fc 55%,#e
 .communication-page #ezeroAutoStatus[data-state="connected"]{
  color:#135c37;border-color:#68c38c;background:#e3fae9;
 }
+
+
+/* Saved-friend card calls: the only visible audio/video call actions. */
+.communication-page #ezeroUnifiedCard .modern-feature-grid[hidden]{
+  display:none!important;
+}
+.communication-page .ezero-person-call-actions{
+  display:flex;align-items:center;justify-content:flex-end;gap:6px;
+  flex:0 0 auto;min-width:0;flex-wrap:wrap;
+}
+.communication-page .ezero-person-call-actions button{
+  box-sizing:border-box;min-width:64px;min-height:44px;padding:7px 9px;
+  border:1px solid #7bc69a;border-radius:10px;
+  background:#126b43;color:#fff;font:800 12px/1.2 inherit;
+  cursor:pointer;white-space:nowrap;
+}
+.communication-page .ezero-person-call-actions .ezero-person-video-call{
+  background:#175b87;border-color:#83c7ec;
+}
+.communication-page .ezero-person-call-actions button:focus-visible{
+  outline:3px solid #f0bd4d;outline-offset:2px;
+}
+@media(max-width:390px){
+  .communication-page .ezero-person-card{gap:7px;padding:9px}
+  .communication-page .ezero-person-call-actions{gap:4px}
+  .communication-page .ezero-person-call-actions button{
+    min-width:55px;padding:6px 5px;font-size:11px
+  }
+}
