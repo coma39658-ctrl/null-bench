@@ -56,35 +56,106 @@ function mockTrusted(ws){
 function mockSocket(ws){
   const id=ws.url().slice(service.length);
   if(!/^[A-Za-z0-9_-]{32}$/.test(id))throw Error("Bad room");
-  if(!rooms.has(id))rooms.set(id,{});
+  if(!rooms.has(id))rooms.set(id,{signals:Object.create(null)});
   const room=rooms.get(id);
   let role="";
+  const signalId=value=>/^[a-f0-9]{32}$/.test(value||"");
+  const peer=()=>role==="host"?room.guest:room.host;
   ws.onMessage(payload=>{
     const m=JSON.parse(payload);
     if(m.t==="hello"){
       role=m.role;
       if(role==="host"){
+        if(room.host)throw Error("Duplicate host");
         room.host=ws;
         ws.send(JSON.stringify({t:"ready",role,expires:Date.now()+600000}));
-      }else if(role==="guest"&&room.host){
+      }else if(role==="guest"&&room.host&&!room.guest){
         room.guest=ws;
         ws.send(JSON.stringify({t:"ready",role,expires:Date.now()+600000}));
         room.host.send(JSON.stringify({t:"peer",state:"joined"}));
       }else throw Error("Guest without live host");
     }else if(m.t==="signal"){
+      const envelope=JSON.parse(m.payload);
+      assert.ok(signalId(m.callId),"Signal callId must match the Worker contract");
+      assert.ok(signalId(m.signalId),"Signal signalId must match the Worker contract");
+      assert.equal(envelope.call_id,m.callId,"Signed envelope and relay callId must match");
       if(role==="host"){
         offers++;
-        assert.equal(JSON.parse(m.payload).type,"offer");
+        assert.equal(m.kind,"offer");
+        assert.equal(m.inReplyToSignalId,undefined);
+        assert.equal(envelope.type,"offer");
         if(!room.guest)throw Error("Guest absent");
-        room.guest.send(JSON.stringify({t:"signal",role:"host",payload:m.payload}));
+        assert.equal(room.signals.offer,undefined,"Only one Offer is allowed per room");
+        room.signals.offer={callId:m.callId,signalId:m.signalId,
+          senderRole:"host",receiverRole:"guest",senderStage:"pending",receiverStage:"pending"};
+        room.guest.send(JSON.stringify({t:"signal",role:"host",kind:"offer",
+          callId:m.callId,signalId:m.signalId,payload:m.payload}));
       }else if(role==="guest"){
         answers++;
-        assert.equal(JSON.parse(m.payload).type,"answer");
+        assert.equal(m.kind,"answer");
+        assert.equal(envelope.type,"answer");
+        const offer=room.signals.offer;
+        assert.ok(offer,"Answer cannot precede an Offer");
+        assert.equal(m.callId,offer.callId);
+        assert.equal(m.inReplyToSignalId,offer.signalId);
         if(!room.host)throw Error("Host absent");
-        room.host.send(JSON.stringify({t:"signal",role:"guest",payload:m.payload}));
+        assert.equal(room.signals.answer,undefined,"Only one Answer is allowed per room");
+        room.signals.answer={callId:m.callId,signalId:m.signalId,
+          senderRole:"guest",receiverRole:"host",senderStage:"pending",receiverStage:"pending"};
+        room.host.send(JSON.stringify({t:"signal",role:"guest",kind:"answer",
+          callId:m.callId,signalId:m.signalId,inReplyToSignalId:m.inReplyToSignalId,
+          payload:m.payload}));
       }else throw Error("Unauthenticated mock signal");
+    }else if(m.t==="signal_stage"){
+      const kind=role==="guest"?"offer":"answer";
+      const record=room.signals[kind];
+      const senderRole=role==="guest"?"host":"guest";
+      assert.ok(record,"Signal stage without a relayed signal");
+      assert.equal(m.fromRole,role);
+      assert.equal(m.toRole,senderRole);
+      assert.equal(m.kind,kind);
+      assert.equal(m.callId,record.callId);
+      assert.equal(m.signalId,record.signalId);
+      assert.ok(["signal_received","signal_accepted","signal_rejected"].includes(m.stage));
+      if(m.stage==="signal_rejected")
+        assert.ok(["INVALID_SIGNATURE","REPLAY_DETECTED","BAD_SDP","REMOTE_DESC_FAILED",
+          "MEDIA_PERMISSION_FAILED","INVALID_SIGNAL","CALL_BUSY"].includes(m.reason));
+      const target=peer();
+      if(!target)throw Error("Signal-stage recipient absent");
+      if(m.stage==="signal_received"){
+        if(record.senderStage==="pending"&&record.receiverStage==="pending"){
+          record.senderStage=m.stage;record.receiverStage=m.stage;
+        }else if(record.senderStage===m.stage&&record.receiverStage===m.stage){
+          // Exact retries are forwarded again, as the Worker does.
+        }else throw Error("Out-of-order signal_received stage");
+      }else if(record.senderStage==="signal_received"&&record.receiverStage==="signal_received"){
+        record.senderStage=m.stage;record.receiverStage=m.stage;
+      }else if(record.senderStage!==m.stage||record.receiverStage!==m.stage){
+        throw Error("Out-of-order final signal stage");
+      }
+      target.send(JSON.stringify({t:"signal_stage",role,kind,callId:m.callId,
+        signalId:m.signalId,stage:m.stage,
+        ...(m.stage!=="signal_received"?{received:true}:{}),
+        ...(m.stage==="signal_rejected"?{reason:m.reason}:{})}));
+    }else if(m.t==="signal_stage_receipt"){
+      const kind=role==="host"?"offer":"answer";
+      const record=room.signals[kind];
+      const receiverRole=role==="host"?"guest":"host";
+      assert.ok(record,"Signal-stage receipt without a relayed signal");
+      assert.equal(m.fromRole,role);
+      assert.equal(m.toRole,receiverRole);
+      assert.equal(m.kind,kind);
+      assert.equal(m.callId,record.callId);
+      assert.equal(m.signalId,record.signalId);
+      assert.ok(["signal_received","signal_accepted","signal_rejected"].includes(m.stage));
+      assert.equal(record.senderStage,m.stage);
+      assert.equal(record.receiverStage,m.stage);
+      const target=peer();
+      if(!target)throw Error("Signal-stage receipt recipient absent");
+      target.send(JSON.stringify({t:"signal_stage_receipt",role,kind,
+        callId:m.callId,signalId:m.signalId,stage:m.stage}));
     }else if(m.t==="leave"){
-      const other=role==="host"?room.guest:room.host;
+      const other=peer();
       other?.send(JSON.stringify({t:"left"}));
     }
   });
