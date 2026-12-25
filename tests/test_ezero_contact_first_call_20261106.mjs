@@ -202,6 +202,21 @@ try{
     ).some(peer=>peer.fp===fp&&peer.identityVersion===2&&peer.nickname===true&&
       typeof peer.spki==="string"&&peer.spki.length>50),peerIdentity.fingerprint,{timeout:15000});
   }
+  // The experimental lab UI is intentionally hidden on this page. Model
+  // the two independent, explicit "allow calls" decisions through its API;
+  // saving a QR friend alone must never silently grant call permission.
+  for(const [phone,peerIdentity] of [
+    [caller,calleeIdentity],[callee,callerIdentity]
+  ]){
+    await phone.evaluate(async fp=>{
+      const api=window.EZERO_TRUSTED_FRIEND_LAB;
+      if(!api?.openOwnerInbox||!api?.setFriendTrust)
+        throw Error("Trusted inbox consent API unavailable");
+      await api.openOwnerInbox();
+      await api.setFriendTrust(fp,true);
+      return true;
+    },peerIdentity.fingerprint);
+  }
   const waitForTrust=async()=>{
     const until=Date.now()+12000;
     while(Date.now()<until){
@@ -209,7 +224,7 @@ try{
          trustedPeers.get(calleeIdentity.fingerprint)?.has(callerIdentity.fingerprint))return;
       await new Promise(resolve=>setTimeout(resolve,50));
     }
-    throw Error("Bilateral permanent-friend trust was not established");
+    throw Error("Explicit bilateral call permission was not acknowledged");
   };
   await waitForTrust();
   await Promise.all([caller,callee].map(phone=>phone.waitForFunction(()=>
