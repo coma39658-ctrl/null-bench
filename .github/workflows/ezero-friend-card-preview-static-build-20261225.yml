@@ -1,0 +1,36 @@
+name: E-ZERO Friend-Card Preview Static Build Contract
+on:
+  push:
+    branches: [ezero-friend-card-calls-a05-20261225]
+    paths:
+      - 'scripts/build_ezero_friend_card_preview_render_20261225.py'
+      - 'tests/ezero_friend_card_preview_build_contract_20261225.cjs'
+      - 'tests/ezero_friend_card_preview_worker_isolation_contract_20261225.cjs'
+      - 'signaling/cloudflare/**'
+      - 'ezero_trusted_friends_staging_20261106.html'
+      - 'js/**'
+      - 'css/**'
+      - 'ezero_secure_connect_privacy_v0_2.html'
+      - 'icon-512.png'
+      - 'secure-connect-staging.webmanifest'
+      - 'js/vendor/LICENSE-jsQR-Apache-2.0.txt'
+permissions:
+  contents: read
+jobs:
+  isolated-preview-static-build:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check Preview build contract
+        run: node tests/ezero_friend_card_preview_build_contract_20261225.cjs
+      - name: Build isolated static Preview bundle
+        run: python3 scripts/build_ezero_friend_card_preview_render_20261225.py
