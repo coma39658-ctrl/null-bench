@@ -387,9 +387,8 @@ try{
     "Saved friend's direct video call must not show a pairing QR");
   assert.equal(await caller.locator("#ezeroPeopleStatus").isVisible(),true,
     "The saved-friend call status must remain visible in the Friends panel");
-  const callerMedia=await caller.evaluate(()=>window.__mediaCalls.at(-1));
-  assert.ok(callerMedia?.video&&callerMedia?.audio,
-    "Saved-friend video card must explicitly request camera AND mic");
+  assert.equal(await caller.evaluate(()=>window.__mediaCalls.length),before,
+    "The caller must not request camera or microphone before the recipient accepts");
   assert.equal(await savedCard.locator(".ezero-person-info strong").innerText(),"Second Phone");
   await callee.locator("#ezeroTrustedIncoming").waitFor({state:"visible",timeout:15000});
   const calleeMediaBeforeVideoReview=await callee.evaluate(()=>window.__mediaCalls.length);
@@ -407,6 +406,9 @@ try{
   await Promise.all([caller,callee].map(p=>p.waitForFunction(()=>
     window.EZERO_VOICE_TRANSPORT?.connected()===true,{timeout:45000})));
   for(const phone of [caller,callee]){
+    const callMedia=await phone.evaluate(()=>window.__mediaCalls.at(-1));
+    assert.ok(callMedia?.audio&&callMedia?.video,
+      "Accepted video call must request both microphone and camera on each phone");
     assert.equal(await phone.evaluate(()=>window.EZERO_ACTIVE_CALL_MODE),"video",
       "The accepted session must preserve the requested video mode");
     assert.equal(await phone.evaluate(()=>window.EZERO_PEER_PROFILE_TRANSPORT.remoteVideoReady()),true,
