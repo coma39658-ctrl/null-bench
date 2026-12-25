@@ -23,9 +23,9 @@
       storageError:"اس براؤزر میں کال ہسٹری محفوظ نہیں ہوسکی۔",cleared:"مقامی کال ہسٹری صاف کردی گئی۔",
       noFriends:"ابھی کوئی دوست محفوظ نہیں۔ دستخط شدہ QR کی تصدیق کرکے دوست شامل کریں۔",
       noCalls:"ابھی کوئی مکمل تصدیق شدہ کال محفوظ نہیں۔ صرف حقیقی رابطہ قائم ہونے کے بعد اندراج ہوگا۔",
-      noMissed:"پس منظر میں آنے والی کال کی اطلاع موجود نہیں، اس لیے کوئی مس کال فرض نہیں کی جائے گی۔",
+      noMissed:"پس منظر میں آنے والی کال کی اطلاع موجود نہیں، اس لیے کوئی مس کال فرض نہیں کی جائے گی۔",callPending:"کال کی درخواست بھیج دی گئی؛ دوسرے فون پر قبول کرنا ضروری ہے۔",
       saved:"محفوظ شناخت · نئے سیشن میں دوبارہ تصدیق کریں",current:"ابھی WebRTC پر کنیکٹ",
-      incoming:"آنے والی",outgoing:"کی گئی",audio:"آڈیو",video:"ویڈیو",temporary:"عارضی تصدیق شدہ رابطہ",
+      incoming:"آنے والی",outgoing:"کی گئی",audio:"آڈیو",video:"ویڈیو",audioCall:"📞 آڈیو کال",videoCall:"📹 ویڈیو کال",temporary:"عارضی تصدیق شدہ رابطہ",
       unknown:"کنیکٹ شدہ رابطہ",recent:"10 منٹ کی ہسٹری",notOnline:"مستقل آن لائن حالت دستیاب نہیں"},
     en:{verifyFriend:"+ First QR call, then save friend",hubTitle:"👥 Friends & call history",hubDescription:"Saved friends and genuinely connected calls; never fake online or missed-call status.",
       friends:"Friends",calls:"Calls",missed:"Missed",searchLabel:"Search friends or calls",
@@ -35,9 +35,9 @@
       storageError:"Browser storage prevented saving call history.",cleared:"Local call history cleared.",
       noFriends:"No friends saved yet. Verify a signed QR before saving a contact.",
       noCalls:"No completed verified calls saved. Only actual connections produce history entries.",
-      noMissed:"Background incoming-call notifications are not available, so missed calls cannot be determined.",
+      noMissed:"Background incoming-call notifications are not available, so missed calls cannot be determined.",callPending:"Call request sent; the other phone must accept it.",
       saved:"Saved ID · verify in each new session",current:"Connected via WebRTC now",
-      incoming:"Incoming",outgoing:"Outgoing",audio:"Audio",video:"Video",temporary:"Temporary verified peer",
+      incoming:"Incoming",outgoing:"Outgoing",audio:"Audio",video:"Video",audioCall:"📞 Audio call",videoCall:"📹 Video call",temporary:"Temporary verified peer",
       unknown:"Connected peer",recent:"10-minute history",notOnline:"Permanent online status unavailable"},
     ar:{verifyFriend:"+ اتصل أولاً عبر QR ثم احفظ الصديق",hubTitle:"👥 الأصدقاء وسجل المكالمات",hubDescription:"جهات الاتصال المحفوظة والمكالمات المتصلة فعليًا، دون حالة مزيفة.",
       friends:"الأصدقاء",calls:"المكالمات",missed:"الفائتة",searchLabel:"البحث عن صديق أو مكالمة",
@@ -47,9 +47,9 @@
       storageError:"منع المتصفح حفظ سجل المكالمات.",cleared:"تم مسح السجل المحلي.",
       noFriends:"لا أصدقاء محفوظون. تحقّق من QR موقّع قبل الحفظ.",
       noCalls:"لا يوجد سجل لمكالمات مكتملة متحقّق منها؛ لا تُسجَّل إلا الاتصالات الحقيقية.",
-      noMissed:"لا تتوفر إشعارات مكالمات واردة في الخلفية، لذا لا يمكن تحديد الفائتة بعد.",
+      noMissed:"لا تتوفر إشعارات مكالمات واردة في الخلفية، لذا لا يمكن تحديد الفائتة بعد.",callPending:"تم إرسال طلب الاتصال؛ يجب على الهاتف الآخر قبوله.",
       saved:"هوية محفوظة · أعد التحقق في كل جلسة",current:"متصل الآن عبر WebRTC",
-      incoming:"واردة",outgoing:"صادرة",audio:"صوتية",video:"مرئية",temporary:"طرف مؤقت متحقّق منه",
+      incoming:"واردة",outgoing:"صادرة",audio:"صوتية",video:"مرئية",audioCall:"📞 اتصال صوتي",videoCall:"📹 اتصال مرئي",temporary:"طرف مؤقت متحقّق منه",
       unknown:"طرف متصل",recent:"سجل لمدة 10 دقائق",notOnline:"حالة الاتصال الدائمة غير متاحة"}
   };
   const t=k=>(dict[document.documentElement.lang]||dict.ur)[k]||k;
@@ -171,6 +171,17 @@
        active.name!==t("unknown"))$("ezeroFriendSaveName").value=active.name;
     btn.disabled=!live||savingFriend||!nameOf($("ezeroFriendSaveName").value);
   }
+  function startSavedFriendCall(fp,kind){
+    if(!["audio","video"].includes(kind))return;
+    const api=window.EZERO_TRUSTED_SAVED_CALL;
+    const feature=document.querySelector('[data-modern-select="'+kind+'"]');
+    if(!api?.prepare||!feature){note="notOnline";render();return;}
+    // Keep the existing signed, consent-gated WebRTC path; this click only
+    // prepares the verified friend and forwards the user's deliberate tap.
+    if(!api.prepare(fp,kind)){note="notOnline";render();return;}
+    feature.click();
+    $("ezeroPeopleStatus").textContent=t("callPending");
+  }
   function card(name,small,tag,image){
     const article=el("article","ezero-person-card");
     article.append(avatar(name,image));
@@ -187,6 +198,16 @@
       entries=friends().filter(x=>x.name.toLocaleLowerCase().includes(search)||
         x.fp.includes(search)).map(x=>{
         const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",t("friends"),"");
+        const calls=el("div","ezero-person-call-actions");
+        const audioCall=el("button","ezero-person-audio-call",t("audioCall"));
+        const videoCall=el("button","ezero-person-video-call",t("videoCall"));
+        audioCall.type=videoCall.type="button";
+        audioCall.setAttribute("aria-label",t("audioCall")+" · "+x.name);
+        videoCall.setAttribute("aria-label",t("videoCall")+" · "+x.name);
+        audioCall.addEventListener("click",()=>startSavedFriendCall(x.fp,"audio"));
+        videoCall.addEventListener("click",()=>startSavedFriendCall(x.fp,"video"));
+        calls.append(audioCall,videoCall);
+        item.append(calls);
         const remove=el("button","ezero-friend-remove",sw("remove"));
         remove.type="button";
         remove.addEventListener("click",()=>{
