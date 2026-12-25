@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-trusted-inbox-friend-card-preview-20261225",
+  "main": "src/worker_friend_card_preview_trusted_inbox_20261225.js",
+  "compatibility_date": "2026-11-06",
+  "workers_dev": true,
+  "vars": {
+    "PUBLIC_ORIGIN": "https://PREVIEW_ORIGIN_NOT_SET.invalid"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "TRUSTED_INBOXES",
+        "class_name": "TrustedInbox"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "TrustedInbox"
+      ]
+    }
+  ]
+}
