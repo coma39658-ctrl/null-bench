@@ -220,8 +220,7 @@ function startRingtone(){
           feature.click(); // explicit user's gesture; no automatic media access
         };
       }
-      line.append(name,allow,deny,button(t("audio"),call("audio")),
-        button(t("video"),call("video")));
+      line.append(name,allow,deny); // Call actions are rendered only on the saved-friend card.
       box.append(line);
     }
   }
