@@ -364,6 +364,13 @@
     if(e.detail?.stage==="connected")connected();
     if(["offline","idle","iceNoRoute"].includes(e.detail?.stage))ended();
   });
+  // Refresh the visible list only after the saved-friend event and a verified
+  // read-back from this phone's existing friend store.
+  document.addEventListener("ezero:friend-local-saved",e=>{
+    const fp=e.detail?.fp;
+    if(!validFP(fp))return;
+    if(friends().some(x=>x.fp===fp))render();
+  });
   document.addEventListener("ezero:profile-received",e=>{
     const p=e.detail||{};
     if(active&&p.peerFingerprint===active.fp&&nameOf(p.name)){
