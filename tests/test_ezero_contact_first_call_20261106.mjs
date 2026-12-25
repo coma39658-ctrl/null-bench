@@ -385,8 +385,8 @@ try{
     "Saved contact's video button must create VIDEO not audio invitation");
   assert.equal(await caller.locator("#ezeroOneQrBox").isHidden(),true,
     "Saved friend's direct video call must not show a pairing QR");
-  assert.equal(await caller.locator("#ezeroContactFirstStatus").isVisible(),true,
-    "The call status must appear beside the chosen Call control");
+  assert.equal(await caller.locator("#ezeroPeopleStatus").isVisible(),true,
+    "The saved-friend call status must remain visible in the Friends panel");
   const callerMedia=await caller.evaluate(()=>window.__mediaCalls.at(-1));
   assert.ok(callerMedia?.video&&callerMedia?.audio,
     "Saved-friend video card must explicitly request camera AND mic");
