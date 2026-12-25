@@ -4,8 +4,8 @@ import {chromium} from "playwright";
 const base="http://127.0.0.1:8769/";
 const pagePath="ezero_trusted_friends_staging_20261106.html";
 const publicOrigin="https://coma39658-ctrl.github.io/null-bench/";
-const trustedInbox="wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev";
-const service="wss://ezero-browser-signaling-pilot.coma39658.workers.dev/v1/rooms/";
+const trustedInbox="wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev";
+const service="wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev/v1/rooms/";
 const browser=await chromium.launch({headless:true,
   args:["--no-sandbox","--use-fake-device-for-media-stream",
     "--use-fake-ui-for-media-stream"]});
@@ -96,7 +96,7 @@ async function createPhone(name){
   });
   contexts.push(context);
   await context.routeWebSocket(service+"**",mockSocket);
-  // Deterministic mock for the isolated PR156 Trusted Inbox. It verifies
+  // Deterministic mock for the configured PR261 staging Trusted Inbox. It verifies
   // bilateral trust before relaying an incoming call; no live Worker is touched.
   await context.routeWebSocket(trustedInbox+"/v1/trusted/**",mockTrusted);
   // Preserve the exact allowed public HTTPS Origin while reading candidate
