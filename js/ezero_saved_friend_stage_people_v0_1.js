@@ -175,10 +175,16 @@
     if(!["audio","video"].includes(kind))return;
     const api=window.EZERO_TRUSTED_SAVED_CALL;
     const feature=document.querySelector('[data-modern-select="'+kind+'"]');
-    if(!api?.prepare||!feature){note="notOnline";render();return;}
-    // Keep the existing signed, consent-gated WebRTC path; this click only
-    // prepares the verified friend and forwards the user's deliberate tap.
+    const auto=document.getElementById("ezeroAutoPilot");
+    const autoStart=document.getElementById("ezeroAutoStart");
+    if(!api?.prepare||!feature||!auto||!autoStart||autoStart.disabled){
+      note="notOnline";render();return;
+    }
+    // Match the established contact-first flow: reveal the existing signed
+    // signaling controller before selecting the call mode. Its user-gesture
+    // listener then starts the normal guarded outgoing request.
     if(!api.prepare(fp,kind)){note="notOnline";render();return;}
+    auto.hidden=false;
     feature.click();
     $("ezeroPeopleStatus").textContent=t("callPending");
   }
