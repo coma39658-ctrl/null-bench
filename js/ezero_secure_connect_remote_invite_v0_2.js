@@ -84,7 +84,7 @@
   const locale=()=>String(document.documentElement.lang||"ur").toLowerCase().split("-")[0];
   const word=k=>(labels[locale()]||labels.ur)[k]||k;
   const show=(id,key)=>{const el=$(id);if(el)el.textContent=word(key);};
-  const PUBLIC_LINK=new URL("./c.html",location.href);
+  const PUBLIC_LINK=new URL("./ezero_secure_connect_live_p2p_v0_1.html",location.href);
   const STORAGE="ezero_secure_connect_pending_v0_2";
   const hex=b=>Array.from(b,x=>x.toString(16).padStart(2,"0")).join("");
   const freshId=()=>{const b=new Uint8Array(16);crypto.getRandomValues(b);return hex(b);};
