@@ -81,8 +81,6 @@ while queue:
             for match in pattern.finditer(text):
                 add(source.parent, match.group(1))
     elif ext in {".js", ".mjs"}:
-        for match in JS_IMPORT.finditer(text):
-            add(source.parent, match.group(1))
         if rel == "js/ezero_secure_connect_public_entry_redirect_v0_1.js":
             # Preview-only exception: keep this app page open on its isolated Render host.
             old_guard = 'if(host==="localhost"||host==="127.0.0.1")return;'
