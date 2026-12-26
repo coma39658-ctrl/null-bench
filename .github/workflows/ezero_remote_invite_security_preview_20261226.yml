@@ -1,0 +1,28 @@
+name: E-ZERO Remote Invite Security Contract Preview
+on:
+  push:
+    branches:
+      - ezero-remote-invite-security-tests-preview-20261226
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ezero-remote-invite-security-preview
+  cancel-in-progress: true
+jobs:
+  static-security-contract:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated preview only
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check test syntax
+        run: node --check tests/test_ezero_secure_connect_remote_invite_security_20261226.cjs
+      - name: Run remote invite security contracts
+        run: node tests/test_ezero_secure_connect_remote_invite_security_20261226.cjs
