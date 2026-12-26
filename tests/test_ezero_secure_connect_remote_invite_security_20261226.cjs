@@ -27,7 +27,7 @@ const installClick=bodyOf(invite,'$("installAppButton").addEventListener',"funct
 check("CORE_PRIVATE_KEY_NON_EXTRACTABLE",()=>assert.match(core,/generateKey\(\{name:"ECDSA",namedCurve:"P-256"\},false,/));
 check("CORE_EXPOSES_ONLY_NARROW_PUBLIC_IDENTITY_AND_BOUND_REPLY",()=>{
   assert.match(core,/window\.EZERO_PUBLIC_QR_CORE=Object\.freeze\(\{\s*identity:publicIdentity,verifySignedQr:verify,signBoundReply:signedRemoteReply\s*\}\)/);
-  assert.doesNotMatch(core,/return\s*\{[^}]*keys\s*\}/);
+  assert.match(core,/return Object\.freeze\(\{token:identity\.token,fp:identity\.fp\}\)/, "publicIdentity returns only public token and fingerprint");
 });
 check("REPLY_SIGNATURE_CREATED_ONLY_AFTER_EXPLICIT_ACCEPT",()=>{
   assert.doesNotMatch(incoming,/core\.signBoundReply\s*\(/,"incoming invite signs a reply before the Accept click");
