@@ -12,7 +12,7 @@ const anchor = '<a id="ezeroQwenAssistant" href="./ezero_ai_studio_v0_1.html" ar
 assert.equal((candidate.match(/id="ezeroQwenAssistant"/g) || []).length, 1, 'Qwen entry must exist exactly once');
 assert.ok(candidate.includes(anchor), 'Qwen entry must point to the existing AI Studio');
 const original = execFileSync('git', ['show', baseline + ':' + page], {encoding:'utf8'});
-assert.equal(candidate.replace(anchor + '\n', ''), original,
+assert.equal(candidate.replace('  ' + anchor + '\n', ''), original,
   'Only the single approved Qwen link may differ from a05; calling, QR, CSP and friend code must remain byte-identical');
 assert.ok(fs.existsSync(studio), 'Existing Qwen AI Studio page must be present');
 
