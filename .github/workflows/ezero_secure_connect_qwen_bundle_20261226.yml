@@ -55,7 +55,7 @@ jobs:
                   zf.write(path, path.relative_to(root).as_posix())
           digest = hashlib.sha256(archive.read_bytes()).hexdigest()
           Path("ezero-secure-qwen-preview-20261226.zip.sha256").write_text(
-              f"{digest}  {archive.name}\\n", encoding="ascii"
+              f"{digest}  {archive.name}" + chr(10), encoding="ascii"
           )
           print(f"PREVIEW_ZIP_PASS files={len(files)} bytes={archive.stat().st_size}")
           print(f"SHA256={digest}")
