@@ -8,7 +8,7 @@ const page = 'ezero_secure_connect_communications_v0_3.html';
 const studio = 'ezero_ai_studio_v0_1.html';
 const baseline = 'a05c500531893b5f1b1d94ba4a81d397d0a29742';
 const candidate = fs.readFileSync(page, 'utf8');
-const anchor = '<a id="ezeroQwenAssistant" href="./ezero_ai_studio_v0_1.html" aria-label="موجودہ E-ZERO Qwen AI معاون کھولیں">🤖 E-ZERO AI معاون</a>';
+const anchor = '<a id="ezeroQwenAssistant" href="https://coma39658-ctrl.github.io/null-bench/ezero_ai_studio_v0_1.html" aria-label="موجودہ E-ZERO Qwen AI معاون کھولیں">🤖 E-ZERO AI معاون</a>';
 assert.equal((candidate.match(/id="ezeroQwenAssistant"/g) || []).length, 1, 'Qwen entry must exist exactly once');
 assert.ok(candidate.includes(anchor), 'Qwen entry must point to the existing AI Studio');
 const original = execFileSync('git', ['show', baseline + ':' + page], {encoding:'utf8'});
