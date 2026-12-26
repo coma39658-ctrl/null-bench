@@ -22,7 +22,7 @@ ALLOWED = {
 ATTR = re.compile(r"""(?:src|href|poster|data-src)\s*=\s*["']([^"']+)["']""", re.I)
 CSS_URL = re.compile(r"""url\(\s*["']?([^)"']+)["']?\s*\)""", re.I)
 CSS_IMPORT = re.compile(r"""@import\s+(?:url\()?\s*["']([^"']+)["']""", re.I)
-JS_IMPORT = re.compile(r"""(?:\bimport\s+(?:[^'"]*?\s+from\s+)?|\bimport\s*\(|\bnew\s+URL\s*\()\s*["']([^"']+)["']""")
+JS_IMPORT = re.compile(r"""(?:\\bimport\\s+(?:[^'"]*?\\s+from\\s+)?|\\bimport\\s*\\()\\s*["']([^"']+)["']""")
 seen: set[str] = set()
 queue = list(ENTRY)
 
@@ -83,6 +83,14 @@ while queue:
     elif ext in {".js", ".mjs"}:
         for match in JS_IMPORT.finditer(text):
             add(source.parent, match.group(1))
+        if rel == "js/ezero_secure_connect_public_entry_redirect_v0_1.js":
+            # Preview-only exception: keep this app page open on its isolated Render host.
+            old_guard = 'if(host==="localhost"||host==="127.0.0.1")return;'
+            new_guard = 'if(host==="localhost"||host==="127.0.0.1"||host.endsWith(".onrender.com"))return;'
+            if text.count(old_guard) != 1:
+                raise RuntimeError("Unexpected entry redirect guard; fail closed")
+            text = text.replace(old_guard, new_guard, 1)
+            body = text.encode("utf-8")
     elif ext in {".webmanifest", ".json"}:
         try:
             manifest = json.loads(text)
