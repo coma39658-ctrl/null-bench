@@ -1,0 +1,80 @@
+name: E-ZERO Remote Invite Pages Preview Bundle
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - ezero-remote-invite-security-tests-preview-20261226
+    paths:
+      - 'ezero_secure_connect_live_p2p_v0_1.html'
+      - 'ezero_secure_connect_privacy_v0_2.html'
+      - 'secure-connect.webmanifest'
+      - 'icon-192.png'
+      - 'js/ezero_secure_connect_public_entry_redirect_v0_1.js'
+      - 'js/ezero_secure_connect_public_qr_v0_2.js'
+      - 'js/ezero_secure_connect_remote_invite_v0_2.js'
+      - 'js/ezero_secure_connect_policy_i18n_v0_3.js'
+      - 'js/vendor/ezero-qrcode-generator-mit.js'
+      - 'css/ezero_secure_connect_public_qr_v0_2.css'
+      - '.github/workflows/ezero_remote_invite_pages_bundle_preview_20261226.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout isolated preview branch
+        uses: actions/checkout@v4
+        with:
+          ref: ezero-remote-invite-security-tests-preview-20261226
+
+      - name: Build allowlisted static Pages bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          out=dist_ezero_remote_invite_pages_preview_20261226
+          rm -rf "$out"
+          mkdir -p "$out/js/vendor" "$out/css"
+          cp ezero_secure_connect_live_p2p_v0_1.html "$out/index.html"
+          cp ezero_secure_connect_live_p2p_v0_1.html "$out/ezero_secure_connect_live_p2p_v0_1.html"
+          cp ezero_secure_connect_privacy_v0_2.html "$out/"
+          cp secure-connect.webmanifest "$out/"
+          cp icon-192.png "$out/"
+          cp js/ezero_secure_connect_public_entry_redirect_v0_1.js "$out/js/"
+          cp js/ezero_secure_connect_public_qr_v0_2.js "$out/js/"
+          cp js/ezero_secure_connect_remote_invite_v0_2.js "$out/js/"
+          cp js/ezero_secure_connect_policy_i18n_v0_3.js "$out/js/"
+          cp js/vendor/ezero-qrcode-generator-mit.js "$out/js/vendor/"
+          cp css/ezero_secure_connect_public_qr_v0_2.css "$out/css/"
+          cat > "$out/_headers" <<'EOF'
+          /*
+            X-Robots-Tag: noindex, nofollow
+            Referrer-Policy: no-referrer
+            X-Content-Type-Options: nosniff
+          EOF
+          # The temporary Pages hostname must remain on this isolated entry page.
+          grep -q 'host.endsWith(".pages.dev")' "$out/js/ezero_secure_connect_public_entry_redirect_v0_1.js"
+          grep -q 'new URL("./ezero_secure_connect_live_p2p_v0_1.html",location.href)' "$out/js/ezero_secure_connect_remote_invite_v0_2.js"
+          grep -q 'id="remoteInviteButton"' "$out/index.html"
+          grep -q 'script defer src="./js/ezero_secure_connect_remote_invite_v0_2.js"' "$out/index.html"
+          test -s "$out/js/ezero_secure_connect_public_qr_v0_2.js"
+          test -s "$out/js/vendor/ezero-qrcode-generator-mit.js"
+          test -s "$out/css/ezero_secure_connect_public_qr_v0_2.css"
+          if grep -R -nE 'BEGIN (RSA|EC|OPENSSH) PRIVATE KEY|api[_-]?key[[:space:]]*[:=]' "$out"; then
+            echo "Possible secret detected in static bundle" >&2
+            exit 1
+          fi
+          (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          zip -qr ezero-remote-invite-pages-preview-20261226.zip "$out"
+          sha256sum ezero-remote-invite-pages-preview-20261226.zip | tee ezero-remote-invite-pages-preview-20261226.zip.sha256
+
+      - name: Upload preview ZIP and checksum
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-remote-invite-pages-preview-20261226
+          path: |
+            ezero-remote-invite-pages-preview-20261226.zip
+            ezero-remote-invite-pages-preview-20261226.zip.sha256
+          retention-days: 3
+          if-no-files-found: error
