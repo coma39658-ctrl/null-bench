@@ -22,7 +22,7 @@ ALLOWED = {
 ATTR = re.compile(r"""(?:src|href|poster|data-src)\s*=\s*["']([^"']+)["']""", re.I)
 CSS_URL = re.compile(r"""url\(\s*["']?([^)"']+)["']?\s*\)""", re.I)
 CSS_IMPORT = re.compile(r"""@import\s+(?:url\()?\s*["']([^"']+)["']""", re.I)
-JS_IMPORT = re.compile(r"""(?:\\bimport\\s+(?:[^'"]*?\\s+from\\s+)?|\\bimport\\s*\\()\\s*["']([^"']+)["']""")
+JS_IMPORT = re.compile(r"""(?:\bimport\s+(?:[^'"]*?\s+from\s+)?|\bimport\s*\()\s*["']([^"']+)["']""")
 seen: set[str] = set()
 queue = list(ENTRY)
 
