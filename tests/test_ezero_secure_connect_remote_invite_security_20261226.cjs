@@ -34,15 +34,16 @@ check("REPLY_SIGNATURE_CREATED_ONLY_AFTER_EXPLICIT_ACCEPT",()=>{
   assert.match(accept,/core\.signBoundReply\s*\(/,"Accept handler must create the bound reply after user action");
 });
 check("ACCEPTED_REPLY_CANNOT_BE_SHARED_REPEATEDLY",()=>{
-  assert.match(accept,/received\s*=\s*null/,"successful share must consume the local received state");
-  assert.match(accept,/acceptInviteButton["']?\)?\.hidden\s*=\s*true|\$\(["']acceptInviteButton["']\)\.hidden\s*=\s*true/);
+  assert.match(accept,/received\.accepted\s*=\s*true/,"successful handoff must lock the accepted invite");
+  assert.match(accept,/if\(!received\|\|received\.accepted\)return/,"a second click must be ignored");
+  assert.match(accept,/button\.hidden\s*=\s*true/,"hide Accept after share/copy/fallback handoff");
 });
 check("CANCELLED_SHARE_HAS_EXPLICIT_NON_SUCCESS_STATUS",()=>{
   for(const [name,body] of [["invite",remoteClick],["reply",accept],["app",appClick]])
     assert.match(body,/cancelled/,"missing explicit cancellation handling for "+name);
 });
 check("REGIONAL_LOCALES_NORMALIZE_TO_BASE_LANGUAGE",()=>{
-  assert.match(invite,/document\.documentElement\.lang\.split\(["']-["']\)\[0\]/,
+  assert.match(invite,/document\.documentElement\.lang\|\|["']ur["']\)\.toLowerCase\(\)\.split\(["']-["']\)/,
     "ur-PK/en-US/ar-SA must map to ur/en/ar");
 });
 check("PWA_INSTALL_PROMPT_IS_AWAITED",()=>{
