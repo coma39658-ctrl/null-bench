@@ -65,7 +65,7 @@ jobs:
             echo "Possible secret detected in static bundle" >&2
             exit 1
           fi
-          (cd "$out" && find . -type f -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
+          (cd "$out" && find . -type f ! -name SHA256SUMS.txt -print0 | sort -z | xargs -0 sha256sum > SHA256SUMS.txt)
           (cd "$out" && zip -qr "../ezero-remote-invite-pages-preview-20261226.zip" .)
           sha256sum ezero-remote-invite-pages-preview-20261226.zip | tee ezero-remote-invite-pages-preview-20261226.zip.sha256
 
