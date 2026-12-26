@@ -7,7 +7,9 @@ on:
       - 'ezero_ai_studio_v0_1.html'
       - 'css/**'
       - 'js/**'
+      - 'assets/**'
       - '*.webmanifest'
+      - 'scripts/build_ezero_secure_qwen_preview_20261226.py'
       - 'tests/test_ezero_secure_connect_qwen_entry_20261226.cjs'
       - '.github/workflows/ezero_secure_connect_qwen_entry_20261226.yml'
   workflow_dispatch:
@@ -16,7 +18,7 @@ permissions:
 jobs:
   isolated-static-regression:
     runs-on: ubuntu-22.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -25,5 +27,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify only the approved AI entry differs from a05
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify a05 preservation and dependency closure
         run: node tests/test_ezero_secure_connect_qwen_entry_20261226.cjs
