@@ -632,6 +632,55 @@ function audioStub(){
    });
   }
 
+  // The UI must distinguish a durable Block from incomplete local-row cleanup.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await page.goto("http://127.0.0.1:41741/");
+   await page.evaluate(({friends,fp})=>{
+    document.documentElement.lang="en";
+    document.body.innerHTML='<section id="ezeroUnifiedCard"><div class="modern-feature-grid"><button data-modern-select="audio">Audio</button><button data-modern-select="video">Video</button></div></section><section id="ezeroContactFirstDock"></section><section id="ezeroAutoPilot" hidden></section>';
+    localStorage.setItem(friends,JSON.stringify([{fp,name:"UI cleanup friend"}]));
+   },{friends:FRIENDS_KEY,fp:FP_A});
+   await page.addScriptTag({path:FRIEND_STORE});
+   await page.addScriptTag({path:BLOCKLIST});
+   await page.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+   await page.evaluate(friends=>{
+    const nativeStore=window.localStorage;
+    Object.defineProperty(window,"localStorage",{configurable:true,get(){
+     return new Proxy(nativeStore,{get(target,property){
+      if(property==="setItem")return (key,value)=>{
+       if(key===friends)throw new DOMException("friend cleanup quota","QuotaExceededError");
+       return target.setItem(key,value);
+      };
+      const value=Reflect.get(target,property,target);
+      return typeof value==="function"?value.bind(target):value;
+     }});
+    }});
+   },FRIENDS_KEY);
+   await page.addScriptTag({path:ROOT+"/js/ezero_contact_first_call_dock_v0_1.js"});
+   await page.locator("#ezeroFriendListToggle").click();
+   await page.locator("#ezeroFriendSideList button").filter({hasText:"UI cleanup friend"}).click();
+   await page.locator("#ezeroBlockSelectedFriend").click();
+   await page.waitForFunction(()=>document.getElementById("ezeroContactFirstStatus")?.textContent.includes("Friend blocked"));
+   const result=await page.evaluate(({friends,fp})=>({
+    status:document.getElementById("ezeroContactFirstStatus").textContent,
+    selectedName:document.getElementById("ezeroSelectedFriendName").textContent,
+    friendOptions:document.querySelectorAll("#ezeroFriendSideList [data-friend-fp]").length,
+    blockedRows:document.querySelectorAll("#ezeroBlockedIdentities .ezero-blocked-row").length,
+    access:window.EZERO_FRIEND_ACCESS.access(fp),
+    savedFriends:JSON.parse(localStorage.getItem(friends)||"[]")
+   }),{friends:FRIENDS_KEY,fp:FP_A});
+   check("UI explains durable Block when local friend cleanup fails",()=>{
+    assert.equal(result.status,"Friend blocked, but local saved-record cleanup is incomplete.");
+    assert.equal(result.access,"BLOCKED");
+    assert.equal(result.selectedName,"No friend selected");
+    assert.equal(result.friendOptions,0);
+    assert.equal(result.blockedRows,1);
+    assert.ok(result.savedFriends.some(row=>row.fp===FP_A));
+   });
+  }
+
   // Deterministic same-fingerprint Block/Unblock race. Hold the shared lock,
   // queue both mutations in a known order from another tab, then release it.
   // The final durable state must match the serialized order.
