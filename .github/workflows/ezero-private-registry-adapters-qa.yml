@@ -7,10 +7,13 @@ on:
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
+      - "signaling/cloudflare/src/android_enrollment_private_registry_v1.js"
+      - "signaling/cloudflare/wrangler.android-enrollment-private-registry-v1.jsonc"
       - "signaling/cloudflare/src/android_enrollment_registry_read_v1.mjs"
       - "signaling/cloudflare/src/identity_installation_binding_state_v1.mjs"
       - "tests/ezero_friendship_registry_binding_resolve_v1.test.mjs"
       - "tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs"
+      - "tests/ezero_android_enrollment_private_service_binding_v1.test.mjs"
       - "tests/ezero_identity_installation_binding_state_v1.test.mjs"
       - "android/PRIVATE_REGISTRY_ADAPTERS_V1.md"
       - ".github/workflows/ezero-private-registry-adapters-qa.yml"
@@ -31,10 +34,13 @@ jobs:
         run: node --test tests/ezero_friendship_registry_binding_resolve_v1.test.mjs
       - name: Test Android enrollment Registry adapter
         run: node --test tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs
+      - name: Test route-less Enrollment Registry Service Binding
+        run: node --test tests/ezero_android_enrollment_private_service_binding_v1.test.mjs
       - name: Test combined identity-installation binding state machine
         run: node --test tests/ezero_identity_installation_binding_state_v1.test.mjs
       - name: Parse isolated Registry Worker bundles without deploying
         working-directory: signaling/cloudflare
         run: |
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-candidate-v1.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-private-registry-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config ../ezero-friendship-registry-v1/wrangler.jsonc
