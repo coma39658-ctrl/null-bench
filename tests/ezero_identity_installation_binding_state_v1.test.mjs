@@ -309,3 +309,147 @@ test("cleanup caps each scan at 100 records", async () => {
   });
   assert.equal(result.deleted, 0);
 });
+
+test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifiedPeer function", async () => {
+  const stores = new Map();
+  const makeRequest = () => ({ result: undefined, onsuccess: null, onerror: null });
+  const indexedDB = {
+    open(name, version) {
+      const request = makeRequest();
+      const db = {
+        objectStoreNames: { contains: key => stores.has(key) },
+        createObjectStore(key) { stores.set(key, new Map()); },
+        transaction(storeName) {
+          const tx = { oncomplete: null, onerror: null, onabort: null, pending: 0, finished: false };
+          const finish = () => {
+            if (!tx.pending && !tx.finished) {
+              tx.finished = true;
+              queueMicrotask(() => tx.oncomplete?.());
+            }
+          };
+          tx.objectStore = key => {
+            const records = stores.get(key);
+            return {
+              get(id) {
+                const req = makeRequest();
+                tx.pending++;
+                queueMicrotask(() => {
+                  req.result = records.get(id);
+                  req.onsuccess?.();
+                  tx.pending--;
+                  finish();
+                });
+                return req;
+              },
+              getAll() {
+                const req = makeRequest();
+                tx.pending++;
+                queueMicrotask(() => {
+                  req.result = [...records.values()];
+                  req.onsuccess?.();
+                  tx.pending--;
+                  finish();
+                });
+                return req;
+              },
+              put(value) {
+                const req = makeRequest();
+                tx.pending++;
+                queueMicrotask(() => {
+                  records.set(value.relationshipId ?? value.id, value);
+                  req.result = value.relationshipId ?? value.id;
+                  req.onsuccess?.();
+                  tx.pending--;
+                  finish();
+                });
+                return req;
+              }
+            };
+          };
+          return tx;
+        },
+        close() {}
+      };
+      queueMicrotask(() => {
+        request.result = db;
+        request.onupgradeneeded?.();
+        request.onsuccess?.();
+      });
+      return request;
+    }
+  };
+  const context = {
+    crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, btoa, atob,
+    indexedDB, isSecureContext: true, location: { origin: "https://coma39658-ctrl.github.io" },
+    Date, JSON, Object, Array, String, Number, RegExp, Error, Promise, Map, queueMicrotask
+  };
+  runInNewContext(trustedFriendsProducerSource, context);
+
+  const localPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const peerPair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const localSpki = spkiBytes(localPair);
+  const peerSpki = spkiBytes(peerPair);
+  const fingerprint = bytes => createHash("sha256").update(bytes).digest("hex")
+    .toUpperCase().match(/.{2}/g).join(":");
+  const local = { fingerprint: fingerprint(localSpki), publicKeySpki: b64(localSpki) };
+  const peer = { fingerprint: fingerprint(peerSpki), publicKeySpki: b64(peerSpki) };
+  context.EZERO_CONNECT_IDENTITY = {
+    async getPublicIdentity() { return local; }
+  };
+  const invitePayload = {
+    origin: context.location.origin,
+    roomId: "V".repeat(32),
+    nonce: "W".repeat(32),
+    issuedAt: NOW - 10_000,
+    expiresAt: NOW + 60_000,
+    inviterFingerprint: local.fingerprint,
+    inviterPublicKeySpki: local.publicKeySpki
+  };
+  const proof = {
+    challenge: b64(Buffer.from("C".repeat(32))),
+    challengeExpiresAt: NOW + 30_000,
+    fingerprint: peer.fingerprint,
+    inviteNonce: invitePayload.nonce,
+    origin: invitePayload.origin,
+    protocol: "E-ZERO-SIGNAL-HELLO-1",
+    publicKeySpki: peer.publicKeySpki,
+    roomId: invitePayload.roomId,
+    role: "guest",
+    v: 1
+  };
+  const canonical = value => value === null || typeof value !== "object"
+    ? JSON.stringify(value)
+    : Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]"
+    : "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  const signature = b64(sign("sha256", Buffer.from(canonical(proof)), {
+    key: peerPair.privateKey, dsaEncoding: "ieee-p1363"
+  }));
+  const args = {
+    invitePayload, peerHandshake: { payload: proof, signature },
+    localRole: "host", peerFingerprint: peer.fingerprint,
+    peerPublicKeySpki: peer.publicKeySpki, displayName: "V2 test peer"
+  };
+
+  const first = await context.EZERO_CONNECT_TRUST.saveVerifiedPeer(args);
+  const participants = [local, peer].map(({ fingerprint: fp, publicKeySpki }) =>
+    ({ fingerprint: fp, publicKeySpki }))
+    .sort((a, b) => a.fingerprint < b.fingerprint ? -1 : a.fingerprint > b.fingerprint ? 1 : 0);
+  const transcript = {
+    v: 2, protocol: "E-ZERO-TRUST-2", purpose: "consented-invite-auto-save",
+    origin: invitePayload.origin, roomId: invitePayload.roomId,
+    inviteNonce: invitePayload.nonce, inviteIssuedAt: invitePayload.issuedAt,
+    inviteExpiresAt: invitePayload.expiresAt,
+    inviterFingerprint: local.fingerprint, participants
+  };
+  const expected = createHash("sha256").update(canonical(transcript), "utf8").digest("hex");
+  assert.equal(first.relationshipId, expected);
+  assert.match(first.relationshipId, /^[a-f0-9]{64}$/);
+  assert.equal(first.remoteFingerprint, peer.fingerprint);
+  assert.equal(first.status, "TRUSTED");
+
+  const second = await context.EZERO_CONNECT_TRUST.saveVerifiedPeer(args);
+  assert.equal(second.relationshipId, expected);
+  assert.equal(second.status, "TRUSTED");
+  assert.equal(second.alreadySaved, true);
+});
+
