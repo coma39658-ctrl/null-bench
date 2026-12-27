@@ -4,10 +4,10 @@ import { generateKeyPairSync, sign, createHash } from "node:crypto";
 import { handleCallerCancellation } from "../signaling/cloudflare/src/call_cancellation_caller_gateway_v1.js";
 
 const origin = "https://ezero-staging.example";
-const callId = "CALL_123456789012345678901234";
-const nonce = "CALL_NONCE_123456789012345678";
+const callId = "CALL_123456789012345678901234567";
+const nonce = "CALL_NONCE_123456789012345678901";
 const relationshipId = "a".repeat(64);
-const installationId = "INSTALLATION_123456789012345";
+const installationId = "I1234567890123456789012345678901";
 const secret = "staging-only-internal-secret-32-chars";
 
 function canonical(value) {
@@ -37,7 +37,7 @@ function fixture(now = 1_800_000_000_000) {
     v: 1, protocol: "E-ZERO-SAVED-FRIEND-CALL-CANCEL-1", origin,
     relationshipId, callerFingerprint, recipientFingerprint, callId, nonce,
     mode: "audio", expiresAt: invitePayload.expiresAt, installationId,
-    issuedAt: now, cancelNonce: "CANCEL_NONCE_1234567890123456"
+    issuedAt: now, cancelNonce: "CANCEL_NONCE_1234567890123456789"
   };
   const cancelSignature = sign("sha256", Buffer.from(canonical(cancelPayload)), {
     key: pair.privateKey, dsaEncoding: "ieee-p1363"
@@ -80,7 +80,7 @@ test("valid caller signature reauthorizes exact saved-friend invite and forwards
   const f = fixture();
   const response = await handleCallerCancellation(f.request(), f.env, { now: f.now });
   assert.equal(response.status, 200);
-  assert.deepEqual(await response.json(), { status: "CANCELLED", callId, wakeStatus: "SENT" });
+  const publicResult = await response.json();\n  assert.deepEqual(publicResult, { status: "CANCELLED", callId, wakeStatus: "SENT" });
   assert.equal(f.calls.registry.length, 1);
   assert.equal(f.calls.registry[0].url, "https://friendship.internal/v1/authorize-call");
   assert.equal(f.calls.registry[0].init.headers.Origin, origin);
@@ -94,7 +94,7 @@ test("valid caller signature reauthorizes exact saved-friend invite and forwards
     protocol: "EZERO-OFFLINE-CALL-CANCEL-1", callId, nonce,
     callerFingerprint: f.callerFingerprint, relationshipId, installationId
   });
-  assert.equal((await response.clone().text()).includes(secret), false);
+  assert.equal(JSON.stringify(publicResult).includes(secret), false);
 });
 
 test("tampered cancellation signature is rejected before registry or coordinator access", async () => {
@@ -109,7 +109,7 @@ test("tampered cancellation signature is rejected before registry or coordinator
 
 test("cancellation proof cannot be moved to another installation", async () => {
   const f = fixture();
-  f.body.installationId = "OTHER_INSTALLATION_12345678901";
+  f.body.installationId = "O1234567890123456789012345678901";
   const response = await handleCallerCancellation(f.request(), f.env, { now: f.now });
   assert.equal(response.status, 403);
   assert.equal(f.calls.coordinator.length, 0);
