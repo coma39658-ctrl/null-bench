@@ -393,8 +393,12 @@ test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifie
     .toUpperCase().match(/.{2}/g).join(":");
   const local = { fingerprint: fingerprint(localSpki), publicKeySpki: b64(localSpki) };
   const peer = { fingerprint: fingerprint(peerSpki), publicKeySpki: b64(peerSpki) };
+  const intoContext = value => runInNewContext(
+    "JSON.parse(" + JSON.stringify(JSON.stringify(value)) + ")", context
+  );
+  const localInContext = intoContext(local);
   context.EZERO_CONNECT_IDENTITY = {
-    async getPublicIdentity() { return local; }
+    async getPublicIdentity() { return localInContext; }
   };
   const invitePayload = {
     origin: context.location.origin,
@@ -424,8 +428,9 @@ test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifie
   const signature = b64(sign("sha256", Buffer.from(canonical(proof)), {
     key: peerPair.privateKey, dsaEncoding: "ieee-p1363"
   }));
+  const proofInContext = intoContext(proof);
   const args = {
-    invitePayload, peerHandshake: { payload: proof, signature },
+    invitePayload, peerHandshake: { payload: proofInContext, signature },
     localRole: "host", peerFingerprint: peer.fingerprint,
     peerPublicKeySpki: peer.publicKeySpki, displayName: "V2 test peer"
   };
