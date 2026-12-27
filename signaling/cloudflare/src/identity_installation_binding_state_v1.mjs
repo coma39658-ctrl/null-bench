@@ -101,6 +101,11 @@ async function resolveAuthorities(env, fields) {
   };
 }
 function storageKey(prefix, id) { return prefix + ":" + id; }
+function sameBytes(left, right) {
+  if (left.length !== right.length) return false;
+  for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
+  return true;
+}
 
 /**
  * Staging-only state machine. The caller must be a private, non-public Worker
@@ -153,7 +158,7 @@ export async function completeIdentityInstallationBinding({ env, storage, reques
     return current;
   });
   if (!saved || saved.statement.expiresAt !== request.statement.expiresAt ||
-      canonicalBindingV1(saved.statement).toString() !== canonicalBindingV1(request.statement).toString()) {
+      !sameBytes(canonicalBindingV1(saved.statement), canonicalBindingV1(request.statement))) {
     throw new Error("BINDING_CHALLENGE_UNKNOWN_USED_OR_MISMATCHED");
   }
   if (Number(saved.statement.expiresAt) <= now || now - saved.issuedAt > 60_000) {
