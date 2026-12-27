@@ -423,6 +423,7 @@
     return Object.freeze({
       protocol:"E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1",
       signerLegacyFingerprint:local.fingerprint,
+      signerLegacyPublicKeySpki:local.spki,
       signerV2Fingerprint:localV2.fingerprint,
       statementHash:await sha256(bytes),
       signature:toB64(signature)
