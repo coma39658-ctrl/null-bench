@@ -77,9 +77,9 @@ Remaining Registry integration work is still real: PR #235 adds only the call-au
 
 ## Additional enrollment identity gap found in PR #231
 
-The current Android enrollment candidate and client use `device_fp` (SHA-256 of the Android Keystore SPKI) and `root_fp`. The enrollment record stores `root_fp`, `device_spki`, enrollment time and active/revoked state. The Android QR request/approval and FCM token registration also use `device_fp`.
+The current Android enrollment candidate and client continue to use `device_fp` (SHA-256 of the Android Keystore SPKI) and `root_fp` for cryptographic enrollment and FCM token registration. The enrollment record now additionally stores the server-generated opaque `installationId`, while Android validates and persists that ID only after the Worker confirms successful enrollment.
 
-They do **not** currently issue or persist the separate opaque `installationId` expected by the QR handoff and this state machine, and the candidate has no private lookup endpoint that returns an installation record by that ID. Do not silently substitute `device_fp` for `installationId`: they are different identifiers with different semantics.
+The candidate still has no private lookup endpoint or service binding that returns an installation record by `installationId`. Do not silently substitute `device_fp` for `installationId`: they are different identifiers with different semantics.
 
 ### Private Registry lookup contract
 
