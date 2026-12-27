@@ -1,0 +1,13 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-identity-installation-binding-public-staging-v1",
+  "main": "src/identity_installation_binding_public_staging_worker_v1.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "services": [
+    {
+      "binding": "IDENTITY_INSTALLATION_BINDING",
+      "service": "ezero-identity-installation-binding-private-v1"
+    }
+  ]
+}
