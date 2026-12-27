@@ -26,3 +26,8 @@ Status: PRIVATE STAGING CONTRACT — NOT DEPLOYED OR CONNECTED TO THE BROWSER CA
 - These tests do not prove a deployed Worker, live Service Binding, browser call-controller integration, or physical Android notification dismissal.
 - Caller cancellation is not complete end-to-end until the existing caller-side call controller invokes this private endpoint and the recipient device receives a signed cancel wake to stop native ringing.
 - No deployment, secret provisioning, merge, or production change is authorized by this staging work.
+
+
+## Later staging follow-up (2026-12-27)
+
+A separate isolated branch adds the signed FCM cancellation stop-wake described in `ANDROID_SIGNED_CALL_CANCEL_WAKE_V1.md`. This does not change the original status of this backend-only PR. The caller/browser controller is still not connected to the private cancellation route, and no live FCM or physical-device proof is claimed.

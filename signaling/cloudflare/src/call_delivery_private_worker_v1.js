@@ -1,5 +1,5 @@
 import { EzeroOfflineCallQueue } from "./offline_call_queue_do_v1.mjs";
-import { sendSignedCallWake } from "./fcm_call_wake_sender_v1.js";
+import { sendSignedCallWake, sendSignedCallCancel } from "./fcm_call_wake_sender_v1.js";
 
 export { EzeroOfflineCallQueue };
 
@@ -150,7 +150,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
   }
 }
 
-export async function cancelPendingCall(request,env){
+export async function cancelPendingCall(request,env,{now=Date.now(),fetchImpl=fetch,sendCancelWake=sendSignedCallCancel}={}){
   const url=new URL(request.url);
   if(url.pathname!=="/internal/v1/calls/cancel")return json({error:"NOT_FOUND"},404);
   if(request.method!=="POST"||request.headers.has("Origin")||
@@ -167,11 +167,12 @@ export async function cancelPendingCall(request,env){
     return json({error:"CALL_CANCEL_REQUEST_INVALID"},400);
   if(!env.CALL_QUEUE?.idFromName||typeof env.CALL_QUEUE.get!=="function")
     return json({error:"CALL_QUEUE_UNAVAILABLE"},503);
+  if(!env.ENROLLMENT_REGISTRY?.fetch)return json({error:"ENROLLMENT_REGISTRY_UNAVAILABLE"},503);
   const queueSecret=env.INTERNAL_QUEUE_SECRET||"";
   if(queueSecret.length<32)return json({error:"CALL_QUEUE_SECRET_UNAVAILABLE"},503);
   try{
     const id=env.CALL_QUEUE.idFromName(body.installationId);
-    return await env.CALL_QUEUE.get(id).fetch("https://queue.internal/internal/v1/cancel",{
+    const queueResponse=await env.CALL_QUEUE.get(id).fetch("https://queue.internal/internal/v1/cancel",{
       method:"POST",
       headers:{"Content-Type":"application/json","X-EZERO-Queue-Internal":queueSecret},
       body:JSON.stringify({
@@ -179,6 +180,52 @@ export async function cancelPendingCall(request,env){
         callerFingerprint:body.callerFingerprint,relationshipId:body.relationshipId
       })
     });
+    const cancelled=await queueResponse.json().catch(()=>null);
+    if(!queueResponse.ok||cancelled?.status!=="CANCELLED"){
+      return json(cancelled||{error:"CALL_QUEUE_CANCEL_FAILED"},queueResponse.status||503);
+    }
+    if(cancelled.callId!==body.callId||cancelled.installationId!==body.installationId||
+       typeof cancelled.callNonce!=="string"||
+       typeof cancelled.installationFingerprint!=="string"||
+       !FP.test(cancelled.installationFingerprint)) {
+      return json({status:"CANCELLED",callId:body.callId,wakeStatus:"FAILED",
+        error:"CANCEL_RECIPIENT_BINDING_INVALID"},503);
+    }
+
+    // Resolve the current token only after the queue has atomically cancelled this exact call.
+    const installationFingerprint=cancelled.installationFingerprint.replaceAll(":","").toLowerCase();
+    const enrollmentResponse=await env.ENROLLMENT_REGISTRY.fetch(
+      "https://enrollment.internal/internal/v1/installations/push-token/resolve",{
+        method:"POST",
+        headers:{"Content-Type":"application/json",
+          "X-EZERO-Registry-Internal":env.ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET||""},
+        body:JSON.stringify({
+          protocol:"EZERO-ANDROID-PUSH-TOKEN-RESOLVE-1",
+          installationId:body.installationId,
+          installationFingerprint
+        })
+      });
+    const enrolled=await enrollmentResponse.json().catch(()=>null);
+    if(!enrollmentResponse.ok||enrolled?.active!==true||
+       enrolled.installationId!==body.installationId||
+       enrolled.installationFingerprint!==installationFingerprint||
+       typeof enrolled.fcmToken!=="string") {
+      return json({status:"CANCELLED",callId:body.callId,wakeStatus:"FAILED",
+        error:"CANCEL_PUSH_TOKEN_UNAVAILABLE"},503);
+    }
+
+    const random=crypto.getRandomValues(new Uint8Array(24));
+    const cancelNonce=Array.from(random,b=>b.toString(16).padStart(2,"0")).join("");
+    try{
+      await sendCancelWake(env,{
+        callId:body.callId,callNonce:cancelled.callNonce,
+        cancelledAt:now,cancelNonce,fcmToken:enrolled.fcmToken
+      },{now,fetchImpl});
+      return json({status:"CANCELLED",callId:body.callId,wakeStatus:"SENT"});
+    }catch(_){
+      return json({status:"CANCELLED",callId:body.callId,wakeStatus:"FAILED",
+        error:"FCM_CANCEL_WAKE_NOT_CONFIRMED"},503);
+    }
   }catch(_){return json({error:"CALL_QUEUE_UNAVAILABLE"},503);}
 }
 

@@ -68,6 +68,47 @@ export function canonicalCallWake({ callId, mode, expiresAt, nonce }) {
   );
 }
 
+export function canonicalCallCancel({ callId, callNonce, cancelledAt, cancelNonce }) {
+  if (!CALL_ID.test(callId || "")) throw new Error("CALL_CANCEL_ID_INVALID");
+  if (!NONCE.test(callNonce || "")) throw new Error("CALL_CANCEL_CALL_NONCE_INVALID");
+  if (!Number.isSafeInteger(cancelledAt) || cancelledAt <= 0) throw new Error("CALL_CANCEL_TIME_INVALID");
+  if (!NONCE.test(cancelNonce || "")) throw new Error("CALL_CANCEL_NONCE_INVALID");
+  return encoder.encode(
+    "EZERO_CALL_CANCEL_V1\n" +
+    "cancel_v=1\n" +
+    `call_id=${callId}\n` +
+    `call_nonce=${callNonce}\n` +
+    `cancelled_at=${cancelledAt}\n` +
+    `cancel_nonce=${cancelNonce}\n`
+  );
+}
+
+export async function createSignedCallCancel(env, input, now = Date.now()) {
+  const { callId, callNonce, cancelledAt, cancelNonce } = input || {};
+  if (!Number.isSafeInteger(cancelledAt) || cancelledAt <= 0 ||
+      cancelledAt > now + 5_000 || now - cancelledAt > 120_000) {
+    throw new Error("CALL_CANCEL_TIME_OUT_OF_RANGE");
+  }
+  const canonical = canonicalCallCancel({ callId, callNonce, cancelledAt, cancelNonce });
+  const encodedKey = env?.CALL_WAKE_SIGNING_PRIVATE_KEY_PKCS8_BASE64URL;
+  if (!encodedKey) throw new Error("CALL_WAKE_SIGNING_KEY_NOT_CONFIGURED");
+  const key = await crypto.subtle.importKey(
+    "pkcs8", decodeBase64url(encodedKey),
+    { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]
+  );
+  const rawSignature = new Uint8Array(await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, key, canonical
+  ));
+  return {
+    cancel_v: "1",
+    call_id: callId,
+    call_nonce: callNonce,
+    cancelled_at: String(cancelledAt),
+    cancel_nonce: cancelNonce,
+    server_sig: base64url(p1363ToDer(rawSignature))
+  };
+}
+
 export async function createSignedCallWake(env, input, now = Date.now()) {
   const { callId, mode, expiresAt, nonce } = input || {};
   if (!Number.isSafeInteger(expiresAt) || expiresAt <= now || expiresAt - now > 120_000) {
@@ -178,4 +219,50 @@ export async function sendSignedCallWake(env, input, options = {}) {
     throw new Error("FCM_SEND_RESPONSE_INVALID");
   }
   return { messageName: result.name, expiresAt: Number(wake.expires_at) };
+}
+
+/** Send a signed stop-wake to the exact enrolled recipient installation. */
+export async function sendSignedCallCancel(env, input, options = {}) {
+  const now = options.now ?? Date.now();
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const serviceAccountText = env?.FCM_SERVICE_ACCOUNT_JSON;
+  if (typeof serviceAccountText !== "string" || !serviceAccountText) {
+    throw new Error("FCM_SERVICE_ACCOUNT_NOT_CONFIGURED");
+  }
+  let serviceAccount;
+  try { serviceAccount = JSON.parse(serviceAccountText); }
+  catch (_) { throw new Error("FCM_SERVICE_ACCOUNT_INVALID"); }
+  if (typeof serviceAccount.project_id !== "string" ||
+      !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(serviceAccount.project_id) ||
+      typeof serviceAccount.client_email !== "string" ||
+      !/^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$/.test(serviceAccount.client_email) ||
+      typeof serviceAccount.private_key !== "string") {
+    throw new Error("FCM_SERVICE_ACCOUNT_INVALID");
+  }
+  if (typeof input?.fcmToken !== "string" || input.fcmToken.length < 20 ||
+      input.fcmToken.length > 4096) throw new Error("FCM_TOKEN_INVALID");
+
+  const cancel = await createSignedCallCancel(env, input, now);
+  const accessToken = await createGoogleAccessToken(serviceAccount, fetchImpl, now);
+  const endpoint = `https://fcm.googleapis.com/v1/projects/${serviceAccount.project_id}/messages:send`;
+  const response = await fetchImpl(endpoint, {
+    method: "POST",
+    headers: {
+      "Authorization": `Bearer ${accessToken}`,
+      "Content-Type": "application/json; charset=utf-8"
+    },
+    body: JSON.stringify({
+      message: {
+        token: input.fcmToken,
+        data: cancel,
+        android: { priority: "HIGH", ttl: "120s" }
+      }
+    })
+  });
+  if (!response.ok) throw new Error("FCM_CANCEL_SEND_FAILED");
+  const result = await response.json();
+  if (typeof result.name !== "string" || !result.name) {
+    throw new Error("FCM_CANCEL_RESPONSE_INVALID");
+  }
+  return { messageName: result.name, cancelledAt: Number(cancel.cancelled_at) };
 }

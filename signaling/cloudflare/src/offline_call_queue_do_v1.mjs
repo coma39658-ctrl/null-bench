@@ -116,6 +116,15 @@ export class EzeroOfflineCallQueue {
               pending.relationshipId !== body.relationshipId) {
             return json({ error: "CALL_CANCEL_BINDING_MISMATCH" }, 403);
           }
+          if (pending.status === "CANCELLED") {
+            // Idempotent cancellation permits a trusted coordinator to retry the
+            // signed FCM stop-wake if the first provider request failed.
+            return json({
+              status: "CANCELLED", callId: pending.callId, callNonce: pending.nonce,
+              installationId: pending.installationId,
+              installationFingerprint: pending.recipientInstallationFingerprint
+            });
+          }
           if (pending.status !== "PENDING") {
             return json({ error: "CALL_NOT_CANCELLABLE", status: pending.status }, 409);
           }
@@ -139,7 +148,11 @@ export class EzeroOfflineCallQueue {
           if (item) { item.status = "CANCELLED"; item.cancelledAt = now; }
           await this.ctx.storage.put("missedCalls", history);
           await this.ctx.storage.deleteAlarm();
-          return json({ status: "CANCELLED", callId: pending.callId });
+          return json({
+            status: "CANCELLED", callId: pending.callId, callNonce: pending.nonce,
+            installationId: pending.installationId,
+            installationFingerprint: pending.recipientInstallationFingerprint
+          });
         }
 
         if (url.pathname === "/internal/v1/create") {
