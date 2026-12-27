@@ -70,6 +70,11 @@ test("Stable pair ledger is independent of V2 relationship ID and enforces monot
   assert.match(source, /LEGACY_ACCESS_SEQUENCE_REPLAY/);
 });
 
+test("Persisted Block state must match the currently active cross-certified V2 participant keys", () => {
+  assert.match(source, /callerAccess\.actorV2Fingerprint !== callerMap\.v2Fingerprint/);
+  assert.match(source, /recipientAccess\.actorV2Fingerprint !== recipientMap\.v2Fingerprint/);
+});
+
 test("Legacy authorization reads stable pair state and fails closed if the pair namespace is unavailable", () => {
   assert.match(source, /LEGACY_PAIR_LEDGER_UNAVAILABLE/);
   assert.match(source, /LEGACY_FRIEND_ACCESS_STATE_UNKNOWN/);
