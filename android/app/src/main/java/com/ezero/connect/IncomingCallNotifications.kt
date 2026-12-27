@@ -34,6 +34,7 @@ object IncomingCallNotifications {
 
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         ensureChannel(manager)
+        if (!canPostToChannel(notifications, manager, CHANNEL_ID)) return false
 
         val person = Person.Builder().setName(callerAlias).setImportant(true).build()
         val accept = actionPendingIntent(context, CallActionReceiver.ACTION_ACCEPT, callId, 1, wakeData)
@@ -97,6 +98,7 @@ object IncomingCallNotifications {
             }
             manager.createNotificationChannel(channel)
         }
+        if (!canPostToChannel(notifications, manager, MISSED_CHANNEL_ID)) return false
         val content = PendingIntent.getActivity(
             context, 4,
             Intent(context, MainActivity::class.java).apply {
@@ -128,6 +130,19 @@ object IncomingCallNotifications {
 
     fun cancel(context: Context, callId: String) {
         NotificationManagerCompat.from(context).cancel(notificationId(callId))
+    }
+
+    private fun canPostToChannel(
+        notifications: NotificationManagerCompat,
+        manager: NotificationManager,
+        channelId: String
+    ): Boolean {
+        if (!notifications.areNotificationsEnabled()) return false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = manager.getNotificationChannel(channelId) ?: return false
+            if (channel.importance == NotificationManager.IMPORTANCE_NONE) return false
+        }
+        return true
     }
 
     private fun ensureChannel(manager: NotificationManager) {
