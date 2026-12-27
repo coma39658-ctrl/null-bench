@@ -149,12 +149,14 @@ call_html = call_html.replace(pr156_ws, "", 1)
 # Permit only the isolated signed-inbox Worker on the Cloudflare Pages preview CSP.
 old_inbox = "wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev"
 legacy_inbox = "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev"
+source_inbox = "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
 new_inbox = "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev"
-if call_html.count(old_inbox) != 1 or call_html.count(legacy_inbox) != 1 or call_html.count(new_inbox) != 1:
+if call_html.count(old_inbox) != 1 or call_html.count(legacy_inbox) != 1 or call_html.count(source_inbox) != 1:
     raise RuntimeError("Unexpected PR261 inbox CSP: fail closed")
-# Remove the retired generic and PR156 inbox origins from this PR311-only preview.
+# Remove retired endpoints and replace the PR261 Render-only endpoint with this isolated Pages Worker.
 call_html = call_html.replace(old_inbox, "", 1)
 call_html = call_html.replace(legacy_inbox, "", 1)
+call_html = call_html.replace(source_inbox, new_inbox, 1)
 
 # Existing scripts and media engine are not changed; only the preview copies
 # of navigation, page metadata and incompatible inbox configuration differ.
