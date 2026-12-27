@@ -7,6 +7,7 @@ on:
       - ezero-offline-call-fcm-integration-staging-20261227
       - ezero-offline-call-queue-fcm-coordinator-staging-20261227
       - ezero-android-call-claim-missed-sync-staging-20261227
+      - ezero-native-call-lifecycle-cancel-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -68,7 +69,7 @@ jobs:
         run: node --test tests/ezero_android_enrollment_push_token_read_v1.test.mjs
       - name: Test private call delivery coordinator
         run: node --test tests/ezero_private_call_delivery_coordinator_v1.test.mjs
-      - name: Test authenticated Queue claim, reject and missed-call sync
+      - name: Test authenticated Queue claim, reject, cancellation and missed-call sync
         run: node --test tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs
       - name: Test Android call recipient gateway
         run: node --test tests/ezero_android_call_recipient_gateway_v1.test.mjs
