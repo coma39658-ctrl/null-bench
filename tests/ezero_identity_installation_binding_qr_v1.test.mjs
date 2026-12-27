@@ -37,6 +37,7 @@ test("device and approval QR reject non-canonical installation ID lengths", () =
   assert.throws(() => encodeBindingIdentityApprovalQr({ statement: malformed, identitySignature, now: NOW }), /BINDING_QR_STATEMENT_INVALID/);
 });
 
+test("device QR rejects extra fields, malformed fingerprints and wrong protocol prefix", () => {
   const valid = encodeBindingDeviceQr({ installationId, installationFingerprint });
   const raw = Buffer.from(valid.slice("EZERO-BIND-DEVICE1.".length), "base64url").toString("utf8");
   const extra = "EZERO-BIND-DEVICE1." + Buffer.from(JSON.stringify({
