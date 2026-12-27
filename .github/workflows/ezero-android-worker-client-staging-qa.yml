@@ -118,12 +118,16 @@ jobs:
           STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL: ${{ secrets.STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL }}
         run: |
           set -euo pipefail
+          missing=()
           for name in STAGING_GOOGLE_SERVICES_JSON_BASE64 STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT STAGING_ANDROID_CALL_GATEWAY_ENDPOINT STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL; do
             if [ -z "${!name}" ]; then
-              echo "::error::Required staging incoming-call configuration is missing: ${name}. No FCM-ready APK will be assembled."
-              exit 1
+              missing+=("${name}")
             fi
           done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Missing required staging incoming-call configuration: %s. No FCM-ready APK will be assembled.\n' "${missing[*]}"
+            exit 1
+          fi
           for name in STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT STAGING_ANDROID_CALL_GATEWAY_ENDPOINT; do
             if ! [[ "${!name}" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$ ]]; then
               echo "::error::${name} must be an exact HTTPS workers.dev origin."
