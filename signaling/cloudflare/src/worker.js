@@ -1,4 +1,5 @@
 import { handleCallerPendingCall } from "./call_pending_caller_gateway_v1.js";
+import { handleIdentityInstallationBindingGateway } from "./identity_installation_binding_caller_gateway_v1.js";
 import { handleCallerCancellation } from "./call_cancellation_caller_gateway_v1.js";
 /* E-ZERO isolated WebRTC signaling pilot — NO media/chat storage.
  * Cloudflare Workers + one hibernatable Durable Object per random room.
@@ -40,6 +41,9 @@ export default {
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
     if (u.pathname === "/v1/calls/cancel") return handleCallerCancellation(request, env);
     if (u.pathname === "/v1/calls/pending") return handleCallerPendingCall(request, env);
+    if (u.pathname === "/v1/identity-installation-binding/challenge" ||
+        u.pathname === "/v1/identity-installation-binding/complete")
+      return handleIdentityInstallationBindingGateway(request, env);
     if(request.method === "GET" && u.pathname === "/v1/health") {
       return new Response(json({status:"ok",version:"0.1",purpose:"signaling-only"}),
         {status:200,headers:{...headers,"Content-Type":"application/json"}});

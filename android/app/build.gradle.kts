@@ -5,6 +5,8 @@ plugins {
 
 val configuredEnrollmentWorkerEndpoint = providers.gradleProperty("ezeroAndroidEnrollmentWorkerEndpoint")
     .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
+val configuredIdentityBindingEndpoint = providers.gradleProperty("ezeroAndroidIdentityBindingEndpoint")
+    .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
 val configuredCallGatewayEndpoint = providers.gradleProperty("ezeroAndroidCallGatewayEndpoint")
     .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
 val configuredCallWakePublicKey = providers.gradleProperty("ezeroCallWakePublicKeySpkiBase64")
@@ -31,6 +33,7 @@ android {
         versionName = "0.1.0-staging"
         buildConfigField("String", "ANDROID_ENROLLMENT_WORKER_ENDPOINT", "\"${configuredEnrollmentWorkerEndpoint}\"")
         buildConfigField("String", "ANDROID_CALL_GATEWAY_ENDPOINT", "\"${configuredCallGatewayEndpoint}\"")
+        buildConfigField("String", "ANDROID_IDENTITY_BINDING_ENDPOINT", "\"${configuredIdentityBindingEndpoint}\"")
         buildConfigField("String", "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64", "\"${configuredCallWakePublicKey}\"")
     }
 
@@ -55,4 +58,5 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }

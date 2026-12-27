@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ur" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#103b2d">
+<meta name="referrer" content="no-referrer">
+<title>E-ZERO — Android محفوظ رابطہ (Staging)</title>
+<style>
+:root{color-scheme:light;font-family:system-ui,"Noto Naskh Arabic",sans-serif;background:#f4f7f5;color:#17352b}
+body{margin:0;padding:18px;max-width:620px;margin-inline:auto}
+main{background:white;border:1px solid #dce7e0;border-radius:18px;padding:18px;box-shadow:0 8px 28px #17352b10}
+h1{font-size:1.35rem;margin:0 0 8px}p{line-height:1.7}
+label{display:block;margin:14px 0 6px;font-weight:600}
+select,textarea,button{font:inherit;width:100%;box-sizing:border-box;border-radius:10px;padding:12px;border:1px solid #b9c9c0;background:white;color:inherit}
+button{background:#155b42;color:white;border:0;font-weight:700;margin-top:10px}
+button:disabled{opacity:.45}
+small{color:#536b60}
+#camera{width:100%;max-height:280px;background:#111;border-radius:12px;margin-top:10px;display:none}
+#approval{display:none;text-align:center;margin-top:18px}
+#approval img{max-width:100%;height:auto}
+#status{white-space:pre-wrap;background:#eef5f0;padding:12px;border-radius:10px;margin-top:14px}
+.notice{font-size:.9rem;color:#455d52}
+</style>
+</head>
+<body>
+<main>
+<h1>E-ZERO — Android محفوظ رابطہ</h1>
+<p class="notice">یہ الگ Staging صفحہ ہے۔ موجودہ a05 کالنگ صفحہ، دوستوں کی فہرست اور WebRTC کو تبدیل نہیں کرتا۔</p>
+<label for="friend">موجودہ محفوظ دوست منتخب کریں</label>
+<select id="friend"><option value="">دوستوں کی فہرست لوڈ ہو رہی ہے…</option></select>
+<button id="refresh">دوستوں کی فہرست تازہ کریں</button>
+<p>Android ایپ میں “Link this phone to a saved friend” دبائیں۔ وہاں دکھایا گیا Device QR یہاں کیمرے سے اسکین کریں۔</p>
+<button id="scan">کیمرہ کھولیں اور Device QR اسکین کریں</button>
+<video id="camera" playsinline muted></video>
+<label for="manual">یا QR متن یہاں پیسٹ کریں</label>
+<textarea id="manual" rows="3" dir="ltr" placeholder="EZERO-BIND-DEVICE1.…"></textarea>
+<label><input id="consent" type="checkbox"> میں منتخب محفوظ دوست کے ساتھ اسی Android فون کو جوڑنے کی واضح اجازت دیتا/دیتی ہوں۔</label>
+<button id="approve" disabled>اجازت دیں اور Approval QR بنائیں</button>
+<div id="approval">
+<h2>Android پر واپس اسکین کریں</h2>
+<div id="qr"></div>
+<p class="notice">یہ QR صرف 60 سیکنڈ کے اندر استعمال کریں۔ نجی key اس QR میں شامل نہیں۔</p>
+</div>
+<div id="status" role="status">ابتدائی جانچ جاری ہے…</div>
+</main>
+<script src="./js/ezero_connect_config_v1.js"></script>
+<script src="./js/ezero_connect_identity_v1.js"></script>
+<script src="./js/ezero_connect_trust_v1.js"></script>
+<script src="./js/vendor/ezero-qrcode-generator-mit.js"></script>
+<script src="./js/ezero_identity_installation_binding_client_v1.js"></script>
+<script>
+(() => {
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const status = value => { $("status").textContent = value; };
+  let stream = null;
+  let detector = null;
+  let scanning = false;
+  let deviceQr = "";
+  function stopCamera() {
+    scanning = false;
+    if (stream) stream.getTracks().forEach(track => track.stop());
+    stream = null;
+    $("camera").srcObject = null;
+    $("camera").style.display = "none";
+  }
+  async function loadFriends() {
+    const select = $("friend");
+    select.innerHTML = "";
+    const empty = document.createElement("option");
+    empty.value = ""; empty.textContent = "دوست منتخب کریں";
+    select.appendChild(empty);
+    try {
+      if (!globalThis.EZERO_CONNECT_TRUST) throw new Error("محفوظ دوستوں کا ماڈیول دستیاب نہیں");
+      const contacts = await EZERO_CONNECT_TRUST.listTrustedContacts();
+      const trusted = contacts.filter(x => x.status === "TRUSTED" && /^[a-f0-9]{64}$/.test(x.relationshipId || ""));
+      for (const contact of trusted) {
+        const option = document.createElement("option");
+        option.value = contact.relationshipId;
+        option.textContent = (contact.displayName || "محفوظ دوست") + " — " + contact.remoteFingerprint.slice(0, 8);
+        select.appendChild(option);
+      }
+      $("approve").disabled = !select.value || !deviceQr || !$("consent").checked;
+      status(trusted.length ? "محفوظ دوست مل گئے۔ درست دوست منتخب کریں، پھر Device QR اسکین کریں۔" :
+        "کوئی فعال محفوظ دوست نہیں ملا۔ کوئی نیا دوست یا اعتماد خودکار طور پر نہیں بنایا گیا۔");
+    } catch (error) {
+      status("دوستوں کی فہرست نہیں کھل سکی: " + (error.message || "UNKNOWN"));
+    }
+  }
+  function acceptDeviceQr(raw) {
+    try {
+      const value = EZERO_IDENTITY_INSTALLATION_BINDING_V1.decodeDeviceQr(raw);
+      deviceQr = raw;
+      $("manual").value = raw;
+      $("approve").disabled = !$("friend").value || !$("consent").checked;
+      stopCamera();
+      status("Device QR درست ہے۔ Android installation fingerprint:\\n" + value.installationFingerprint +
+        "\\nاب منتخب محفوظ دوست اور اجازت کی تصدیق کریں۔");
+    } catch (error) {
+      status("Device QR مسترد: " + (error.message || "INVALID_QR"));
+    }
+  }
+  async function startCamera() {
+    try {
+      if (!("BarcodeDetector" in globalThis)) throw new Error("اس براؤزر میں QR کیمرہ اسکین دستیاب نہیں؛ QR متن پیسٹ کریں۔");
+      detector = new BarcodeDetector({ formats: ["qr_code"] });
+      stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: "environment" } }, audio: false });
+      $("camera").srcObject = stream;
+      $("camera").style.display = "block";
+      await $("camera").play();
+      scanning = true;
+      status("کیمرہ کھلا ہے؛ Android کے QR کو کیمرے کے سامنے رکھیں۔");
+      const scanFrame = async () => {
+        if (!scanning) return;
+        try {
+          const codes = await detector.detect($("camera"));
+          const match = codes.find(x => typeof x.rawValue === "string" && x.rawValue.startsWith("EZERO-BIND-DEVICE1."));
+          if (match) { acceptDeviceQr(match.rawValue); return; }
+        } catch (_) {}
+        requestAnimationFrame(scanFrame);
+      };
+      requestAnimationFrame(scanFrame);
+    } catch (error) {
+      stopCamera();
+      status("کیمرہ شروع نہیں ہو سکا: " + (error.message || "CAMERA_UNAVAILABLE"));
+    }
+  }
+  $("refresh").addEventListener("click", loadFriends);
+  $("scan").addEventListener("click", startCamera);
+  $("friend").addEventListener("change", () => {
+    $("approve").disabled = !$("friend").value || !deviceQr || !$("consent").checked;
+  });
+  $("consent").addEventListener("change", () => {
+    $("approve").disabled = !$("friend").value || !deviceQr || !$("consent").checked;
+  });
+  $("manual").addEventListener("change", () => {
+    if ($("manual").value.trim()) acceptDeviceQr($("manual").value.trim());
+  });
+  $("approve").addEventListener("click", async () => {
+    $("approve").disabled = true;
+    $("approval").style.display = "none";
+    try {
+      const result = await EZERO_IDENTITY_INSTALLATION_BINDING_V1.prepareApproval({
+        deviceQr,
+        relationshipId: $("friend").value,
+        explicitConsent: $("consent").checked
+      });
+      const qr = qrcode(0, "M");
+      qr.addData(result.approvalQr);
+      qr.make();
+      $("qr").innerHTML = qr.createImgTag(6, 12);
+      $("approval").style.display = "block";
+      status("براؤزر کے دستخط مکمل۔ Approval QR اب اسی Android فون سے اسکین کریں۔ سرور پر Binding ابھی ACTIVE نہیں ہوئی۔");
+    } catch (error) {
+      status("اجازت/دستخط مکمل نہیں ہوئے: " + (error.message || "BINDING_FAILED"));
+      $("approve").disabled = false;
+    }
+  });
+  window.addEventListener("pagehide", stopCamera);
+  loadFriends();
+})();
+</script>
+</body>
+</html>

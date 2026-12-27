@@ -121,6 +121,27 @@ async function resolveAuthorities(env, fields) {
 }
 function storageKey(prefix, id) { return prefix + ":" + id; }
 
+// Per-relationship, per-identity challenge issuance limit: five per ten minutes.
+function consumeBindingChallengeRateLimit(storage, identityFingerprint, now) {
+  if (!storage || typeof storage.transactionSync !== "function") {
+    throw new Error("BINDING_STORAGE_TRANSACTION_UNAVAILABLE");
+  }
+  const key = storageKey("binding-challenge-rate", identityFingerprint);
+  const accepted = storage.transactionSync(tx => {
+    const current = tx.get(key);
+    if (!current || !Number.isSafeInteger(current.windowStartedAt) ||
+        !Number.isInteger(current.count) || now - current.windowStartedAt >= 10 * 60_000 ||
+        now < current.windowStartedAt) {
+      tx.put(key, { windowStartedAt: now, count: 1 });
+      return true;
+    }
+    if (current.count >= 5) return false;
+    tx.put(key, { windowStartedAt: current.windowStartedAt, count: current.count + 1 });
+    return true;
+  });
+  if (!accepted) throw new Error("BINDING_CHALLENGE_RATE_LIMITED");
+}
+
 // Bounded opportunistic cleanup for expired, never-completed challenges.
 // Durable Object storage.list({ prefix, limit }) returns a Map.
 export async function pruneExpiredIdentityInstallationBindingChallenges({ storage, now = Date.now(), limit = 100 }) {
@@ -160,9 +181,14 @@ function sameBytes(left, right) {
  */
 export async function issueIdentityInstallationBindingChallenge({ env, storage, request, now = Date.now() }) {
   validateRequest(request);
-  if (!storage || typeof storage.put !== "function") throw new Error("BINDING_STORAGE_UNAVAILABLE");
-  await pruneExpiredIdentityInstallationBindingChallenges({ storage, now });
+  if (!storage || typeof storage.put !== "function" || typeof storage.transactionSync !== "function")
+    throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  // Verify the saved-friend relationship and enrolled Android installation
+  // before consuming the per-identity challenge quota. Untrusted requests must
+  // not be able to exhaust a legitimate identity's rate limit.
   await resolveAuthorities(env, request);
+  consumeBindingChallengeRateLimit(storage, request.identityFingerprint, now);
+  await pruneExpiredIdentityInstallationBindingChallenges({ storage, now });
   const statement = {
     protocol: "EZERO_IDENTITY_INSTALLATION_BINDING_V1",
     origin: ORIGIN,

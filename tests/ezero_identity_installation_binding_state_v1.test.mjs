@@ -107,7 +107,7 @@ test("issues a 60-second challenge only after authoritative friendship and enrol
   assert.equal(env.calls[1].url, "https://enrollment-registry.internal/internal/v1/installations/resolve");
   assert.equal(Object.keys(result.statement).includes("identitySpki"), false);
   assert.equal(Object.keys(result.statement).includes("fcmToken"), false);
-  assert.equal(storage.values.size, 1);
+  assert.equal([...storage.values.keys()].filter(key => key.startsWith("binding-challenge:")).length, 1);
 });
 
 test("rejects non-canonical server installation ID lengths before registry access", async () => {
@@ -140,6 +140,24 @@ test("fails closed when either authoritative registry is missing or rejects the 
     env: makeEnv({ enrollmentRootFingerprint: "c".repeat(64) }), storage: new MemoryStorage(),
     request: input, now: NOW
   }), /BINDING_INSTALLATION_NOT_ACTIVE/);
+});
+
+test("unverified requests cannot consume a saved identity's challenge rate limit", async () => {
+  const storage = new MemoryStorage();
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env: makeEnv({ friendshipActive: false }), storage, request: input, now: NOW
+  }), /BINDING_FRIENDSHIP_NOT_ACTIVE/);
+  assert.equal(storage.values.has("binding-challenge-rate:" + identityFingerprint), false);
+
+  const env = makeEnv();
+  for (let i = 0; i < 5; i++) {
+    await issueIdentityInstallationBindingChallenge({
+      env, storage, request: input, now: NOW + i
+    });
+  }
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 5
+  }), /BINDING_CHALLENGE_RATE_LIMITED/);
 });
 
 test("requires exact request schema and rejects IDs that are not the saved-friend SHA-256 format", async () => {
@@ -514,4 +532,22 @@ test("refuses ambiguous multiple Android installations instead of choosing one",
     env: f.env, storage: f.storage,
     request: { relationshipId, identityFingerprint }
   }), /BINDING_MULTIPLE_INSTALLATIONS_REQUIRE_SELECTION/);
+});
+
+
+test("limits each saved-friend identity to five binding challenges per ten-minute window", async () => {
+  const storage = new MemoryStorage();
+  const env = makeEnv();
+  for (let i = 0; i < 5; i++) {
+    await issueIdentityInstallationBindingChallenge({
+      env, storage, request: input, now: NOW + i
+    });
+  }
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 5
+  }), /BINDING_CHALLENGE_RATE_LIMITED/);
+  const afterWindow = await issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 10 * 60_000
+  });
+  assert.ok(afterWindow.statement.challengeId);
 });
