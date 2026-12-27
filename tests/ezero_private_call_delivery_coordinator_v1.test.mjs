@@ -114,6 +114,29 @@ test("coordinator rejects incomplete or wrong-origin saved-friend invite before 
   assert.equal((await createPendingCall(req2,f.env,{now:f.now,sendWake:f.sendWake})).status,400);
   assert.equal(f.calls.length,0);
 });
+test("cancel stop-wake failure is reported honestly after durable cancellation",async()=>{
+  const f=await fixture();
+  f.env.CALL_QUEUE={
+    idFromName(){return "recipient-queue";},
+    get(){return {async fetch(){return new Response(JSON.stringify({
+      status:"CANCELLED",callId,callNonce:nonce,installationId,
+      installationFingerprint:"AB:".repeat(31)+"AB"
+    }),{status:200});}};}
+  };
+  const body={protocol:"EZERO-OFFLINE-CALL-CANCEL-1",callId,nonce,
+    callerFingerprint:callerFp,relationshipId,installationId};
+  const request=new Request("https://private.internal/internal/v1/calls/cancel",{
+    method:"POST",headers:{"Content-Type":"application/json",
+      "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
+    body:JSON.stringify(body)
+  });
+  const response=await cancelPendingCall(request,f.env,{now:f.now,
+    sendCancelWake:async()=>{throw new Error("FCM unavailable");}});
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{
+    status:"CANCELLED",callId,wakeStatus:"FAILED",error:"FCM_CANCEL_WAKE_NOT_CONFIRMED"
+  });
+});
 test("private coordinator rejects Origin, wrong secret, and unexpected request fields",async()=>{
   const f=await fixture();
   const make=(headers,body=f.body)=>new Request(f.request.url,{method:"POST",
