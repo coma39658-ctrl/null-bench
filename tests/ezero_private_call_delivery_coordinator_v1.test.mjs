@@ -1,0 +1,102 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createPendingCall } from "../signaling/cloudflare/src/call_delivery_private_worker_v1.js";
+
+const callerFp="AA".repeat(32).match(/../g).join(":");
+const recipientFp="BB".repeat(32).match(/../g).join(":");
+const installationId="I".repeat(32), installationFingerprint="ab".repeat(32);
+const relationshipId="c".repeat(64), callId="C".repeat(32), nonce="N".repeat(32);
+async function fixture({registryStatus=200,registryAuthorized=true,enrollmentStatus=200,queueStatus=201}={}){
+  const now=Date.now(),expiresAt=now+20_000;
+  const signedInvite={payload:{protocol:"E-ZERO-SAVED-FRIEND-CALL-1",relationshipId,callId,nonce,
+    mode:"audio",expiresAt,callerFingerprint:callerFp,recipientFingerprint:recipientFp},
+    signature:"caller-signature-fixture"};
+  const body={protocol:"EZERO-OFFLINE-CALL-DELIVERY-1",relationshipId,
+    callerFingerprint:callerFp,recipientFingerprint:recipientFp,callId,nonce,
+    mode:"audio",expiresAt,signedInvite,installationId,installationFingerprint};
+  const calls=[];
+  const env={
+    PUBLIC_ORIGIN:"https://coma39658-ctrl.github.io",
+    CALL_DELIVERY_INTERNAL_ACCESS_SECRET:"call-delivery-internal-secret-value-32-characters",
+    ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET:"enrollment-registry-secret-value-32-characters",
+    INTERNAL_QUEUE_SECRET:"internal-queue-secret-value-32-characters",
+    FRIENDSHIP_REGISTRY:{async fetch(url,init){
+      calls.push({type:"registry",url,headers:init.headers,body:JSON.parse(init.body)});
+      return new Response(JSON.stringify({authorized:registryAuthorized}),{status:registryStatus});
+    }},
+    ENROLLMENT_REGISTRY:{async fetch(url,init){
+      calls.push({type:"enrollment",url,headers:init.headers,body:JSON.parse(init.body)});
+      return new Response(JSON.stringify({active:true,installationId,installationFingerprint,
+        installationSpki:"enrolled-device-spki-fixture",
+        fcmToken:"fcm-device-token-value-longer-than-20-chars",
+        tokenExpiresAt:now+60_000}),{status:enrollmentStatus});
+    }},
+    CALL_QUEUE:{
+      idFromName(name){calls.push({type:"queue-id",name});return "recipient-queue";},
+      get(id){return {async fetch(url,init){
+        calls.push({type:"queue",id,url,body:JSON.parse(init.body)});
+        return new Response(JSON.stringify(queueStatus===201?{status:"PENDING",callId,expiresAt}:{error:"QUEUE_REJECTED"}),
+          {status:queueStatus});
+      }};}
+    }
+  };
+  const sent=[];
+  const sendWake=async(_env,input,options)=>{sent.push({input,options});return {messageName:"fcm-provider-accepted"};};
+  const request=new Request("https://private.internal/internal/v1/calls/pending",{
+    method:"POST",headers:{"Content-Type":"application/json",
+      "X-EZERO-Call-Delivery-Internal":env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
+    body:JSON.stringify(body)
+  });
+  return {env,body,request,calls,sent,sendWake,now};
+}
+test("private call delivery authorizes saved friend, resolves exact installation, queues invite, then sends opaque wake",async()=>{
+  const f=await fixture();
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
+  assert.equal(response.status,201);
+  assert.deepEqual(await response.json(),{status:"PENDING",callId,wakeStatus:"SENT"});
+  assert.deepEqual(f.calls.map(x=>x.type),["registry","enrollment","queue-id","queue"]);
+  assert.equal(f.calls[0].headers.Origin,f.env.PUBLIC_ORIGIN);
+  assert.equal(f.calls[1].url,"https://enrollment.internal/internal/v1/installations/push-token/resolve");
+  assert.equal(f.calls[3].body.invite,JSON.stringify(f.body.signedInvite));
+  assert.equal(f.calls[3].body.devicePublicKeySpki,"enrolled-device-spki-fixture");
+  assert.deepEqual(f.sent[0].input,{callId,mode:"AUDIO",expiresAt:f.body.expiresAt,nonce,fcmToken:"fcm-device-token-value-longer-than-20-chars"});
+});
+test("authorization failure stops before token lookup, queue, and wake",async()=>{
+  const f=await fixture({registryStatus:403,registryAuthorized:false});
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
+  assert.equal(response.status,403);
+  assert.deepEqual(f.calls.map(x=>x.type),["registry"]);
+  assert.equal(f.sent.length,0);
+});
+test("inactive recipient installation stops before queue and wake",async()=>{
+  const f=await fixture({enrollmentStatus:403});
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
+  assert.equal(response.status,403);
+  assert.deepEqual(f.calls.map(x=>x.type),["registry","enrollment"]);
+  assert.equal(f.sent.length,0);
+});
+test("queue admission failure prevents FCM wake",async()=>{
+  const f=await fixture({queueStatus:409});
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
+  assert.equal(response.status,409);
+  assert.deepEqual(f.calls.map(x=>x.type),["registry","enrollment","queue-id","queue"]);
+  assert.equal(f.sent.length,0);
+});
+test("FCM failure is not reported as delivered and pending queue state is retained",async()=>{
+  const f=await fixture();
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:async()=>{throw new Error("provider down");}});
+  assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{status:"PENDING",callId,wakeStatus:"FAILED",error:"FCM_WAKE_NOT_CONFIRMED"});
+  assert.equal(f.calls.at(-1).type,"queue");
+});
+test("private coordinator rejects Origin, wrong secret, and unexpected request fields",async()=>{
+  const f=await fixture();
+  const make=(headers,body=f.body)=>new Request(f.request.url,{method:"POST",
+    headers:{"Content-Type":"application/json",...headers},body:JSON.stringify(body)});
+  assert.equal((await createPendingCall(make({Origin:"https://evil.example",
+    "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET}),f.env)).status,403);
+  assert.equal((await createPendingCall(make({"X-EZERO-Call-Delivery-Internal":"wrong-secret-which-is-longer-than-32-characters"}),f.env)).status,403);
+  assert.equal((await createPendingCall(make({"X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
+    {...f.body,authorized:true}),f.env)).status,400);
+});
+console.log("EZERO_PRIVATE_CALL_DELIVERY_COORDINATOR_V1_PASS");

@@ -38,7 +38,7 @@ async function fixture(){
 test("private push-token resolver decrypts only an active root-approved enrolled installation token",async()=>{
   const f=await fixture();
   const result=await resolveAndroidPushTokenV1(f);
-  assert.deepEqual(result,{active:true,installationId,installationFingerprint:f.device.fp,fcmToken:f.token,tokenExpiresAt:(await f.storage.transactionSync(tx=>tx.get("push-token:"+f.device.fp))).expires_at});
+  assert.deepEqual(result,{active:true,installationId,installationFingerprint:f.device.fp,installationSpki:f.device.spki,fcmToken:f.token,tokenExpiresAt:(await f.storage.transactionSync(tx=>tx.get("push-token:"+f.device.fp))).expires_at});
 });
 test("private push-token resolver rejects malformed, unknown, revoked and expired records",async()=>{
   const f=await fixture();

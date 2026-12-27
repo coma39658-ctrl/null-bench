@@ -65,7 +65,7 @@ export async function resolveAndroidPushTokenV1({storage,body,encryptionKeyBase6
       await fingerprint(plaintext) !== record.token_sha256) throw new Error("PUSH_TOKEN_INTEGRITY_FAILED");
   return Object.freeze({
     active:true,installationId:body.installationId,
-    installationFingerprint:snapshot.deviceFp,fcmToken:token,
-    tokenExpiresAt:record.expires_at
+    installationFingerprint:snapshot.deviceFp,installationSpki:snapshot.device.device_spki,
+    fcmToken:token,tokenExpiresAt:record.expires_at
   });
 }
