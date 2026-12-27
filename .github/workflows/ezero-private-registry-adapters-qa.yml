@@ -11,6 +11,7 @@ on:
       - ezero-signed-caller-cancel-wake-staging-20261227
       - ezero-caller-cancel-gateway-staging-20261227
       - ezero-saved-friend-installation-call-create-staging-20261227
+      - ezero-identity-installation-qr-flow-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -43,6 +44,17 @@ on:
       - "tests/ezero_call_cancellation_client_v1.test.mjs"
       - "js/ezero_call_cancellation_client_v1.js"
       - "js/ezero_call_delivery_client_v1.js"
+      - "js/ezero_identity_installation_binding_client_v1.js"
+      - "ezero-identity-installation-link-staging.html"
+      - "signaling/cloudflare/src/identity_installation_binding_caller_gateway_v1.js"
+      - "tests/ezero_identity_installation_binding_caller_gateway_v1.test.mjs"
+      - "tests/ezero_identity_installation_binding_client_v1.test.mjs"
+      - "android/app/src/main/java/com/ezero/connect/AndroidIdentityInstallationBindingQrV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/AndroidIdentityInstallationBindingClientV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/AndroidQrPayloadRouter.kt"
+      - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
+      - "android/app/build.gradle.kts"
+      - "android/app/src/test/java/com/ezero/connect/AndroidIdentityInstallationBindingQrV1Test.kt"
       - "signaling/cloudflare/src/call_pending_caller_gateway_v1.js"
       - "tests/ezero_call_pending_caller_gateway_v1.test.mjs"
       - "tests/ezero_call_delivery_client_v1.test.mjs"
@@ -110,6 +122,10 @@ jobs:
         run: node --test tests/ezero_call_pending_caller_gateway_v1.test.mjs
       - name: Test browser pending-call delivery client
         run: node --test tests/ezero_call_delivery_client_v1.test.mjs
+      - name: Test public identity-installation binding gateway
+        run: node --test tests/ezero_identity_installation_binding_caller_gateway_v1.test.mjs
+      - name: Test browser identity-installation binding consent flow
+        run: node --test tests/ezero_identity_installation_binding_client_v1.test.mjs
       - name: Parse isolated Registry Worker bundles without deploying
         working-directory: signaling/cloudflare
         run: |
