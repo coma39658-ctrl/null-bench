@@ -17,7 +17,7 @@ The adapter reads the authoritative ACTIVE relationship record from the `RELATIO
 
 ## Android Enrollment Registry adapter
 
-Worker config: `signaling/cloudflare/wrangler.android-enrollment-candidate-v1.jsonc`
+Private Worker config: `signaling/cloudflare/wrangler.android-enrollment-private-registry-v1.jsonc`\n\nThe private Worker has `workers_dev:false` and binds directly to the candidate `AndroidEnrollmentRegistry` Durable Object through `script_name`. The public enrollment candidate has no HTTP route for private lookup; the private Worker calls the Durable Object directly.
 
 Private Service Binding request:
 - Method: POST
@@ -26,7 +26,7 @@ Private Service Binding request:
 - Required body (exact keys): `protocol`, `installationId`, `installationFingerprint`
 - Protocol: `EZERO-BINDING-REGISTRY-1`
 
-The adapter resolves the opaque installation ID through the stored index, checks the exact device record and active state, recomputes the device SPKI fingerprint, checks the active Root record, and recomputes the Root SPKI fingerprint. It returns only active state, Root fingerprint, installation identifiers, and the enrolled installation SPKI. It never returns the FCM token or encrypted token record.
+The private Worker validates the caller secret and request, then uses its cross-Worker Durable Object binding to call the enrollment DO internal method. The DO resolves the opaque installation ID through the stored index, checks the exact device record and active state, recomputes the device SPKI fingerprint, checks the active Root record, and recomputes the Root SPKI fingerprint. It returns only active state, Root fingerprint, installation identifiers, and the enrolled installation SPKI. It never returns the FCM token or encrypted token record.
 
 ## Caller requirements
 
@@ -46,6 +46,6 @@ Each secret must be high-entropy and at least 32 characters. Provision out-of-ba
 - Exact request/response shapes are enforced; missing, malformed, inactive, revoked, mismatched, or corrupt records fail closed.
 - The binding state machine independently recomputes both returned SPKI fingerprints and checks Root-to-identity fingerprint equality.
 - No FCM token is returned by either adapter.
-- The current candidate Wrangler files are isolated configurations; the required caller-side Service Binding configuration and deployment are not part of this change.
+- The private Enrollment Worker is configured route-less (`workers_dev:false`) and uses a cross-Worker Durable Object binding. Caller-side Service Binding configuration and deployment are not part of this change.
 - These endpoints remain inactive until explicitly configured and deployed in an isolated Staging environment.
 - Unit tests prove code-level contract behavior only. They do not prove a live Service Binding, Durable Object namespace, FCM delivery, Android notification, or audible lock-screen ringing.
