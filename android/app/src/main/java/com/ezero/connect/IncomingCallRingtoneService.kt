@@ -217,7 +217,7 @@ class IncomingCallRingtoneService : Service() {
             val ids = (prefs.getStringSet(TERMINAL_CALLS_KEY, emptySet()) ?: emptySet()).toMutableSet()
             ids.add("$callId:$callNonce")
             while (ids.size > MAX_TERMINAL_CALL_IDS) ids.remove(ids.first())
-            prefs.edit().putStringSet(TERMINAL_CALLS_KEY, ids).apply()
+            prefs.edit().putStringSet(TERMINAL_CALLS_KEY, ids).commit()
         }
 
         fun start(context: Context, callId: String, expiresAt: Long, callNonce: String): Boolean {
