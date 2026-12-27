@@ -20,7 +20,7 @@ internal class IncomingCallPlaybackTracker {
     }
 
     fun markFailed(): Boolean {
-        if (state != State.START_REQUESTED) return false
+        if (state != State.START_REQUESTED && state != State.PLAYING) return false
         state = State.FAILED
         return true
     }
