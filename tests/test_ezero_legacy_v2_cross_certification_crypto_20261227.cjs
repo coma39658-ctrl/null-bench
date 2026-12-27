@@ -131,7 +131,7 @@ async function sendPublic(f, payload, origin = f.body.statement.origin, method =
     PUBLIC_ORIGIN: f.body.statement.origin,
     RELATIONSHIPS: {
       idFromName: relationshipId => relationshipId,
-      get: () => ({ fetch: request => f.worker.fetch(request) })
+      get: () => ({ fetch: (url, init) => f.worker.fetch(new Request(url, init)) })
     }
   };
   return RegistryWorker.fetch(request, env);
