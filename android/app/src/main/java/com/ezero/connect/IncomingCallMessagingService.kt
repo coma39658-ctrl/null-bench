@@ -20,7 +20,9 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             callId = payload.callId,
             mode = payload.mode,
             callerAlias = payload.callerAlias,
-            expiresAt = payload.expiresAt
+            expiresAt = payload.expiresAt,
+            wakeData = message.data
         )
+        MissedCallSyncScheduler.scheduleImmediate(this)
     }
 }
