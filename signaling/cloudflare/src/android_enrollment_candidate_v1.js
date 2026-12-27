@@ -6,6 +6,7 @@
  * Includes authenticated encrypted FCM-token registration; no FCM sender exists here.
  */
 import { DurableObject } from "cloudflare:workers";
+import { resolveAndroidInstallationV1 } from "./android_enrollment_registry_read_v1.mjs";
 
 const ORIGIN = "https://coma39658-ctrl.github.io";
 const FP = /^[a-f0-9]{64}$/;
@@ -186,35 +187,17 @@ export class AndroidEnrollmentRegistry extends DurableObject {
       for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ supplied.charCodeAt(i);
       if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
       const body = await readJson(request);
-      if (!body || Object.keys(body).sort().join(",") !== "installationFingerprint,installationId,protocol" ||
-          body.protocol !== "EZERO-BINDING-REGISTRY-1" ||
-          !INSTALLATION_ID.test(body.installationId || "") || !FP.test(body.installationFingerprint || "")) {
-        return response({error:"INTERNAL_RESOLVE_REQUEST_INVALID"},400);
+      try {
+        const result = await resolveAndroidInstallationV1({storage:this.ctx.storage,body});
+        return response(result);
+      } catch (error) {
+        const code = error?.message || "INTERNAL_RESOLVE_FAILED";
+        const status = code === "INSTALLATION_NOT_ACTIVE" ? 404 :
+          code === "ROOT_NOT_ACTIVE" ? 403 :
+          code === "INSTALLATION_KEY_MISMATCH" ? 403 :
+          code === "ROOT_REGISTRY_CORRUPT" ? 503 : 400;
+        return response({error:code},status);
       }
-      const index = await this.ctx.storage.get("installation-id:"+body.installationId);
-      if (!index || !FP.test(index.device_fp || "")) return response({error:"INSTALLATION_NOT_ACTIVE"},404);
-      const devices = (await this.ctx.storage.get("devices")) || {};
-      const device = devices[index.device_fp];
-      if (!device || device.active !== true || device.revoked === true ||
-          device.installation_id !== body.installationId || !FP.test(device.root_fp || "") ||
-          typeof device.device_spki !== "string") return response({error:"INSTALLATION_NOT_ACTIVE"},404);
-      const deviceSpkiBytes = decode64(device.device_spki,512);
-      if (!deviceSpkiBytes || await fingerprint(deviceSpkiBytes) !== body.installationFingerprint ||
-          await fingerprint(deviceSpkiBytes) !== index.device_fp) return response({error:"INSTALLATION_KEY_MISMATCH"},403);
-      const roots = (await this.ctx.storage.get("roots")) || {};
-      const root = roots[device.root_fp];
-      if (!root || root.active !== true) return response({error:"ROOT_NOT_ACTIVE"},403);
-      const rootSpkiBytes = decode64(root.spki,512);
-      if (!rootSpkiBytes || await fingerprint(rootSpkiBytes) !== device.root_fp)
-        return response({error:"ROOT_REGISTRY_CORRUPT"},503);
-      return response({
-        active:true,
-        rootActive:true,
-        rootFingerprint:device.root_fp,
-        installationId:body.installationId,
-        installationFingerprint:body.installationFingerprint,
-        installationSpki:device.device_spki
-      });
     }
     const body = await readJson(request);
     if (!body) return response({error:"BAD_BODY"},400);
