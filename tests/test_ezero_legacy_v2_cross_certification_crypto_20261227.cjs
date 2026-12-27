@@ -419,6 +419,7 @@ async function authorizeLegacyCall(f, suffix = "L") {
 test("Legacy call authorization requires an ACTIVE cross-certification mapping and validates both participant mappings", async () => {
   const f = await fixture();
   await activateBinding(f);
+  await seedLegacyAccess(f);
   const { response } = await authorizeLegacyCall(f);
   assert.equal(response.status, 200);
   const result = await response.json();
@@ -457,6 +458,7 @@ test("Legacy call authorization rejects a swapped or unknown Legacy fingerprint"
 test("Legacy call authorization rejects a modified V2 call signature", async () => {
   const f = await fixture();
   await activateBinding(f);
+  await seedLegacyAccess(f);
   const { body } = await authorizeLegacyCall(f);
   body.signedInvite.signature = body.signedInvite.signature.replace(/^./,
     body.signedInvite.signature[0] === "A" ? "B" : "A");
@@ -468,6 +470,7 @@ test("Legacy call authorization rejects a modified V2 call signature", async () 
 test("Legacy call authorization rejects a replay with a different invite digest", async () => {
   const f = await fixture();
   await activateBinding(f);
+  await seedLegacyAccess(f);
   const { body, response } = await authorizeLegacyCall(f);
   assert.equal(response.status, 200);
   const changed = structuredClone(body);
@@ -481,6 +484,7 @@ test("Legacy call authorization rejects a replay with a different invite digest"
 test("Public Legacy call authorization route enforces the exact configured Origin", async () => {
   const f = await fixture();
   await activateBinding(f);
+  await seedLegacyAccess(f);
   const { body } = await authorizeLegacyCall(f);
   const accepted = await sendPublic(f, body, f.body.statement.origin, "POST", "/v1/authorize-legacy-call");
   assert.equal(accepted.status, 200, await accepted.clone().text());
