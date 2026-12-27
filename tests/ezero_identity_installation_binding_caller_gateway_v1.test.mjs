@@ -132,3 +132,17 @@ test("gateway fails closed when private binding Service Binding or internal secr
   assert.equal(response.status, 503);
 });
 console.log("EZERO_IDENTITY_INSTALLATION_BINDING_CALLER_GATEWAY_V1_PASS");
+
+
+test("preserves private challenge rate-limit response without exposing internal details", async () => {
+  const { env, calls } = fixture({ privateStatus: 429, privateValue: { error: "BINDING_CHALLENGE_RATE_LIMITED" } });
+  const response = await handleIdentityInstallationBindingGateway(request(
+    "/v1/identity-installation-binding/challenge",
+    { protocol: "EZERO-IDENTITY-INSTALLATION-BINDING-CHALLENGE-1",
+      request: { relationshipId, identityFingerprint, installationId, installationFingerprint } },
+    { Origin: origin }
+  ), env, { now });
+  assert.equal(response.status, 429);
+  assert.deepEqual(await response.json(), { error: "BINDING_CHALLENGE_RATE_LIMITED" });
+  assert.equal(calls.length, 1);
+});
