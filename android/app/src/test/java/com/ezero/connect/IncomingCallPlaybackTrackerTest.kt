@@ -25,6 +25,16 @@ class IncomingCallPlaybackTrackerTest {
     }
 
     @Test
+    fun mediaPlayerErrorAfterPlaybackStartedCanTransitionToFailed() {
+        val tracker = IncomingCallPlaybackTracker()
+        tracker.markStartRequested()
+        tracker.markStarted()
+        assertTrue(tracker.markFailed())
+        assertFalse(tracker.markStopped())
+        assertEquals(IncomingCallPlaybackTracker.State.FAILED, tracker.state)
+    }
+
+    @Test
     fun stoppedIsReportedOnlyAfterPlaybackStarted() {
         val beforeStart = IncomingCallPlaybackTracker()
         assertFalse(beforeStart.markStopped())
