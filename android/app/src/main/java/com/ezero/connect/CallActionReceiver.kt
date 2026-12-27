@@ -27,6 +27,7 @@ class CallActionReceiver : BroadcastReceiver() {
                 require(wakeData["call_id"] == callId) { "CALL_WAKE_CALL_ID_MISMATCH" }
                 val accepted = action == ACTION_ACCEPT
                 val result = AndroidCallQueueClientV1.actOnIncomingCall(context.applicationContext,wakeData,accepted)
+                IncomingCallRingtoneService.stop(context, callId)
                 IncomingCallNotifications.cancel(context,callId)
                 if (accepted) {
                     val invite = result.getString("invite")
