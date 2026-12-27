@@ -19,6 +19,8 @@ on:
       - "signaling/cloudflare/wrangler.call-recipient-gateway-v1.jsonc"
       - "tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs"
       - "tests/ezero_android_call_recipient_gateway_v1.test.mjs"
+      - "tests/ezero_friendship_call_auth_idempotency_v1.test.mjs"
+      - "signaling/ezero-friendship-registry-v1/worker.mjs"
       - "android/ANDROID_CALL_RECIPIENT_GATEWAY_V1.md"
       - "android/app/src/main/java/com/ezero/connect/AndroidCallQueueClientV1.kt"
       - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
@@ -58,6 +60,8 @@ jobs:
           node-version: "22"
       - name: Test friendship Registry adapter
         run: node --test tests/ezero_friendship_registry_binding_resolve_v1.test.mjs
+      - name: Test saved-friend call authorization retry safety
+        run: node --test tests/ezero_friendship_call_auth_idempotency_v1.test.mjs
       - name: Test Android enrollment Registry adapter
         run: node --test tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs
       - name: Test private Android FCM token resolver
