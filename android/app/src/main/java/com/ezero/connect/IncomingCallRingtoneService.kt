@@ -40,6 +40,10 @@ class IncomingCallRingtoneService : Service() {
         if (callId.isNullOrBlank() || callNonce.isNullOrBlank() ||
             !Regex("^[A-Za-z0-9_-]{16,128}$").matches(callNonce) ||
             remaining == null || isTerminalCall(this, callId, callNonce)) {
+            if (callId != null && activeCallId == callId && activeCallNonce == callNonce) {
+                activeCallId = null
+                activeCallNonce = null
+            }
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -223,6 +227,9 @@ class IncomingCallRingtoneService : Service() {
                 putExtra(EXTRA_CALL_NONCE, callNonce)
             }
             if (isTerminalCall(context, callId, callNonce)) return false
+            val existing = activeCallId
+            if (!existing.isNullOrBlank() &&
+                (existing != callId || activeCallNonce != callNonce)) return false
             activeCallId = callId
             activeCallNonce = callNonce
             return try {
