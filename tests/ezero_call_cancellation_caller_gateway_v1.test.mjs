@@ -87,7 +87,7 @@ test("valid caller signature reauthorizes exact saved-friend invite and forwards
   assert.equal(f.calls.registry[0].init.headers.Origin, origin);
   const registryBody = JSON.parse(f.calls.registry[0].init.body);
   assert.equal(registryBody.protocol, "E-ZERO-SAVED-FRIEND-AUTH-1");
-  assert.equal(registryBody.expectedOrigin, undefined);
+  assert.equal(registryBody.expectedOrigin, origin);
   assert.equal(f.calls.coordinator.length, 1);
   assert.equal(f.calls.coordinator[0].url, "https://call-delivery.internal/internal/v1/calls/cancel");
   assert.equal(f.calls.coordinator[0].init.headers["X-EZERO-Call-Delivery-Internal"], secret);
