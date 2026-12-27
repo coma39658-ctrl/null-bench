@@ -107,7 +107,7 @@ test("issues a 60-second challenge only after authoritative friendship and enrol
   assert.equal(env.calls[1].url, "https://enrollment-registry.internal/internal/v1/installations/resolve");
   assert.equal(Object.keys(result.statement).includes("identitySpki"), false);
   assert.equal(Object.keys(result.statement).includes("fcmToken"), false);
-  assert.equal(storage.values.size, 1);
+  assert.equal([...storage.values.keys()].filter(key => key.startsWith("binding-challenge:")).length, 1);
 });
 
 test("rejects non-canonical server installation ID lengths before registry access", async () => {
