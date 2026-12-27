@@ -64,15 +64,16 @@ The Enrollment Registry adapter must resolve the server-generated 32-character c
 
 ## Relationship ID compatibility — audited against the real saved-friend producer
 
-The current browser Trusted Friends implementation in `js/ezero_connect_trust_v1.js` derives each saved-friend `relationshipId` as:
+The current browser Trusted Friends implementation in `js/ezero_connect_trust_v1.js` has two saved-friend transcript paths:
 
-`SHA-256(UTF-8(stableCanonical(mutual-trust transcript)))`
+- V1 `buildTranscript()` creates the `E-ZERO-TRUST-1` / `mutual-contact-save` transcript with sorted participant fingerprints and public SPKIs, room ID, invite nonce, issue/expiry times, and creation time. It derives `relationshipId` as `SHA-256(UTF-8(stableCanonical(transcript)))`.
+- V2 `saveVerifiedPeer()` creates the `E-ZERO-TRUST-2` / `consented-invite-auto-save` transcript with origin, room ID, invite nonce, issue/expiry times, inviter fingerprint, and sorted participant identities. It derives `relationshipId` with the same SHA-256 of stable canonical JSON.
 
-The result is exactly 64 lowercase hexadecimal characters. It is stored as the IndexedDB contact key and returned by the trusted-contact save/list/read APIs. The call-invite verifier in `signaling/ezero-connect-v1/inbox_protocol.mjs` accepts a broader URL-safe 16–128-character syntax, so it also accepts this real 64-character lowercase-hex value.
+Both producers therefore return exactly 64 lowercase hexadecimal characters, stored as the IndexedDB contact key and returned by the trusted-contact APIs. The state-machine contract accepts this common output format, not an invented transcript schema.
 
-PR #235's test fixture uses `relationship_1234567890`, but that is a synthetic opaque fixture; it is not the format produced by the current browser Trusted Friends module. It should not be treated as the production relationship ID format.
+The state QA now invokes the actual V1 `buildTranscript()` function with generated P-256 identities and checks its emitted relationship ID. It also checks that the V2 producer remains present and uses the same canonical SHA-256 derivation. A synthetic fixture such as `relationship_1234567890` is not a valid production relationship ID.
 
-Therefore the binding/QR contract's exact 64-lowercase-hex validation is compatible with the current real saved-friend ID producer. The apparent mismatch was a test-fixture ambiguity, not proof of a production-format conflict. Keep the strict SHA-256 format for this protocol; do not loosen it to accept arbitrary opaque IDs.
+Keep the strict 64-lowercase-hex validation for this protocol; do not loosen it to accept arbitrary opaque IDs.
 
 Remaining Registry integration work is still real: PR #235 adds only the call-authorization adapter, not the participant-SPKI lookup endpoint required by binding; PR #231's Android enrollment candidate does not yet expose the private installation lookup service required here. The authoritative adapters must independently resolve and verify the exact active relationship participant and enrolled Root-approved installation.
 
