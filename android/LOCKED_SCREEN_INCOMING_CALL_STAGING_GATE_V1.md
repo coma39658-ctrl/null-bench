@@ -46,3 +46,11 @@ All internal secrets must be independently generated, high-entropy values and co
 ## Scope guard
 
 This staging gate does not authorize merge, deployment, secret creation/rotation, production changes, APK installation, Root enrollment, data reset, STUN changes, or modification of the a05 WebRTC baseline. Those require separate explicit approval. The purpose is to make all missing prerequisites visible and prevent an unconfigured build from being mistaken for an incoming-call-ready app.
+
+## Verified a05 protocol mismatch
+
+At the preserved a05 commit `a05c500531893b5f1b1d94ba4a81d397d0a29742`, the active page loads `ezero_trusted_friend_foreground_client_candidate_v0_1.js`. Its `callSavedFriend(fp, mode, invite)` path sends the existing invite through the foreground inbox WebSocket as a `t:"call"` packet and waits for an active-tab delivery receipt. The a05 page does not load `js/ezero_call_delivery_client_v1.js` and does not call `POST /v1/calls/pending`.
+
+The newer FCM caller gateway requires a different signed envelope: `E-ZERO-SAVED-FRIEND-CALL-1`, with a relationship ID, caller/recipient fingerprints, call ID, nonce, mode, issue/expiry times and caller public key. The existing a05 foreground invite is not that envelope. Passing the old invite directly to the new route would be rejected; do not weaken the Worker verifier to make it pass.
+
+Therefore the remaining code task is a reviewed additive adapter that binds the exact existing a05 call, saved-friend authorization and recipient Android installation into the FCM queue while preserving the original WebRTC invite and media engine. The recipient Answer path must then return the exact existing media invitation to the a05 browser runtime. Until this adapter is implemented and tested, the new FCM components are not connected to the successful a05 call buttons.
