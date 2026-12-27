@@ -294,3 +294,22 @@ test("Public revocation route rejects non-POST requests", async () => {
   assert.equal(response.status, 403);
   assert.equal(f.storage.value.legacyBinding.status, "ACTIVE");
 });
+
+test("Exact signed revocation retry remains idempotent after its short expiry", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f, 0);
+  const first = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(first.status, 200);
+  const tombstone = structuredClone(f.storage.value.legacyBinding);
+  const realNow = Date.now;
+  Date.now = () => realNow() + 180_000;
+  try {
+    const retry = await f.sendPath(revoke, "/cross-certify/revoke");
+    assert.equal(retry.status, 200);
+    assert.equal((await retry.json()).idempotent, true);
+    assert.deepEqual(f.storage.value.legacyBinding, tombstone);
+  } finally {
+    Date.now = realNow;
+  }
+});
