@@ -81,7 +81,7 @@ small{color:#536b60}
         option.textContent = (contact.displayName || "محفوظ دوست") + " — " + contact.remoteFingerprint.slice(0, 8);
         select.appendChild(option);
       }
-      $("approve").disabled = !trusted.length || !deviceQr || !$("consent").checked;
+      $("approve").disabled = !select.value || !deviceQr || !$("consent").checked;
       status(trusted.length ? "محفوظ دوست مل گئے۔ درست دوست منتخب کریں، پھر Device QR اسکین کریں۔" :
         "کوئی فعال محفوظ دوست نہیں ملا۔ کوئی نیا دوست یا اعتماد خودکار طور پر نہیں بنایا گیا۔");
     } catch (error) {
@@ -95,8 +95,8 @@ small{color:#536b60}
       $("manual").value = raw;
       $("approve").disabled = !$("friend").value || !$("consent").checked;
       stopCamera();
-      status("Device QR کا فارمیٹ درست ہے۔ فون کی تنصیب: " + value.installationFingerprint.slice(0, 16) +
-        "… اب منتخب دوست اور اجازت کی تصدیق کریں۔");
+      status("Device QR درست ہے۔ Android installation fingerprint:\\n" + value.installationFingerprint +
+        "\\nاب منتخب محفوظ دوست اور اجازت کی تصدیق کریں۔");
     } catch (error) {
       status("Device QR مسترد: " + (error.message || "INVALID_QR"));
     }
