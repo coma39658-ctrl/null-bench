@@ -30,7 +30,13 @@ test("device QR exposes only opaque installation id and public-key fingerprint",
   assert.ok(qr.startsWith("EZERO-BIND-DEVICE1."));
 });
 
-test("device and approval QR reject non-canonical installation ID lengths", () => {\n  assert.throws(() => encodeBindingDeviceQr({ installationId: "A".repeat(31), installationFingerprint }), /BINDING_QR_DEVICE_INVALID/);\n  assert.throws(() => encodeBindingDeviceQr({ installationId: "A".repeat(33), installationFingerprint }), /BINDING_QR_DEVICE_INVALID/);\n  const malformed = { ...statement, installationId: "A".repeat(31) };\n  assert.throws(() => encodeBindingIdentityApprovalQr({ statement: malformed, identitySignature, now: NOW }), /BINDING_QR_STATEMENT_INVALID/);\n});\n\ntest("device QR rejects extra fields, malformed fingerprints and wrong protocol prefix", () => {
+test("device and approval QR reject non-canonical installation ID lengths", () => {
+  assert.throws(() => encodeBindingDeviceQr({ installationId: "A".repeat(31), installationFingerprint }), /BINDING_QR_DEVICE_INVALID/);
+  assert.throws(() => encodeBindingDeviceQr({ installationId: "A".repeat(33), installationFingerprint }), /BINDING_QR_DEVICE_INVALID/);
+  const malformed = { ...statement, installationId: "A".repeat(31) };
+  assert.throws(() => encodeBindingIdentityApprovalQr({ statement: malformed, identitySignature, now: NOW }), /BINDING_QR_STATEMENT_INVALID/);
+});
+
   const valid = encodeBindingDeviceQr({ installationId, installationFingerprint });
   const raw = Buffer.from(valid.slice("EZERO-BIND-DEVICE1.".length), "base64url").toString("utf8");
   const extra = "EZERO-BIND-DEVICE1." + Buffer.from(JSON.stringify({
