@@ -426,7 +426,7 @@
       signerLegacyPublicKeySpki:local.spki,
       signerV2Fingerprint:localV2.fingerprint,
       statementHash:await sha256(bytes),
-      signature:toB64(signature)
+      legacySignature:toB64(signature)
     });
   }
   window.EZERO_DEVICE_IDENTITY_CONTROL=Object.freeze({
