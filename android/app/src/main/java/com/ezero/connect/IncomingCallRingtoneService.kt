@@ -54,7 +54,7 @@ class IncomingCallRingtoneService : Service() {
                 startForeground(
                     FOREGROUND_NOTIFICATION_ID,
                     notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_PHONE_CALL
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SHORT_SERVICE
                 )
             } else {
                 startForeground(FOREGROUND_NOTIFICATION_ID, notification)
@@ -162,6 +162,10 @@ class IncomingCallRingtoneService : Service() {
         currentCallId = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
+    }
+
+    override fun onTimeout(startId: Int) {
+        stopSelf(startId)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
