@@ -5,6 +5,10 @@ plugins {
 
 val configuredEnrollmentWorkerEndpoint = providers.gradleProperty("ezeroAndroidEnrollmentWorkerEndpoint")
     .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
+val configuredCallGatewayEndpoint = providers.gradleProperty("ezeroAndroidCallGatewayEndpoint")
+    .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
+val configuredCallWakePublicKey = providers.gradleProperty("ezeroCallWakePublicKeySpkiBase64")
+    .orNull?.trim()?.takeIf { it.matches(Regex("^[A-Za-z0-9_+/=-]{80,512}$")) } ?: ""
 
 
 if (file("google-services.json").exists()) {
@@ -26,6 +30,8 @@ android {
         versionCode = 1
         versionName = "0.1.0-staging"
         buildConfigField("String", "ANDROID_ENROLLMENT_WORKER_ENDPOINT", "\"${configuredEnrollmentWorkerEndpoint}\"")
+        buildConfigField("String", "ANDROID_CALL_GATEWAY_ENDPOINT", "\\"${configuredCallGatewayEndpoint}\\"")
+        buildConfigField("String", "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64", "\\"${configuredCallWakePublicKey}\\"")
     }
 
     compileOptions {
@@ -45,6 +51,7 @@ dependencies {
     implementation("androidx.camera:camera-view:1.4.2")
     implementation("com.google.zxing:core:3.5.3")
     implementation("androidx.core:core-telecom:1.0.0")
+    implementation("androidx.work:work-runtime-ktx:2.10.1")
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
