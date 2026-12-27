@@ -309,4 +309,38 @@ wrongIdentityHello.fingerprint = recipient.fingerprint;
 await wrongIdentityInbox.webSocketMessage(wrongIdentitySocket, JSON.stringify(wrongIdentityHello));
 assert.equal(wrongIdentitySocket.readyState, 3, "SPKI/fingerprint mismatch must be rejected");
 
+
+// Signature tampering and challenge substitution must fail closed.
+const tamperedHelloSocket = new FakeSocket(helloAttachment);
+const tamperedHelloInbox = new EzeroConnectInbox({ getWebSockets: () => [tamperedHelloSocket] }, env);
+const tamperedHello = await signedHello(caller, helloAttachment);
+tamperedHello.signature = (tamperedHello.signature[0] === "A" ? "B" : "A") + tamperedHello.signature.slice(1);
+await tamperedHelloInbox.webSocketMessage(tamperedHelloSocket, JSON.stringify(tamperedHello));
+assert.equal(tamperedHelloSocket.readyState, 3, "tampered hello signature must be rejected");
+
+const substitutedChallengeAttachment = { ...helloAttachment, challenge: "B".repeat(43) };
+const substitutedChallengeSocket = new FakeSocket(substitutedChallengeAttachment);
+const substitutedChallengeInbox = new EzeroConnectInbox({ getWebSockets: () => [substitutedChallengeSocket] }, env);
+await substitutedChallengeInbox.webSocketMessage(
+  substitutedChallengeSocket,
+  JSON.stringify(await signedHello(caller, helloAttachment))
+);
+assert.equal(substitutedChallengeSocket.readyState, 3, "hello signed for another challenge must be rejected");
+
+// One identity may not establish two concurrent authenticated inbox sockets.
+const duplicateIdentitySocket = new FakeSocket(helloAttachment);
+const existingIdentitySocket = new FakeSocket({
+  state: "AUTHENTICATED", fingerprint: caller.fingerprint,
+  inboxFingerprint: recipient.fingerprint, origin: payload.origin
+});
+const duplicateIdentityInbox = new EzeroConnectInbox(
+  { getWebSockets: () => [duplicateIdentitySocket, existingIdentitySocket] }, env
+);
+await duplicateIdentityInbox.webSocketMessage(
+  duplicateIdentitySocket,
+  JSON.stringify(await signedHello(caller, helloAttachment))
+);
+assert.equal(duplicateIdentitySocket.readyState, 3, "duplicate authenticated identity must be rejected");
+assert.equal(existingIdentitySocket.readyState, 1, "existing authenticated identity must remain connected");
+
 console.log("SAVED_FRIEND_INBOX_SIGNED_ROUTING_ACCEPT_DECLINE_AND_OFFLINE_NO_QUEUE_PASS");
