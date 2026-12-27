@@ -102,12 +102,10 @@ jobs:
         run: node --test tests/ezero_android_call_recipient_gateway_v1.test.mjs
       - name: Test route-less Enrollment Registry Service Binding
         run: node --test tests/ezero_android_enrollment_private_service_binding_v1.test.mjs
-      - name: Test combined identity-installation binding state machine
+      - name: Test combined identity-installation binding state machine and active installation resolution
         run: node --test tests/ezero_identity_installation_binding_state_v1.test.mjs
       - name: Test private Binding Worker Service Binding contract
         run: node --test tests/ezero_identity_installation_binding_private_worker_contract_v1.test.mjs
-      - name: Test active saved-friend Android installation resolution
-        run: node --test tests/ezero_identity_installation_binding_state_v1.test.mjs
       - name: Test public saved-friend pending-call gateway
         run: node --test tests/ezero_call_pending_caller_gateway_v1.test.mjs
       - name: Test browser pending-call delivery client
