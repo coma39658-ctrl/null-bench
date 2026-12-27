@@ -6,11 +6,13 @@
   "workers_dev": false,
   "durable_objects": {
     "bindings": [
-      { "name": "RELATIONSHIPS", "class_name": "EzeroFriendshipRelationship" }
+      { "name": "RELATIONSHIPS", "class_name": "EzeroFriendshipRelationship" },
+      { "name": "LEGACY_FRIEND_PAIRS", "class_name": "EzeroLegacyFriendPair" }
     ]
   },
   "migrations": [
-    { "tag": "v1", "new_sqlite_classes": ["EzeroFriendshipRelationship"] }
+    { "tag": "v1", "new_sqlite_classes": ["EzeroFriendshipRelationship"] },
+    { "tag": "v2", "new_sqlite_classes": ["EzeroLegacyFriendPair"] }
   ],
   "vars": {
     "PUBLIC_ORIGIN": "https://coma39658-ctrl.github.io"
