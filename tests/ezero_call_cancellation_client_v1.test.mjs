@@ -29,6 +29,7 @@ function loadClient({ identity = { fingerprint: callerFingerprint, publicKeySpki
   const sandbox = {
     isSecureContext: true,
     location: { origin },
+    URL,
     crypto: webcrypto,
     btoa, atob,
     Date: class extends Date { static now() { return now; } },
