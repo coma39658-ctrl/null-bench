@@ -51,7 +51,7 @@ test("Legacy Block and Unblock require an exact-origin route and the ACTIVE cros
 test("Legacy Block and Unblock updates are signed by the actor V2 identity and sequence protected", () => {
   assert.match(source, /LEGACY_ACCESS_SIGNATURE_INVALID/);
   assert.match(source, /LEGACY_ACCESS_SEQUENCE_REPLAY/);
-  assert.match(source, /legacyAccessLedger/);
+  assert.match(source, /LEGACY_FRIEND_PAIRS/);\n  assert.match(source, /EzeroLegacyFriendPair/);\n  assert.match(source, /legacyPairObjectName/);
 });
 
 test("Legacy call authorization fails closed on unknown or blocked state from either participant", () => {
@@ -59,4 +59,17 @@ test("Legacy call authorization fails closed on unknown or blocked state from ei
   assert.match(source, /LEGACY_FRIEND_BLOCKED/);
   assert.match(source, /callerAccess\.blocked === true \|\| recipientAccess\.blocked === true/);
   assert.match(source, /callerAccess\.blocked !== false \|\| recipientAccess\.blocked !== false/);
+});
+
+test("Stable pair ledger is independent of V2 relationship ID and enforces monotonic signed actor sequence", () => {
+  assert.match(source, /E-ZERO-LEGACY-FRIEND-PAIR-1:/);
+  assert.match(source, /states\[s\.actorLegacyFingerprint\]/);
+  assert.match(source, /s\.sequence <= prior\.sequence/);
+  assert.match(source, /LEGACY_ACCESS_SEQUENCE_REPLAY/);
+});
+
+test("Legacy authorization reads stable pair state and fails closed if the pair namespace is unavailable", () => {
+  assert.match(source, /LEGACY_PAIR_LEDGER_UNAVAILABLE/);
+  assert.match(source, /LEGACY_FRIEND_ACCESS_STATE_UNKNOWN/);
+  assert.match(source, /LEGACY_FRIEND_BLOCKED/);
 });
