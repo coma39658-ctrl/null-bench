@@ -381,7 +381,7 @@ test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifie
   const context = {
     crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, btoa, atob,
     indexedDB, isSecureContext: true, location: { origin: "https://coma39658-ctrl.github.io" },
-    Date, JSON, Object, Array, String, Number, RegExp, Error, Promise, Map, queueMicrotask
+    queueMicrotask
   };
   runInNewContext(trustedFriendsProducerSource, context);
 
