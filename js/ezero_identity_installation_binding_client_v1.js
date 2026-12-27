@@ -50,13 +50,12 @@
     return raw;
   }
   function gatewayBase() {
-    const signal = globalThis.EZERO_CONNECT_CONFIG?.signalingUrl;
-    if (typeof signal !== "string") throw new Error("BINDING_GATEWAY_NOT_CONFIGURED");
-    const url = new URL(signal);
-    if (url.protocol !== "wss:" || !url.hostname.endsWith(".workers.dev") ||
+    const gateway = globalThis.EZERO_IDENTITY_INSTALLATION_BINDING_CONFIG?.gatewayUrl;
+    if (typeof gateway !== "string" || !gateway) throw new Error("BINDING_GATEWAY_NOT_CONFIGURED");
+    const url = new URL(gateway);
+    if (url.protocol !== "https:" || !url.hostname.endsWith(".workers.dev") ||
         url.pathname !== "/" || url.search || url.hash || url.username || url.password)
       throw new Error("BINDING_GATEWAY_CONFIG_INVALID");
-    url.protocol = "https:";
     return url.origin;
   }
   async function prepareApproval({ deviceQr, relationshipId, explicitConsent }) {
