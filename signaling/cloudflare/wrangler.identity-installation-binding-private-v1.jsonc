@@ -1,0 +1,31 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-identity-installation-binding-private-v1",
+  "main": "src/identity_installation_binding_private_worker_v1.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": false,
+  "services": [
+    {
+      "binding": "FRIENDSHIP_REGISTRY",
+      "service": "ezero-friendship-registry-staging-20261127"
+    },
+    {
+      "binding": "ENROLLMENT_REGISTRY",
+      "service": "ezero-android-enrollment-private-registry-v1"
+    }
+  ],
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BINDING_STATE",
+        "class_name": "IdentityInstallationBindingState"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["IdentityInstallationBindingState"]
+    }
+  ]
+}
