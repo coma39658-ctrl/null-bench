@@ -131,7 +131,7 @@ test("private coordinator forwards caller cancellation only with internal authen
     idFromName(name){assert.equal(name,installationId);return "recipient-queue";},
     get(id){return {async fetch(url,init){
       forwarded.push({id,url,headers:init.headers,body:JSON.parse(init.body)});
-      return new Response(JSON.stringify({status:"CANCELLED",callId}),{status:200});
+      return new Response(JSON.stringify({status:"CANCELLED",callId,callNonce:nonce,installationId,installationFingerprint:"AB:".repeat(31)+"AB"}),{status:200});
     }};}
   };
   const body={protocol:"EZERO-OFFLINE-CALL-CANCEL-1",callId,nonce,
@@ -141,9 +141,9 @@ test("private coordinator forwards caller cancellation only with internal authen
       "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
     body:JSON.stringify(body)
   });
-  const response=await cancelPendingCall(request,f.env);
+  const cancelSent=[];\n  const response=await cancelPendingCall(request,f.env,{now:f.now,sendCancelWake:async(_env,input,options)=>{cancelSent.push({input,options});return {messageName:"fcm-cancel-accepted"};}});
   assert.equal(response.status,200);
-  assert.deepEqual(await response.json(),{status:"CANCELLED",callId});
+  assert.deepEqual(await response.json(),{status:"CANCELLED",callId,wakeStatus:"SENT"});\n  assert.equal(cancelSent.length,1);\n  assert.deepEqual(cancelSent[0].input,{callId,callNonce:nonce,cancelledAt:f.now,cancelNonce:cancelSent[0].input.cancelNonce,fcmToken:"fcm-device-token-value-longer-than-20-chars"});\n  assert.equal(cancelSent[0].input.cancelNonce.length,48);\n  assert.equal(f.calls.filter(x=>x.type==="enrollment").length,1);
   assert.equal(forwarded.length,1);
   assert.equal(forwarded[0].url,"https://queue.internal/internal/v1/cancel");
   assert.deepEqual(forwarded[0].body,{callId,nonce,callerFingerprint:callerFp,relationshipId});
