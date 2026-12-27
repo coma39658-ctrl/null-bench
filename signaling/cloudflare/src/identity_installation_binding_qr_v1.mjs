@@ -62,7 +62,7 @@ function validateStatement(statement, now) {
       !RELATIONSHIP_ID.test(statement.relationshipId || "") ||
       !IDENTITY_FP.test(statement.identityFingerprint || "") ||
       !INSTALLATION_FP.test(statement.installationFingerprint || "") ||
-      !DEVICE_ID.test(statement.installationId || "")) {
+      !INSTALLATION_ID.test(statement.installationId || "")) {
     throw new TypeError("BINDING_QR_STATEMENT_INVALID");
   }
 }
