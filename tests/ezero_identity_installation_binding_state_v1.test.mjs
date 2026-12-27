@@ -106,7 +106,7 @@ test("issues a 60-second challenge only after authoritative friendship and enrol
   assert.equal(storage.values.size, 1);
 });
 
-test("fails closed when either authoritative registry is missing or rejects the binding", async () => {
+test("rejects non-canonical server installation ID lengths before registry access", async () => {\n  for (const installationId of ["A".repeat(31), "A".repeat(33)]) {\n    await assert.rejects(() => issueIdentityInstallationBindingChallenge({\n      env: makeEnv(), storage: new MemoryStorage(),\n      request: { ...input, installationId }, now: NOW\n    }), /BINDING_REQUEST_INVALID/);\n  }\n});\n\ntest("fails closed when either authoritative registry is missing or rejects the binding", async () => {
   const storage = new MemoryStorage();
   await assert.rejects(() => issueIdentityInstallationBindingChallenge({
     env: {}, storage, request: input, now: NOW
