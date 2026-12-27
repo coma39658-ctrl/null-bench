@@ -26,6 +26,7 @@ class IncomingCallRingtoneService : Service() {
     private val handler = Handler(Looper.getMainLooper())
     private var player: MediaPlayer? = null
     private var stopRunnable: Runnable? = null
+    private var currentCallId: String? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val callId = intent?.getStringExtra(EXTRA_CALL_ID)
@@ -44,6 +45,7 @@ class IncomingCallRingtoneService : Service() {
             return START_NOT_STICKY
         }
         activeCallId = callId
+        currentCallId = callId
 
         ensureServiceChannel()
         try {
@@ -88,7 +90,7 @@ class IncomingCallRingtoneService : Service() {
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             next.isLooping = true
             next.setOnPreparedListener { prepared ->
-                if (activeCallId != null && !isDestroyed) {
+                if (activeCallId == currentCallId) {
                     try {
                         prepared.start()
                     } catch (_: IllegalStateException) {
@@ -177,6 +179,7 @@ class IncomingCallRingtoneService : Service() {
                 putExtra(EXTRA_CALL_ID, callId)
                 putExtra(EXTRA_EXPIRES_AT, expiresAt)
             }
+            activeCallId = callId
             return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     ContextCompat.startForegroundService(context, intent)
@@ -185,6 +188,7 @@ class IncomingCallRingtoneService : Service() {
                 }
                 true
             } catch (_: Exception) {
+                if (activeCallId == callId) activeCallId = null
                 false
             }
         }
