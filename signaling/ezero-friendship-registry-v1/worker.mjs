@@ -272,6 +272,86 @@ function errorStatus(error) {
   return 503;
 }
 
+
+async function legacyPairObjectName(a, b) {
+  const pair = [a, b].sort();
+  return sha256Hex(new TextEncoder().encode("E-ZERO-LEGACY-FRIEND-PAIR-1:" + pair.join(":")));
+}
+
+export class EzeroLegacyFriendPair {
+  constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; }
+  async fetch(request) {
+    if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
+    return this.ctx.blockConcurrencyWhile(async () => {
+      try {
+        const url = new URL(request.url);
+        const body = await readJson(request);
+        if (url.pathname === "/read") {
+          if (!exactKeys(body, ["actorLegacyFingerprint","targetLegacyFingerprint"]) ||
+              !/^[a-f0-9]{64}$/.test(body.actorLegacyFingerprint || "") ||
+              !/^[a-f0-9]{64}$/.test(body.targetLegacyFingerprint || "") ||
+              body.actorLegacyFingerprint === body.targetLegacyFingerprint) {
+            return json({ error: "LEGACY_PAIR_READ_INVALID" }, 400);
+          }
+          const states = await this.ctx.storage.get("states") || {};
+          return json({ states });
+        }
+        if (url.pathname !== "/update" ||
+            !exactKeys(body, ["statement","signature","publicKeySpki"])) {
+          return json({ error: "NOT_FOUND" }, 404);
+        }
+        const s = body.statement;
+        const fields = ["protocol","version","origin","relationshipId","legacyBindingStatementHash",
+          "actorLegacyFingerprint","targetLegacyFingerprint","actorV2Fingerprint","blocked","sequence","nonce","issuedAt","expiresAt"];
+        if (!exactKeys(s, fields) || s.protocol !== "E-ZERO-LEGACY-FRIEND-ACCESS-1" || s.version !== 1 ||
+            !RELATIONSHIP_RE.test(s.relationshipId || "") ||
+            !/^[a-f0-9]{64}$/.test(s.actorLegacyFingerprint || "") ||
+            !/^[a-f0-9]{64}$/.test(s.targetLegacyFingerprint || "") ||
+            s.actorLegacyFingerprint === s.targetLegacyFingerprint ||
+            !FINGERPRINT_RE.test(s.actorV2Fingerprint || "") ||
+            typeof s.blocked !== "boolean" || !Number.isSafeInteger(s.sequence) || s.sequence < 1 ||
+            !/^[a-f0-9]{32}$/.test(s.nonce || "") ||
+            !Number.isSafeInteger(s.issuedAt) || !Number.isSafeInteger(s.expiresAt) ||
+            Math.abs(Date.now() - s.issuedAt) > 30_000 || s.expiresAt <= Date.now() ||
+            s.expiresAt > Date.now() + 120_000 || s.expiresAt <= s.issuedAt ||
+            s.expiresAt - s.issuedAt > 120_000 ||
+            typeof s.origin !== "string" || !/^[a-f0-9]{64}$/.test(s.legacyBindingStatementHash || "") ||
+            typeof body.publicKeySpki !== "string" ||
+            await fingerprint(body.publicKeySpki) !== s.actorV2Fingerprint) {
+          return json({ error: "LEGACY_PAIR_UPDATE_INVALID" }, 400);
+        }
+        const key = await crypto.subtle.importKey("spki", decode(body.publicKeySpki),
+          { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+        const bytes = new TextEncoder().encode(canonical(s));
+        if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+            decode(body.signature, 64), bytes)) {
+          return json({ error: "LEGACY_PAIR_SIGNATURE_INVALID" }, 400);
+        }
+        const states = await this.ctx.storage.get("states") || {};
+        const prior = states[s.actorLegacyFingerprint];
+        const statementHash = await sha256Hex(bytes);
+        if (prior && prior.sequence === s.sequence && prior.statementHash === statementHash &&
+            prior.signature === body.signature) {
+          return json({ accepted: true, idempotent: true, sequence: prior.sequence });
+        }
+        if (prior && s.sequence <= prior.sequence) return json({ error: "LEGACY_ACCESS_SEQUENCE_REPLAY" }, 409);
+        states[s.actorLegacyFingerprint] = {
+          actorLegacyFingerprint: s.actorLegacyFingerprint,
+          targetLegacyFingerprint: s.targetLegacyFingerprint,
+          actorV2Fingerprint: s.actorV2Fingerprint,
+          blocked: s.blocked, sequence: s.sequence, statementHash,
+          signature: body.signature, publicKeySpki: body.publicKeySpki,
+          relationshipId: s.relationshipId, updatedAt: Date.now()
+        };
+        await this.ctx.storage.put("states", states);
+        return json({ accepted: true, idempotent: false, sequence: s.sequence });
+      } catch (error) {
+        return json({ error: error?.message || "LEGACY_PAIR_FAILURE" }, errorStatus(error));
+      }
+    });
+  }
+}
+
 export class EzeroFriendshipRelationship {
   constructor(ctx) { this.ctx = ctx; }
   async fetch(request) {
@@ -424,29 +504,18 @@ export class EzeroFriendshipRelationship {
               decode(body.signature, 64), statementBytes)) {
             return json({ error: "LEGACY_ACCESS_SIGNATURE_INVALID" }, 400);
           }
-          const ledger = await this.ctx.storage.get("legacyAccessLedger") || {};
-          const ledgerKey = s.actorLegacyFingerprint + ":" + s.targetLegacyFingerprint;
-          const prior = ledger[ledgerKey];
-          if (prior && prior.sequence === s.sequence && prior.statementHash === statementHash &&
-              prior.signature === body.signature) {
-            return json({ protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-RESULT-1",
-              relationshipId: record.relationshipId, blocked: prior.blocked,
-              sequence: prior.sequence, idempotent: true });
-          }
-          if (prior && s.sequence <= prior.sequence) {
-            return json({ error: "LEGACY_ACCESS_SEQUENCE_REPLAY" }, 409);
-          }
-          ledger[ledgerKey] = {
-            actorLegacyFingerprint: s.actorLegacyFingerprint,
-            targetLegacyFingerprint: s.targetLegacyFingerprint,
-            actorV2Fingerprint: s.actorV2Fingerprint,
-            blocked: s.blocked, sequence: s.sequence, statementHash,
-            signature: body.signature, issuedAt: s.issuedAt
-          };
-          await this.ctx.storage.put("legacyAccessLedger", ledger);
+          if (!this.env.LEGACY_FRIEND_PAIRS) return json({ error: "LEGACY_PAIR_LEDGER_UNAVAILABLE" }, 503);
+          const pairName = await legacyPairObjectName(s.actorLegacyFingerprint, s.targetLegacyFingerprint);
+          const pairId = this.env.LEGACY_FRIEND_PAIRS.idFromName(pairName);
+          const pairResponse = await this.env.LEGACY_FRIEND_PAIRS.get(pairId).fetch("https://legacy-pair.internal/update", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ statement: s, signature: body.signature, publicKeySpki: participant.publicKeySpki })
+          });
+          if (!pairResponse || !pairResponse.ok) return pairResponse || json({ error: "LEGACY_PAIR_LEDGER_UNAVAILABLE" }, 503);
+          const pairResult = await pairResponse.json();
           return json({ protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-RESULT-1",
             relationshipId: record.relationshipId, blocked: s.blocked,
-            sequence: s.sequence, idempotent: false });
+            sequence: s.sequence, idempotent: pairResult.idempotent === true });
         }
 
         if (url.pathname === "/authorize-legacy-call") {
@@ -486,10 +555,22 @@ export class EzeroFriendshipRelationship {
               !caller || !recipient || caller.fingerprint === recipient.fingerprint) {
             return json({ authorized: false, error: "LEGACY_CALL_PARTICIPANT_BINDING_MISMATCH" }, 403);
           }
-          const accessLedger = await this.ctx.storage.get("legacyAccessLedger") || {};
-          const callerAccess = accessLedger[body.callerLegacyFingerprint + ":" + body.recipientLegacyFingerprint];
-          const recipientAccess = accessLedger[body.recipientLegacyFingerprint + ":" + body.callerLegacyFingerprint];
-          if (!callerAccess || !recipientAccess) {
+          if (!this.env.LEGACY_FRIEND_PAIRS) return json({ authorized: false, error: "LEGACY_PAIR_LEDGER_UNAVAILABLE" }, 503);
+          const pairName = await legacyPairObjectName(body.callerLegacyFingerprint, body.recipientLegacyFingerprint);
+          const pairId = this.env.LEGACY_FRIEND_PAIRS.idFromName(pairName);
+          const pairResponse = await this.env.LEGACY_FRIEND_PAIRS.get(pairId).fetch("https://legacy-pair.internal/read", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actorLegacyFingerprint: body.callerLegacyFingerprint,
+              targetLegacyFingerprint: body.recipientLegacyFingerprint })
+          });
+          if (!pairResponse || !pairResponse.ok) return json({ authorized: false, error: "LEGACY_PAIR_LEDGER_UNAVAILABLE" }, 503);
+          const pairState = await pairResponse.json();
+          const accessStates = pairState.states || {};
+          const callerAccess = accessStates[body.callerLegacyFingerprint];
+          const recipientAccess = accessStates[body.recipientLegacyFingerprint];
+          if (!callerAccess || !recipientAccess ||
+              callerAccess.targetLegacyFingerprint !== body.recipientLegacyFingerprint ||
+              recipientAccess.targetLegacyFingerprint !== body.callerLegacyFingerprint) {
             return json({ authorized: false, error: "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN" }, 403);
           }
           if (callerAccess.blocked === true || recipientAccess.blocked === true) {
