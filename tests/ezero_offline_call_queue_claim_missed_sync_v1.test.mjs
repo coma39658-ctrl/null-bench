@@ -140,7 +140,8 @@ test("caller cancellation is private, bound to the original caller and clears mi
   const retry=await f.queue.fetch(new Request("https://queue.internal/internal/v1/cancel",{
     method:"POST",headers,body:JSON.stringify(body)
   }));
-  assert.equal(retry.status,200);\n  assert.deepEqual(await retry.json(),{status:"CANCELLED",callId:f.callId,callNonce:f.record.nonce,installationId:f.installationId,installationFingerprint:f.fp});
+  assert.equal(retry.status,200);
+  assert.deepEqual(await retry.json(),{status:"CANCELLED",callId:f.callId,callNonce:f.record.nonce,installationId:f.installationId,installationFingerprint:f.fp});
 });
 test("caller cancellation after expiry records MISSED instead of hiding the missed call",async()=>{
   const f=await fixture({ttl:25_000});
