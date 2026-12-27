@@ -10,6 +10,8 @@ const inbox="wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev";
 assert.ok(builder.includes('OUT = ROOT / "dist_ezero_pr311_cloudflare_pages_preview_20261227"'));
 assert.ok(builder.includes('PAGES_ORIGIN = "'+origin+'"'));
 assert.ok(builder.includes('new_ws = "'+sig+'"'));
+assert.ok(builder.includes('previous_pr266_ws = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"'));
+assert.ok(builder.includes('call_html = call_html.replace(previous_pr266_ws, "", 1)'));
 assert.ok(builder.includes('new_inbox = "'+inbox+'"'));
 assert.ok(builder.includes('cfg = cfg.replace(old_inbox_config, "'+inbox+'"'));
 assert.ok(builder.includes('CF_PAGES_COMMIT_SHA'));
