@@ -227,9 +227,7 @@ async function validateLegacyCrossCertificationRevocation(record, body, now = Da
       s.legacyBindingStatementHash !== binding.statementHash ||
       !/^[a-f0-9]{32}$/.test(s.revocationId || "") || !/^[a-f0-9]{32}$/.test(s.nonce || "") ||
       !Number.isSafeInteger(s.issuedAt) || !Number.isSafeInteger(s.expiresAt) ||
-      Math.abs(now - s.issuedAt) > 30_000 || s.expiresAt <= now ||
-      s.expiresAt <= s.issuedAt || s.expiresAt > now + 120_000 ||
-      s.expiresAt - s.issuedAt > 120_000 ||
+      s.expiresAt <= s.issuedAt || s.expiresAt - s.issuedAt > 120_000 ||
       !FINGERPRINT_RE.test(s.revokerV2Fingerprint || "")) {
     throw new Error("CROSS_CERTIFICATION_REVOCATION_STATEMENT_INVALID");
   }
@@ -253,6 +251,10 @@ async function validateLegacyCrossCertificationRevocation(record, body, now = Da
       return { statementHash, idempotent: true };
     }
     throw new Error("CROSS_CERTIFICATION_ALREADY_REVOKED");
+  }
+  if (Math.abs(now - s.issuedAt) > 30_000 || s.expiresAt <= now ||
+      s.expiresAt > now + 120_000) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_TIME_INVALID");
   }
   return { statementHash, idempotent: false, signerV2Fingerprint: s.revokerV2Fingerprint, statement: s };
 }
