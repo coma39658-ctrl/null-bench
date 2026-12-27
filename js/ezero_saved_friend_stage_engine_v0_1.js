@@ -316,7 +316,8 @@
   }
   identityPromise = loadIdentity().catch(() => { $("identityStatus").textContent = "HTTPS/Web Crypto required."; return null; });
   async function signLegacyCrossCertificationStatement(statement,consentGranted){
-    if(consentGranted!==true)throw Error("CROSS_CERTIFICATION_EXPLICIT_CONSENT_REQUIRED");
+    if(consentGranted!==true||!navigator.userActivation?.isActive)
+      throw Error("CROSS_CERTIFICATION_EXPLICIT_USER_GESTURE_REQUIRED");
     if(!window.isSecureContext||!crypto?.subtle)throw Error("SECURE_CRYPTO_CONTEXT_REQUIRED");
     const fields=["protocol","version","origin","relationshipId","nonce","issuedAt","expiresAt","participants"];
     if(!statement||typeof statement!=="object"||Array.isArray(statement)||
@@ -326,8 +327,8 @@
        !/^[a-f0-9]{32}$/.test(statement.nonce||"")||
        !Number.isSafeInteger(statement.issuedAt)||!Number.isSafeInteger(statement.expiresAt)||
        Math.abs(Date.now()-statement.issuedAt)>30000||
-       statement.expiresAt<=Date.now()||statement.expiresAt>Date.now()+120000||
-       statement.expiresAt-statement.issuedAt>120000||
+       statement.expiresAt<=Date.now()||statement.expiresAt<=statement.issuedAt||
+       statement.expiresAt>Date.now()+120000||statement.expiresAt-statement.issuedAt>120000||
        typeof statement.relationshipId!=="string"||!/^[a-f0-9]{64}$/.test(statement.relationshipId)||
        !Array.isArray(statement.participants)||statement.participants.length!==2){
       throw Error("CROSS_CERTIFICATION_STATEMENT_INVALID");
