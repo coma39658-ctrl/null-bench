@@ -595,6 +595,115 @@ function audioStub(){
    });
   }
 
+
+
+  // Cleanup failure after the deny-list write: Block must not report complete
+  // success when the saved-friend record could not be removed. The durable
+  // deny-list remains authoritative and continues to deny calls.
+  {
+   const context=await browser.newContext();contexts.push(context);
+   const page=await context.newPage();
+   await seed(page,[{fp:FP_A,name:"Cleanup failure friend"}]);
+   const result=await page.evaluate(async ({friends,blocks,fp})=>{
+    const nativeStore=window.localStorage;
+    Object.defineProperty(window,"localStorage",{configurable:true,get(){
+     return new Proxy(nativeStore,{get(target,property){
+      if(property==="setItem")return (key,value)=>{
+       if(key===friends)throw new DOMException("friend cleanup quota","QuotaExceededError");
+       return target.setItem(key,value);
+      };
+      const value=Reflect.get(target,property,target);
+      return typeof value==="function"?value.bind(target):value;
+     }});
+    }});
+    const blocked=await window.EZERO_FRIEND_ACCESS.block(fp);
+    return {
+     blocked,
+     access:window.EZERO_FRIEND_ACCESS.access(fp),
+     blocklist:JSON.parse(nativeStore.getItem(blocks)),
+     friends:JSON.parse(nativeStore.getItem(friends))
+    };
+   },{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,fp:FP_A});
+   check("friend cleanup failure is not reported as complete Block success",()=>{
+    assert.equal(result.blocked,false,JSON.stringify(result));
+    assert.equal(result.access,"BLOCKED",JSON.stringify(result));
+    assert.ok(result.blocklist.includes(FP_A),JSON.stringify(result));
+    assert.ok(result.friends.some(row=>row.fp===FP_A),JSON.stringify(result));
+   });
+  }
+
+  // Deterministic same-fingerprint Block/Unblock race. Hold the shared lock,
+  // queue both mutations in a known order from another tab, then release it.
+  // The final durable state must match the serialized order.
+  {
+   async function runBlockUnblockOrder(order){
+    const context=await browser.newContext();contexts.push(context);
+    const holder=await context.newPage();
+    await seed(holder,[{fp:FP_A,name:"Block-Unblock race friend"}]);
+    if(order[0]==="unblock"){
+     const preblocked=await holder.evaluate(fp=>window.EZERO_FRIEND_ACCESS.block(fp),FP_A);
+     if(preblocked!==true)throw new Error("Could not seed initial blocked state");
+     await holder.evaluate(({friends,fp})=>{
+      localStorage.setItem(friends,JSON.stringify([{fp,name:"Block-Unblock race friend"}]));
+     },{friends:FRIENDS_KEY,fp:FP_A});
+    }
+    const contender=await context.newPage();
+    await contender.goto("http://127.0.0.1:41741/");
+    await contender.addScriptTag({path:FRIEND_STORE});
+    await contender.addScriptTag({path:BLOCKLIST});
+    await contender.evaluate(()=>window.EZERO_FRIEND_ACCESS.ready());
+    await holder.evaluate(()=>{
+     window.__releaseRaceLock=null;
+     window.__raceLockDone=new Promise(resolve=>{window.__releaseRaceLock=resolve;});
+     window.__raceLockResult=window.EZERO_FRIEND_STORE.withLock(()=>window.__raceLockDone);
+    });
+    await holder.waitForFunction(async()=>{
+     const state=await navigator.locks.query();
+     return state.held.some(lock=>lock.name==="ezero-secure-connect-saved-friends-v1");
+    });
+    const pending=async expected=>contender.waitForFunction(async count=>{
+     const state=await navigator.locks.query();
+     return state.pending.filter(lock=>lock.name==="ezero-secure-connect-saved-friends-v1").length>=count;
+    },expected,{timeout:3000});
+    const results={};
+    const start=action=>contender.evaluate(async ({action,fp})=>
+     window.EZERO_FRIEND_ACCESS[action](fp),{action,fp:FP_A});
+    const first=start(order[0]);
+    await pending(1);
+    const second=start(order[1]);
+    await pending(2);
+    await holder.evaluate(()=>window.__releaseRaceLock());
+    await holder.evaluate(()=>window.__raceLockResult);
+    results[order[0]]=await first;
+    results[order[1]]=await second;
+    const final=await contender.evaluate(({friends,blocks,fp})=>({
+     status:window.EZERO_FRIEND_ACCESS.getStatus(),
+     access:window.EZERO_FRIEND_ACCESS.access(fp),
+     blocks:JSON.parse(localStorage.getItem(blocks)),
+     friends:JSON.parse(localStorage.getItem(friends))
+    }),{friends:FRIENDS_KEY,blocks:BLOCKS_KEY,fp:FP_A});
+    return {order,results,final};
+   }
+   const blockThenUnblock=await runBlockUnblockOrder(["block","unblock"]);
+   const unblockThenBlock=await runBlockUnblockOrder(["unblock","block"]);
+   check("same-fingerprint Block then Unblock race serializes to ALLOWED",()=>{
+    assert.equal(blockThenUnblock.results.block,true,JSON.stringify(blockThenUnblock));
+    assert.equal(blockThenUnblock.results.unblock,true,JSON.stringify(blockThenUnblock));
+    assert.equal(blockThenUnblock.final.status,"VALID");
+    assert.equal(blockThenUnblock.final.access,"ALLOWED");
+    assert.equal(blockThenUnblock.final.blocks.includes(FP_A),false);
+    assert.equal(blockThenUnblock.final.friends.some(row=>row.fp===FP_A),false);
+   });
+   check("same-fingerprint Unblock then Block race serializes to BLOCKED",()=>{
+    assert.equal(unblockThenBlock.results.unblock,true,JSON.stringify(unblockThenBlock));
+    assert.equal(unblockThenBlock.results.block,true,JSON.stringify(unblockThenBlock));
+    assert.equal(unblockThenBlock.final.status,"VALID");
+    assert.equal(unblockThenBlock.final.access,"BLOCKED");
+    assert.equal(unblockThenBlock.final.blocks.includes(FP_A),true);
+    assert.equal(unblockThenBlock.final.friends.some(row=>row.fp===FP_A),false);
+   });
+  }
+
   console.log("PASS browser tests used disposable Chromium profiles and loopback HTTP only");
   console.log("PASS no real phone, WebRTC signaling, Worker, Render, Cloudflare or production profile touched");
  }finally{
