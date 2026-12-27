@@ -56,10 +56,10 @@ test("client signs the exact invite-bound cancellation and calls only same-origi
   const result = await f.api.cancelPendingCall({
     signedInvite, relationshipId, recipientFingerprint, installationId
   });
-  assert.deepEqual(result, {
+  assert.equal(JSON.stringify(result), JSON.stringify({
     status: "CANCELLED", callId, wakeStatus: "SENT",
     providerAccepted: true, recipientRingingStopped: false
-  });
+  }));
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].url, origin + "/v1/calls/cancel");
   assert.equal(f.calls[0].init.credentials, "omit");
