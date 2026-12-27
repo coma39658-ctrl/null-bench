@@ -31,7 +31,7 @@ function setup({ contacts = [{ relationshipId, status: "TRUSTED", displayName: "
   globalThis.EZERO_CONNECT_IDENTITY = {
     async getPublicIdentity() { return { fingerprint: identityFingerprint, publicKeySpki: "public-spki" }; },
     async signInstallationBinding(value, consent) {
-      assert.equal(value, statementValue);
+      assert.deepEqual(value, statementValue);
       assert.equal(consent, true);
       return { identityFingerprint, signature: "S".repeat(86),
         encoding: "P1363_BASE64URL", privateKeyExported: false };
