@@ -37,5 +37,5 @@ test("Legacy call authorization uses the shared one-use replay ledger and leaves
 
 test("Legacy mapping revocation disables only the additive Legacy call authorization", () => {
   assert.match(source, /binding\.status !== "ACTIVE"/);
-  assert.match(source, /ordinary V2 call authorization does not require a Legacy cross-certification mapping/);
+  assert.match(source, /url\\.pathname === "\\/authorize"/);
 });
