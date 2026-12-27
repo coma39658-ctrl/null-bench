@@ -107,6 +107,30 @@ async function resolveAuthorities(env, fields) {
   };
 }
 function storageKey(prefix, id) { return prefix + ":" + id; }
+
+// Bounded opportunistic cleanup for expired, never-completed challenges.
+// Durable Object storage.list({ prefix, limit }) returns a Map.
+export async function pruneExpiredIdentityInstallationBindingChallenges({ storage, now = Date.now(), limit = 100 }) {
+  if (!storage || typeof storage.list !== "function" || typeof storage.delete !== "function") {
+    throw new Error("BINDING_STORAGE_LIST_UNAVAILABLE");
+  }
+  const boundedLimit = Math.max(1, Math.min(100, Number.isInteger(limit) ? limit : 100));
+  const entries = await storage.list({ prefix: "binding-challenge:", limit: boundedLimit });
+  if (!entries || typeof entries[Symbol.iterator] !== "function") {
+    throw new Error("BINDING_STORAGE_LIST_INVALID");
+  }
+  let deleted = 0;
+  for (const [key, value] of entries) {
+    if (typeof key !== "string" || !key.startsWith("binding-challenge:") ||
+        !value || value.state !== "ISSUED" || !value.statement ||
+        typeof value.statement.expiresAt !== "string" || !/^\\d{13}$/.test(value.statement.expiresAt)) continue;
+    if (Number(value.statement.expiresAt) <= now) {
+      await storage.delete(key);
+      deleted++;
+    }
+  }
+  return Object.freeze({ scanned: entries.size ?? deleted, deleted });
+}
 function sameBytes(left, right) {
   if (left.length !== right.length) return false;
   for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false;
@@ -124,6 +148,7 @@ function sameBytes(left, right) {
 export async function issueIdentityInstallationBindingChallenge({ env, storage, request, now = Date.now() }) {
   validateRequest(request);
   if (!storage || typeof storage.put !== "function") throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  await pruneExpiredIdentityInstallationBindingChallenges({ storage, now });
   await resolveAuthorities(env, request);
   const statement = {
     protocol: "EZERO_IDENTITY_INSTALLATION_BINDING_V1",
