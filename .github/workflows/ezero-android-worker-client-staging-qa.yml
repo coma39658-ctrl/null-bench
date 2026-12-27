@@ -6,10 +6,19 @@ on:
       - "android/app/src/main/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1.kt"
       - "android/app/src/main/java/com/ezero/connect/AndroidPushTokenRegistrationV1.kt"
       - "android/app/src/main/java/com/ezero/connect/IncomingCallMessagingService.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallRingtoneService.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallRingtonePolicy.kt"
+      - "android/app/src/test/java/com/ezero/connect/IncomingCallRingtonePolicyTest.kt"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/build.gradle.kts"
       - "android/app/src/main/java/com/ezero/connect/AndroidCallQueueClientV1.kt"
       - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
       - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
       - "android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallRingtoneService.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallRingtonePolicy.kt"
+      - "android/app/src/test/java/com/ezero/connect/IncomingCallRingtonePolicyTest.kt"
+      - "android/ANDROID_NATIVE_RINGTONE_SERVICE_V1.md"
       - "android/app/src/main/java/com/ezero/connect/IncomingCallWakeSignatureVerifier.kt"
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
@@ -25,6 +34,7 @@ on:
   push:
     branches:
       - ezero-android-worker-client-staging-20261125
+      - ezero-native-ringtone-service-staging-20261227
     paths:
       - "android/app/src/main/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1.kt"
       - "android/app/src/main/java/com/ezero/connect/AndroidPushTokenRegistrationV1.kt"
