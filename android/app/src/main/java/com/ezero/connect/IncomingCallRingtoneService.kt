@@ -100,7 +100,7 @@ class IncomingCallRingtoneService : Service() {
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             next.isLooping = true
             next.setOnPreparedListener { prepared ->
-                if (activeCallId == currentCallId) {
+                if (activeCallId == currentCallId && activeCallNonce == currentCallNonce) {
                     try {
                         prepared.start()
                     } catch (_: IllegalStateException) {
