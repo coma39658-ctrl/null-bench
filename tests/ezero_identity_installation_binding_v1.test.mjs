@@ -25,7 +25,7 @@ async function fixture() {
     relationshipId: "a".repeat(64),
     identityFingerprint: await fingerprintIdentitySpki(identitySpki),
     installationFingerprint: await fingerprintInstallationSpki(installationSpki),
-    installationId: "install_12345678901234567890"
+    installationId: "A".repeat(32)
   };
   const bytes = canonicalBindingV1(statement);
   return {

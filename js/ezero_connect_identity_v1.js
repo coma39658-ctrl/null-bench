@@ -176,7 +176,7 @@
         typeof statement.relationshipId !== "string" || !/^[a-f0-9]{64}$/.test(statement.relationshipId) ||
         typeof statement.identityFingerprint !== "string" || !/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(statement.identityFingerprint) ||
         typeof statement.installationFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(statement.installationFingerprint) ||
-        typeof statement.installationId !== "string" || !/^[A-Za-z0-9_-]{22,128}$/.test(statement.installationId)) {
+        typeof statement.installationId !== "string" || !/^[A-Za-z0-9_-]{32}$/.test(statement.installationId)) {
       throw new Error("BINDING_STATEMENT_INVALID");
     }
     const record = validateRecord(await readRecord());
