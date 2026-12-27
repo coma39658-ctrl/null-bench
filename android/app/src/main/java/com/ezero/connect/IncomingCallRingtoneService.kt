@@ -34,7 +34,7 @@ class IncomingCallRingtoneService : Service() {
         val remaining = IncomingCallRingtonePolicy.remainingDurationMs(
             expiresAt, System.currentTimeMillis()
         )
-        if (callId.isNullOrBlank() || remaining == null || stoppedCallId == callId) {
+        if (callId.isNullOrBlank() || remaining == null || isTerminalCall(this, callId)) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -159,6 +159,7 @@ class IncomingCallRingtoneService : Service() {
         stopRunnable = null
         stopPlayer()
         if (activeCallId == currentCallId) activeCallId = null
+        currentCallId?.let { markTerminalCall(this, it) }
         currentCallId = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
@@ -178,15 +179,29 @@ class IncomingCallRingtoneService : Service() {
 
         @Volatile
         private var activeCallId: String? = null
-        @Volatile
-        private var stoppedCallId: String? = null
+        private const val TERMINAL_CALLS_PREFS = "ezero_call_ringtone_terminal_v1"
+        private const val TERMINAL_CALLS_KEY = "terminal_call_ids"
+        private const val MAX_TERMINAL_CALL_IDS = 100
+
+        private fun isTerminalCall(context: Context, callId: String): Boolean =
+            context.getSharedPreferences(TERMINAL_CALLS_PREFS, Context.MODE_PRIVATE)
+                .getStringSet(TERMINAL_CALLS_KEY, emptySet())
+                ?.contains(callId) == true
+
+        private fun markTerminalCall(context: Context, callId: String) {
+            val prefs = context.getSharedPreferences(TERMINAL_CALLS_PREFS, Context.MODE_PRIVATE)
+            val ids = (prefs.getStringSet(TERMINAL_CALLS_KEY, emptySet()) ?: emptySet()).toMutableSet()
+            ids.add(callId)
+            while (ids.size > MAX_TERMINAL_CALL_IDS) ids.remove(ids.first())
+            prefs.edit().putStringSet(TERMINAL_CALLS_KEY, ids).apply()
+        }
 
         fun start(context: Context, callId: String, expiresAt: Long): Boolean {
             val intent = Intent(context, IncomingCallRingtoneService::class.java).apply {
                 putExtra(EXTRA_CALL_ID, callId)
                 putExtra(EXTRA_EXPIRES_AT, expiresAt)
             }
-            stoppedCallId = null
+            if (isTerminalCall(context, callId)) return false
             activeCallId = callId
             return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -203,7 +218,7 @@ class IncomingCallRingtoneService : Service() {
 
         fun stop(context: Context, callId: String) {
             if (!IncomingCallRingtonePolicy.matchesActiveCall(activeCallId, callId)) return
-            stoppedCallId = callId
+            markTerminalCall(context, callId)
             context.stopService(Intent(context, IncomingCallRingtoneService::class.java))
         }
     }
