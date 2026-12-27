@@ -15,6 +15,7 @@ import java.util.concurrent.TimeUnit
 internal object MissedCallSyncScheduler {
     private const val UNIQUE_PERIODIC = "ezero_missed_call_sync_periodic_v1"
     private const val UNIQUE_IMMEDIATE = "ezero_missed_call_sync_immediate_v1"
+    private const val UNIQUE_AFTER_EXPIRY = "ezero_missed_call_sync_after_expiry_v1"
 
     fun schedule(context: Context) {
         val app = context.applicationContext
@@ -28,6 +29,7 @@ internal object MissedCallSyncScheduler {
             UNIQUE_PERIODIC, ExistingPeriodicWorkPolicy.KEEP, periodic
         )
         scheduleImmediate(app)
+        scheduleAfterCallExpiry(app)
     }
 
     fun scheduleImmediate(context: Context) {
@@ -39,6 +41,19 @@ internal object MissedCallSyncScheduler {
             .build()
         WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
             UNIQUE_IMMEDIATE, ExistingWorkPolicy.KEEP, request
+        )
+    }
+
+    fun scheduleAfterCallExpiry(context: Context) {
+        val request = OneTimeWorkRequestBuilder<MissedCallSyncWorker>()
+            .setInitialDelay(35, TimeUnit.SECONDS)
+            .setConstraints(
+                Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
+            )
+            .setBackoffCriteria(androidx.work.BackoffPolicy.EXPONENTIAL, 30, TimeUnit.SECONDS)
+            .build()
+        WorkManager.getInstance(context.applicationContext).enqueueUniqueWork(
+            UNIQUE_AFTER_EXPIRY, ExistingWorkPolicy.KEEP, request
         )
     }
 }
