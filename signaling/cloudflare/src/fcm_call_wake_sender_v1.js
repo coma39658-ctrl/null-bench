@@ -235,7 +235,7 @@ export async function sendSignedCallCancel(env, input, options = {}) {
   if (typeof serviceAccount.project_id !== "string" ||
       !/^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(serviceAccount.project_id) ||
       typeof serviceAccount.client_email !== "string" ||
-      !/^[^\\s@]+@[^\\s@]+\\.iam\\.gserviceaccount\\.com$/.test(serviceAccount.client_email) ||
+      !/^[^\s@]+@[^\s@]+\.iam\.gserviceaccount\.com$/.test(serviceAccount.client_email) ||
       typeof serviceAccount.private_key !== "string") {
     throw new Error("FCM_SERVICE_ACCOUNT_INVALID");
   }
