@@ -398,7 +398,7 @@
        remoteV2.remotePublicKeySpki!==remoteParticipant.v2PublicKeySpki){
       throw Error("V2_TRUSTED_PEER_BINDING_MISMATCH");
     }
-    const canonical=JSON.stringify({
+    const canonicalValue={
       protocol:statement.protocol,version:statement.version,origin:statement.origin,
       relationshipId:statement.relationshipId,nonce:statement.nonce,
       issuedAt:statement.issuedAt,expiresAt:statement.expiresAt,
@@ -407,7 +407,16 @@
         v2Fingerprint:p.v2Fingerprint,
         v2PublicKeySpki:p.v2PublicKeySpki
       }))
-    });
+    };
+    const stableCanonical=value=>{
+      if(value===null||typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
+      if(typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);
+      if(Array.isArray(value))return "["+value.map(stableCanonical).join(",")+"]";
+      if(value&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype)
+        return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+stableCanonical(value[k])).join(",")+"}";
+      throw Error("CROSS_CERTIFICATION_CANONICAL_VALUE_INVALID");
+    };
+    const canonical=stableCanonical(canonicalValue);
     const bytes=te.encode(canonical);
     const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
       savedIdentity.keys.privateKey,bytes);
