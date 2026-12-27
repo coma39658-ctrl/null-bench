@@ -64,8 +64,12 @@ async function fixture() {
   };
   const storage = {
     value: record,
-    async get(key) { return key === "relationship" ? this.value : undefined; },
-    async put(key, value) { if (key === "relationship") this.value = value; }
+    values: new Map(),
+    async get(key) { return key === "relationship" ? this.value : this.values.get(key); },
+    async put(key, value) {
+      if (key === "relationship") this.value = value;
+      else this.values.set(key, value);
+    }
   };
   const ctx = { storage, blockConcurrencyWhile: fn => fn() };
   const body = {
