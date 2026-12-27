@@ -24,5 +24,6 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             wakeData = message.data
         )
         MissedCallSyncScheduler.scheduleImmediate(this)
+        MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }
 }
