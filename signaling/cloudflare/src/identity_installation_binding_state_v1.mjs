@@ -237,9 +237,56 @@ export async function completeIdentityInstallationBinding({ env, storage, reques
   };
   const result = storage.transactionSync(tx => {
     if (tx.get(key)) return "DUPLICATE";
+    const indexKey = storageKey("identity-installation-binding-by-identity", saved.statement.identityFingerprint);
+    const index = tx.get(indexKey) || [];
+    if (!Array.isArray(index) || index.length >= 10) return "INDEX_LIMIT";
     tx.put(key, record);
+    tx.put(indexKey, [...index, bindingId]);
     return "CREATED";
   });
+  if (result === "INDEX_LIMIT") throw new Error("BINDING_INSTALLATION_INDEX_LIMIT");
   if (result !== "CREATED") throw new Error("BINDING_ALREADY_EXISTS");
   return Object.freeze({ ok: true, bindingId, status: "ACTIVE" });
+}
+
+export async function resolveActiveIdentityInstallationBinding({ env, storage, request }) {
+  if (!exactKeys(request, ["relationshipId", "identityFingerprint"]) ||
+      !RELATIONSHIP_ID.test(request.relationshipId || "") ||
+      !IDENTITY_FP.test(request.identityFingerprint || "")) {
+    throw new Error("BINDING_RESOLVE_REQUEST_INVALID");
+  }
+  if (!storage || typeof storage.get !== "function") throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  const index = await storage.get(storageKey("identity-installation-binding-by-identity", request.identityFingerprint));
+  if (!Array.isArray(index) || index.length === 0 || index.length > 10) {
+    throw new Error("BINDING_INSTALLATION_NOT_FOUND");
+  }
+  const matches = [];
+  for (const bindingId of index) {
+    if (typeof bindingId !== "string" || !/^[a-f0-9]{64}$/.test(bindingId)) {
+      throw new Error("BINDING_INSTALLATION_INDEX_CORRUPT");
+    }
+    const record = await storage.get(storageKey("identity-installation-binding", bindingId));
+    if (!record || record.status !== "ACTIVE" ||
+        record.identityFingerprint !== request.identityFingerprint ||
+        record.relationshipId !== request.relationshipId ||
+        !INSTALLATION_ID.test(record.installationId || "") ||
+        !INSTALLATION_FP.test(record.installationFingerprint || "")) continue;
+    matches.push(record);
+  }
+  if (matches.length === 0) throw new Error("BINDING_INSTALLATION_NOT_FOUND");
+  if (matches.length !== 1) throw new Error("BINDING_MULTIPLE_INSTALLATIONS_REQUIRE_SELECTION");
+  const record = matches[0];
+  await resolveAuthorities(env, {
+    relationshipId: record.relationshipId,
+    identityFingerprint: record.identityFingerprint,
+    installationId: record.installationId,
+    installationFingerprint: record.installationFingerprint
+  });
+  return Object.freeze({
+    active: true,
+    relationshipId: record.relationshipId,
+    identityFingerprint: record.identityFingerprint,
+    installationId: record.installationId,
+    installationFingerprint: record.installationFingerprint
+  });
 }

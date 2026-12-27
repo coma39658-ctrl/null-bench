@@ -30,7 +30,7 @@ test("private Worker rejects Origin-bearing requests and requires separate inter
   assert.match(source,/BINDING_DO_INTERNAL_SECRET/);
   assert.match(source,/X-EZERO-Binding-DO-Internal/);
 });
-test("challenge and completion are the only exposed internal operations",()=>{
+test("challenge, completion and authenticated installation resolution are the only exposed internal operations",()=>{
   assert.match(source,/\/internal\/v1\/binding\/challenge/);
   assert.match(source,/\/internal\/v1\/binding\/complete/);
   assert.match(source,/issueIdentityInstallationBindingChallenge/);
@@ -38,3 +38,13 @@ test("challenge and completion are the only exposed internal operations",()=>{
   assert.match(state,/transactionSync/); // atomic single-use consumption remains in state machine
 });
 console.log("EZERO_IDENTITY_INSTALLATION_BINDING_PRIVATE_WORKER_CONTRACT_V1_PASS");
+
+
+test("private binding Worker exposes only authenticated saved-friend installation resolution",()=>{
+  assert.match(source,/\/internal\/v1\/binding\/resolve-for-call/);
+  assert.match(source,/resolveActiveIdentityInstallationBinding/);
+  assert.match(source,/url\.pathname===\"\/resolve-for-call\"/);
+  assert.match(state,/identity-installation-binding-by-identity/);
+  assert.match(state,/BINDING_MULTIPLE_INSTALLATIONS_REQUIRE_SELECTION/);
+  assert.match(state,/resolveAuthorities\(env,/);
+});

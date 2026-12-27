@@ -7,6 +7,7 @@ import { canonicalBindingV1 } from "../signaling/cloudflare/src/identity_install
 import {
   issueIdentityInstallationBindingChallenge,
   completeIdentityInstallationBinding,
+  resolveActiveIdentityInstallationBinding,
   pruneExpiredIdentityInstallationBindingChallenges
 } from "../signaling/cloudflare/src/identity_installation_binding_state_v1.mjs";
 
@@ -462,3 +463,55 @@ test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifie
   assert.equal(second.alreadySaved, true);
 });
 
+
+
+test("resolves only one live installation bound to the exact saved-friend identity and relationship", async () => {
+  const f = await fixture();
+  await completeIdentityInstallationBinding({
+    env: f.env, storage: f.storage,
+    request: { statement: f.statement, identitySignature: f.identitySignature,
+      installationSignature: f.installationSignature },
+    now: NOW + 1000
+  });
+  const resolved = await resolveActiveIdentityInstallationBinding({
+    env: f.env, storage: f.storage,
+    request: { relationshipId, identityFingerprint }
+  });
+  assert.deepEqual(resolved, {
+    active: true, relationshipId, identityFingerprint,
+    installationId, installationFingerprint
+  });
+  await assert.rejects(() => resolveActiveIdentityInstallationBinding({
+    env: f.env, storage: f.storage,
+    request: { relationshipId: "c".repeat(64), identityFingerprint }
+  }), /BINDING_INSTALLATION_NOT_FOUND/);
+  await assert.rejects(() => resolveActiveIdentityInstallationBinding({
+    env: makeEnv({ installationActive: false }), storage: f.storage,
+    request: { relationshipId, identityFingerprint }
+  }), /BINDING_INSTALLATION_NOT_ACTIVE/);
+});
+
+test("refuses ambiguous multiple Android installations instead of choosing one", async () => {
+  const f = await fixture();
+  await completeIdentityInstallationBinding({
+    env: f.env, storage: f.storage,
+    request: { statement: f.statement, identitySignature: f.identitySignature,
+      installationSignature: f.installationSignature },
+    now: NOW + 1000
+  });
+  const secondId = "B".repeat(32);
+  const secondFp = "c".repeat(64);
+  const secondBindingId = "d".repeat(64);
+  await f.storage.put("identity-installation-binding:" + secondBindingId, {
+    relationshipId, identityFingerprint, installationId: secondId,
+    installationFingerprint: secondFp, status: "ACTIVE"
+  });
+  const indexKey = "identity-installation-binding-by-identity:" + identityFingerprint;
+  await f.storage.put(indexKey, [ 
+    ...(await f.storage.get(indexKey)), secondBindingId
+  ]);
+  await assert.rejects(() => resolveActiveIdentityInstallationBinding({
+    env: f.env, storage: f.storage,
+    request: { relationshipId, identityFingerprint }
+  }), /BINDING_MULTIPLE_INSTALLATIONS_REQUIRE_SELECTION/);
+});
