@@ -78,7 +78,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
       body:JSON.stringify(authBody)
     });
     auth=await response.json().catch(()=>null);
-    if(!response.ok||auth?.authorized!==true)return json({error:"SAVED_FRIEND_AUTHORIZATION_FAILED"},403);
+    if(!response.ok||auth?.authorized!==true)return json({error:"SAVED_FRIEND_AUTHORIZATION_FAILED"},response.status>=500?503:403);
   }catch(_){return json({error:"FRIENDSHIP_REGISTRY_UNAVAILABLE"},503);}
 
   // Second: resolve the exact enrolled installation and its encrypted FCM token.
@@ -100,7 +100,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
        enrolled.installationId!==body.installationId||
        enrolled.installationFingerprint!==body.installationFingerprint||
        typeof enrolled.installationSpki!=="string"||
-       typeof enrolled.fcmToken!=="string")return json({error:"RECIPIENT_INSTALLATION_NOT_ACTIVE"},403);
+       typeof enrolled.fcmToken!=="string")return json({error:"RECIPIENT_INSTALLATION_NOT_ACTIVE"},response.status>=500?503:403);
   }catch(_){return json({error:"ENROLLMENT_REGISTRY_UNAVAILABLE"},503);}
 
   // Third: atomically store the caller-signed invite against this installation.
