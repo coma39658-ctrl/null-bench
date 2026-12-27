@@ -353,7 +353,7 @@ export class EzeroLegacyFriendPair {
 }
 
 export class EzeroFriendshipRelationship {
-  constructor(ctx) { this.ctx = ctx; }
+  constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; }
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
