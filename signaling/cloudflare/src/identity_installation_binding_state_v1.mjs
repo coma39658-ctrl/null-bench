@@ -1,0 +1,196 @@
+import {
+  canonicalBindingV1, verifyIdentityInstallationBindingV1, sha256Hex
+} from "./identity_installation_binding_v1.mjs";
+
+const ORIGIN = "https://coma39658-ctrl.github.io";
+const IDENTITY_FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+const INSTALLATION_FP = /^[a-f0-9]{64}$/;
+const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
+const OPAQUE_ID = /^[A-Za-z0-9_-]{22,128}$/;
+const enc = new TextEncoder();
+
+function exactKeys(value, keys) {
+  return !!value && typeof value === "object" && !Array.isArray(value) &&
+    Object.keys(value).sort().join(",") === [...keys].sort().join(",");
+}
+function randomId(size = 24) {
+  const bytes = crypto.getRandomValues(new Uint8Array(size));
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+function decodeSpki(value) {
+  if (typeof value !== "string" || !/^[A-Za-z0-9_-]+$/.test(value) || value.length > 512) {
+    throw new Error("BINDING_REGISTRY_KEY_INVALID");
+  }
+  const padded = value.replace(/-/g, "+").replace(/_/g, "/") + "=".repeat((4 - value.length % 4) % 4);
+  let raw;
+  try { raw = atob(padded); } catch (_) { throw new Error("BINDING_REGISTRY_KEY_INVALID"); }
+  const bytes = Uint8Array.from(raw, c => c.charCodeAt(0));
+  if (bytes.length < 80 || bytes.length > 160) throw new Error("BINDING_REGISTRY_KEY_INVALID");
+  return bytes;
+}
+function validateRequest(value) {
+  if (!exactKeys(value, ["relationshipId", "identityFingerprint", "installationId", "installationFingerprint"]) ||
+      !RELATIONSHIP_ID.test(value.relationshipId || "") ||
+      !IDENTITY_FP.test(value.identityFingerprint || "") ||
+      !OPAQUE_ID.test(value.installationId || "") ||
+      !INSTALLATION_FP.test(value.installationFingerprint || "")) {
+    throw new Error("BINDING_REQUEST_INVALID");
+  }
+}
+function validateStatement(value, now) {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      Object.keys(value).sort().join(",") !== [
+        "protocol","origin","challengeId","nonce","expiresAt","relationshipId",
+        "identityFingerprint","installationFingerprint","installationId"
+      ].sort().join(",") ||
+      value.protocol !== "EZERO_IDENTITY_INSTALLATION_BINDING_V1" ||
+      value.origin !== ORIGIN || !OPAQUE_ID.test(value.challengeId || "") ||
+      !OPAQUE_ID.test(value.nonce || "") || typeof value.expiresAt !== "string" ||
+      !/^\d{13}$/.test(value.expiresAt) || Number(value.expiresAt) <= now ||
+      Number(value.expiresAt) > now + 60_000 ||
+      !RELATIONSHIP_ID.test(value.relationshipId || "") ||
+      !IDENTITY_FP.test(value.identityFingerprint || "") ||
+      !INSTALLATION_FP.test(value.installationFingerprint || "") ||
+      !OPAQUE_ID.test(value.installationId || "")) {
+    throw new Error("BINDING_STATEMENT_INVALID");
+  }
+}
+async function postPrivate(binding, url, body, unavailableCode) {
+  if (!binding || typeof binding.fetch !== "function") throw new Error(unavailableCode);
+  const response = await binding.fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    body: JSON.stringify(body)
+  });
+  if (!response || response.status !== 200) throw new Error(unavailableCode);
+  const value = await response.json().catch(() => null);
+  if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error(unavailableCode);
+  return value;
+}
+async function resolveAuthorities(env, fields) {
+  const friendship = await postPrivate(
+    env?.FRIENDSHIP_REGISTRY,
+    "https://friendship-registry.internal/v1/bindings/resolve-participant",
+    { protocol: "EZERO-BINDING-REGISTRY-1", relationshipId: fields.relationshipId,
+      identityFingerprint: fields.identityFingerprint },
+    "BINDING_FRIENDSHIP_REGISTRY_UNAVAILABLE"
+  );
+  if (!exactKeys(friendship, ["active","relationshipId","identityFingerprint","identitySpki"]) ||
+      friendship.active !== true || friendship.relationshipId !== fields.relationshipId ||
+      friendship.identityFingerprint !== fields.identityFingerprint) {
+    throw new Error("BINDING_FRIENDSHIP_NOT_ACTIVE");
+  }
+  const enrollment = await postPrivate(
+    env?.ENROLLMENT_REGISTRY,
+    "https://enrollment-registry.internal/internal/v1/installations/resolve",
+    { protocol: "EZERO-BINDING-REGISTRY-1", installationId: fields.installationId,
+      installationFingerprint: fields.installationFingerprint },
+    "BINDING_ENROLLMENT_REGISTRY_UNAVAILABLE"
+  );
+  if (!exactKeys(enrollment, ["active","rootActive","installationId","installationFingerprint","installationSpki"]) ||
+      enrollment.active !== true || enrollment.rootActive !== true ||
+      enrollment.installationId !== fields.installationId ||
+      enrollment.installationFingerprint !== fields.installationFingerprint) {
+    throw new Error("BINDING_INSTALLATION_NOT_ACTIVE");
+  }
+  return {
+    identitySpki: decodeSpki(friendship.identitySpki),
+    installationSpki: decodeSpki(enrollment.installationSpki)
+  };
+}
+function storageKey(prefix, id) { return prefix + ":" + id; }
+
+/**
+ * Staging-only state machine. The caller must be a private, non-public Worker
+ * using authenticated service bindings and Durable Object storage.
+ *
+ * Required storage contract: get/put/delete plus synchronous transactionSync.
+ * Challenge records are consumed before asynchronous proof checks so only one
+ * concurrent completion can proceed. A failed completion requires a new challenge.
+ */
+export async function issueIdentityInstallationBindingChallenge({ env, storage, request, now = Date.now() }) {
+  validateRequest(request);
+  if (!storage || typeof storage.put !== "function") throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  await resolveAuthorities(env, request);
+  const statement = {
+    protocol: "EZERO_IDENTITY_INSTALLATION_BINDING_V1",
+    origin: ORIGIN,
+    challengeId: randomId(),
+    nonce: randomId(),
+    expiresAt: String(now + 60_000),
+    relationshipId: request.relationshipId,
+    identityFingerprint: request.identityFingerprint,
+    installationFingerprint: request.installationFingerprint,
+    installationId: request.installationId
+  };
+  await storage.put(storageKey("binding-challenge", statement.challengeId), {
+    statement, issuedAt: now, state: "ISSUED"
+  });
+  return Object.freeze({ statement });
+}
+
+export async function completeIdentityInstallationBinding({ env, storage, request, now = Date.now() }) {
+  if (!exactKeys(request, ["statement","identitySignature","installationSignature"])) {
+    throw new Error("BINDING_COMPLETION_INVALID");
+  }
+  validateStatement(request.statement, now);
+  if (typeof request.identitySignature !== "string" ||
+      typeof request.installationSignature !== "string") {
+    throw new Error("BINDING_COMPLETION_INVALID");
+  }
+  if (!storage || typeof storage.transactionSync !== "function" || typeof storage.put !== "function") {
+    throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  }
+
+  const challengeKey = storageKey("binding-challenge", request.statement.challengeId);
+  // Consume atomically before awaits: replay and concurrent completion fail closed.
+  const saved = storage.transactionSync(tx => {
+    const current = tx.get(challengeKey);
+    if (!current || current.state !== "ISSUED") return null;
+    tx.delete(challengeKey);
+    return current;
+  });
+  if (!saved || saved.statement.expiresAt !== request.statement.expiresAt ||
+      canonicalBindingV1(saved.statement).toString() !== canonicalBindingV1(request.statement).toString()) {
+    throw new Error("BINDING_CHALLENGE_UNKNOWN_USED_OR_MISMATCHED");
+  }
+  if (Number(saved.statement.expiresAt) <= now || now - saved.issuedAt > 60_000) {
+    throw new Error("BINDING_CHALLENGE_EXPIRED");
+  }
+
+  const authorities = await resolveAuthorities(env, saved.statement);
+  const verified = await verifyIdentityInstallationBindingV1({
+    statement: saved.statement,
+    identitySpki: authorities.identitySpki,
+    installationSpki: authorities.installationSpki,
+    identitySignature: request.identitySignature,
+    installationSignature: request.installationSignature,
+    now
+  });
+  const bindingId = await sha256Hex(enc.encode([
+    saved.statement.identityFingerprint,
+    saved.statement.installationId,
+    saved.statement.relationshipId
+  ].join("\n")));
+  const key = storageKey("identity-installation-binding", bindingId);
+  const record = {
+    protocol: "EZERO_IDENTITY_INSTALLATION_BINDING_RECORD_V1",
+    bindingId,
+    relationshipId: saved.statement.relationshipId,
+    identityFingerprint: saved.statement.identityFingerprint,
+    installationId: saved.statement.installationId,
+    installationFingerprint: saved.statement.installationFingerprint,
+    statementHash: verified.statementHash,
+    createdAt: now,
+    status: "ACTIVE"
+  };
+  const result = storage.transactionSync(tx => {
+    if (tx.get(key)) return "DUPLICATE";
+    tx.put(key, record);
+    return "CREATED";
+  });
+  if (result !== "CREATED") throw new Error("BINDING_ALREADY_EXISTS");
+  return Object.freeze({ ok: true, bindingId, status: "ACTIVE" });
+}
