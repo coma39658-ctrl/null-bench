@@ -1,0 +1,144 @@
+import { EzeroOfflineCallQueue } from "./offline_call_queue_do_v1.mjs";
+import { sendSignedCallWake } from "./fcm_call_wake_sender_v1.js";
+
+export { EzeroOfflineCallQueue };
+
+const FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
+const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
+const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
+const ID = /^[A-Za-z0-9_-]{32}$/;
+const json = (value,status=200) => new Response(JSON.stringify(value),{
+  status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
+});
+const exactKeys = (value,keys) => !!value && typeof value==="object" && !Array.isArray(value) &&
+  Object.keys(value).sort().join(",")===[...keys].sort().join(",");
+function secretMatches(candidate,expected){
+  if(typeof candidate!=="string"||typeof expected!=="string"||candidate.length<32||
+     expected.length<32||candidate.length!==expected.length)return false;
+  let diff=0;for(let i=0;i<candidate.length;i++)diff|=candidate.charCodeAt(i)^expected.charCodeAt(i);
+  return diff===0;
+}
+async function readJson(request,max=16*1024){
+  if(Number(request.headers.get("Content-Length")||0)>max)return null;
+  const raw=await request.text();
+  if(new TextEncoder().encode(raw).length>max)return null;
+  try{return JSON.parse(raw);}catch(_){return null;}
+}
+function validRequest(body,now){
+  if(!exactKeys(body,["protocol","relationshipId","callerFingerprint","recipientFingerprint","callId","nonce",
+    "mode","expiresAt","signedInvite","installationId","installationFingerprint"])||
+    body.protocol!=="EZERO-OFFLINE-CALL-DELIVERY-1"||
+    !RELATIONSHIP_ID.test(body.relationshipId||"")||
+    !FP.test(body.callerFingerprint||"")||!FP.test(body.recipientFingerprint||"")||
+    body.callerFingerprint===body.recipientFingerprint||
+    !ID.test(body.callId||"")||!ID.test(body.nonce||"")||
+    !["audio","video"].includes(body.mode)||
+    !Number.isSafeInteger(body.expiresAt)||body.expiresAt<=now||body.expiresAt>now+30_000||
+    !exactKeys(body.signedInvite,["payload","signature"])||
+    !body.signedInvite.payload||typeof body.signedInvite.signature!=="string"||
+    !INSTALLATION_ID.test(body.installationId||"")||
+    !/^[a-f0-9]{64}$/.test(body.installationFingerprint||""))return false;
+  const invite=body.signedInvite.payload;
+  return invite.protocol==="E-ZERO-SAVED-FRIEND-CALL-1"&&
+    invite.relationshipId===body.relationshipId&&invite.callId===body.callId&&
+    invite.nonce===body.nonce&&invite.mode===body.mode&&invite.expiresAt===body.expiresAt&&
+    invite.callerFingerprint===body.callerFingerprint&&invite.recipientFingerprint===body.recipientFingerprint;
+}
+
+/**
+ * Private service-to-service coordinator. It has no workers.dev/public route.
+ * The caller must be the trusted signaling/call controller.
+ */
+export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.now()}={}){
+  const url=new URL(request.url);
+  if(url.pathname!=="/internal/v1/calls/pending")return json({error:"NOT_FOUND"},404);
+  if(request.method!=="POST"||request.headers.has("Origin")||
+     !secretMatches(request.headers.get("X-EZERO-Call-Delivery-Internal")||"",
+       env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET||""))return json({error:"INTERNAL_ACCESS_REJECTED"},403);
+  if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
+    return json({error:"CONTENT_TYPE"},415);
+  const body=await readJson(request);
+  if(!validRequest(body,now))return json({error:"CALL_DELIVERY_REQUEST_INVALID"},400);
+  if(!env.PUBLIC_ORIGIN||!env.FRIENDSHIP_REGISTRY?.fetch||
+     !env.ENROLLMENT_REGISTRY?.fetch||!env.CALL_QUEUE?.idFromName||!env.CALL_QUEUE?.get)
+    return json({error:"CALL_DELIVERY_DEPENDENCY_UNAVAILABLE"},503);
+
+  // First: verify the caller-signed invite and active mutual friendship.
+  const authBody={
+    protocol:"E-ZERO-SAVED-FRIEND-AUTH-1",
+    relationshipId:body.relationshipId,callerFingerprint:body.callerFingerprint,
+    recipientFingerprint:body.recipientFingerprint,callId:body.callId,nonce:body.nonce,
+    mode:body.mode,expiresAt:body.expiresAt,signedInvite:body.signedInvite,
+    expectedOrigin:env.PUBLIC_ORIGIN
+  };
+  let auth;
+  try{
+    const response=await env.FRIENDSHIP_REGISTRY.fetch("https://friendship.internal/v1/authorize-call",{
+      method:"POST",headers:{"Content-Type":"application/json","Origin":env.PUBLIC_ORIGIN},
+      body:JSON.stringify(authBody)
+    });
+    auth=await response.json().catch(()=>null);
+    if(!response.ok||auth?.authorized!==true)return json({error:"SAVED_FRIEND_AUTHORIZATION_FAILED"},403);
+  }catch(_){return json({error:"FRIENDSHIP_REGISTRY_UNAVAILABLE"},503);}
+
+  // Second: resolve the exact enrolled installation and its encrypted FCM token.
+  let enrolled;
+  try{
+    const response=await env.ENROLLMENT_REGISTRY.fetch(
+      "https://enrollment.internal/internal/v1/installations/push-token/resolve",{
+        method:"POST",
+        headers:{"Content-Type":"application/json",
+          "X-EZERO-Registry-Internal":env.ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET||""},
+        body:JSON.stringify({
+          protocol:"EZERO-ANDROID-PUSH-TOKEN-RESOLVE-1",
+          installationId:body.installationId,
+          installationFingerprint:body.installationFingerprint
+        })
+      });
+    enrolled=await response.json().catch(()=>null);
+    if(!response.ok||enrolled?.active!==true||
+       enrolled.installationId!==body.installationId||
+       enrolled.installationFingerprint!==body.installationFingerprint||
+       typeof enrolled.installationSpki!=="string"||
+       typeof enrolled.fcmToken!=="string")return json({error:"RECIPIENT_INSTALLATION_NOT_ACTIVE"},403);
+  }catch(_){return json({error:"ENROLLMENT_REGISTRY_UNAVAILABLE"},503);}
+
+  // Third: atomically store the caller-signed invite against this installation.
+  const queueSecret=env.INTERNAL_QUEUE_SECRET||"";
+  if(queueSecret.length<32)return json({error:"CALL_QUEUE_SECRET_UNAVAILABLE"},503);
+  let queued;
+  try{
+    const id=env.CALL_QUEUE.idFromName(body.installationId);
+    const response=await env.CALL_QUEUE.get(id).fetch("https://queue.internal/internal/v1/create",{
+      method:"POST",headers:{"Content-Type":"application/json","X-EZERO-Queue-Internal":queueSecret},
+      body:JSON.stringify({
+        callId:body.callId,callerFingerprint:body.callerFingerprint,
+        recipientIdentityFingerprint:body.recipientFingerprint,
+        recipientInstallationFingerprint:body.installationFingerprint,
+        relationshipId:body.relationshipId,installationId:body.installationId,
+        devicePublicKeySpki:enrolled.installationSpki,
+        invite:JSON.stringify(body.signedInvite),mode:body.mode.toUpperCase(),
+        nonce:body.nonce,expiresAt:body.expiresAt
+      })
+    });
+    queued=await response.json().catch(()=>null);
+    if(!response.ok||queued?.status!=="PENDING")return json({error:queued?.error||"CALL_QUEUE_CREATE_FAILED"},response.status||503);
+  }catch(_){return json({error:"CALL_QUEUE_UNAVAILABLE"},503);}
+
+  // Last: FCM carries only a signed opaque wake hint; the invite stays in the Queue.
+  try{
+    await sendSignedCallWake(env,{
+      callId:body.callId,mode:body.mode.toUpperCase(),expiresAt:body.expiresAt,
+      nonce:body.nonce,fcmToken:enrolled.fcmToken
+    },{now,fetchImpl});
+    return json({status:"PENDING",callId:body.callId,wakeStatus:"SENT"},201);
+  }catch(_){
+    // The durable invite remains queued, but no FCM delivery is claimed.
+    return json({status:"PENDING",callId:body.callId,wakeStatus:"FAILED",
+      error:"FCM_WAKE_NOT_CONFIRMED"},503);
+  }
+}
+
+export default {
+  async fetch(request,env){return createPendingCall(request,env);}
+};
