@@ -94,14 +94,18 @@ export async function handleIdentityInstallationBindingGateway(request, env, { n
       const { response, value } = await privatePost(env, "/internal/v1/binding/challenge", {
         request: body.request
       });
-      if (!response.ok || !exactKeys(value, ["statement"]) ||
+      if (!response.ok) {
+        if (response.status === 429) return json({ error: "BINDING_CHALLENGE_RATE_LIMITED" }, 429, true);
+        return json({ error: response.status >= 500 ? "BINDING_SERVICE_UNAVAILABLE" : "BINDING_CHALLENGE_REJECTED" },
+          response.status >= 500 ? 503 : 403, true);
+      }
+      if (!exactKeys(value, ["statement"]) ||
           !validStatement(value.statement, now) ||
           value.statement.relationshipId !== body.request.relationshipId ||
           value.statement.identityFingerprint !== body.request.identityFingerprint ||
           value.statement.installationId !== body.request.installationId ||
           value.statement.installationFingerprint !== body.request.installationFingerprint) {
-        return json({ error: response.status >= 500 ? "BINDING_SERVICE_UNAVAILABLE" : "BINDING_CHALLENGE_REJECTED" },
-          response.status >= 500 ? 503 : 403, true);
+        return json({ error: "BINDING_CHALLENGE_REJECTED" }, 403, true);
       }
       return json({ statement: value.statement }, 201, true);
     } catch (_) {
