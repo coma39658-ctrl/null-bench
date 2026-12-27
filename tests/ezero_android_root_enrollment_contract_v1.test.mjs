@@ -159,3 +159,22 @@ test("Durable Object admin authorization checks its own request path without out
  assert.match(doBody,/if \(u\.pathname\.startsWith\("\/v1\/admin\/"\)\) \{/);
  assert.doesNotMatch(doBody,/if \(rootAdminRoute\)/);
 });
+
+test("successful enrollment issues a server-generated opaque installation ID distinct from device_fp",()=>{
+ const worker=readFileSync(fileURLToPath(new URL("../signaling/cloudflare/src/android_enrollment_candidate_v1.js",import.meta.url)),"utf8");
+ assert.match(worker,/const INSTALLATION_ID = \/\^\[A-Za-z0-9_-\]\{32\}\$\//);
+ assert.match(worker,/base64url\(crypto\.getRandomValues\(new Uint8Array\(24\)\)\)/);
+ assert.match(worker,/installation_id:installationId/);
+ assert.match(worker,/tx\.put\("installation-id:"\+installationId/);
+ assert.match(worker,/installation_id:installationId,status:"ENROLLED"/);
+ assert.match(worker,/if \(devices\[c\.device_fp\]\) return "DEVICE_ALREADY_SEEN"/);
+});
+
+test("Android validates and persists only the canonical server-issued installation ID",()=>{
+ const client=readFileSync(fileURLToPath(new URL("../android/app/src/main/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1.kt",import.meta.url)),"utf8");
+ const activity=readFileSync(fileURLToPath(new URL("../android/app/src/main/java/com/ezero/connect/MainActivity.kt",import.meta.url)),"utf8");
+ assert.match(client,/isCanonicalInstallationId\(installationId\)/);
+ assert.match(client,/decoded\.size == 24/);
+ assert.match(activity,/putString\(KEY_SERVER_INSTALLATION_ID, result\.getString\("installation_id"\)\)/);
+ assert.match(activity,/server_installation_id/);
+});
