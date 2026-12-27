@@ -23,6 +23,7 @@ async function readJson(request,max=16_384) {
   try{return JSON.parse(raw);}catch(_){return null;}
 }
 function errorStatus(code) {
+  if(code === "BINDING_CHALLENGE_RATE_LIMITED") return 429;
   if(/INVALID|MISMATCHED|UNKNOWN_USED|EXPIRED|SIGNATURE|ALREADY_EXISTS|NOT_ACTIVE/.test(code)) return 400;
   if(/UNAVAILABLE|STORAGE|REGISTRY/.test(code)) return 503;
   return 400;
