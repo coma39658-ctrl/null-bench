@@ -570,7 +570,9 @@ export class EzeroFriendshipRelationship {
           const recipientAccess = accessStates[body.recipientLegacyFingerprint];
           if (!callerAccess || !recipientAccess ||
               callerAccess.targetLegacyFingerprint !== body.recipientLegacyFingerprint ||
-              recipientAccess.targetLegacyFingerprint !== body.callerLegacyFingerprint) {
+              recipientAccess.targetLegacyFingerprint !== body.callerLegacyFingerprint ||
+              callerAccess.actorV2Fingerprint !== callerMap.v2Fingerprint ||
+              recipientAccess.actorV2Fingerprint !== recipientMap.v2Fingerprint) {
             return json({ authorized: false, error: "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN" }, 403);
           }
           if (callerAccess.blocked === true || recipientAccess.blocked === true) {
