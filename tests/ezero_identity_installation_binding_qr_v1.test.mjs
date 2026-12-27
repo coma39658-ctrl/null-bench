@@ -83,8 +83,11 @@ test("identity approval QR rejects altered schema, malformed signatures and over
   const extra = "EZERO-BIND-IDENTITY1." + Buffer.from(JSON.stringify({
     ...JSON.parse(raw), devicePrivateKey: "forbidden"
   })).toString("base64url");
-  assert.throws(() => decodeBindingIdentityApprovalQr(extra, { now: NOW }),
-    /BINDING_QR_APPROVAL_INVALID/);
+  assert.throws(() => decodeBindingIdentityApprovalQr(extra, {
+    expectedInstallationId: installationId,
+    expectedInstallationFingerprint: installationFingerprint,
+    now: NOW
+  }), /BINDING_QR_APPROVAL_INVALID/);
   assert.throws(() => encodeBindingIdentityApprovalQr({
     statement, identitySignature: "short", now: NOW
   }), /BINDING_QR_SIGNATURE_INVALID/);
