@@ -300,6 +300,7 @@ class MainActivity : Activity() {
                     .putStringSet(KEY_CONSUMED_CHALLENGES, consumed)
                     .putString(KEY_LAST_APPROVED_DEVICE_FP, result.getString("device_fp"))
                     .putString(KEY_LAST_APPROVED_ROOT_FP, result.getString("root_fp"))
+                    .putString(KEY_SERVER_INSTALLATION_ID, result.getString("installation_id"))
                     .putString(KEY_LAST_APPROVAL_AT, System.currentTimeMillis().toString())
                     .putBoolean(KEY_SERVER_ENROLLED, true)
                     .commit()) { "ENROLLMENT_STATE_PERSISTENCE_FAILED" }
@@ -385,6 +386,7 @@ class MainActivity : Activity() {
         private const val KEY_CONSUMED_CHALLENGES = "consumed_challenge_ids"
         private const val KEY_LAST_APPROVED_DEVICE_FP = "last_approved_device_fp"
         private const val KEY_LAST_APPROVED_ROOT_FP = "last_approved_root_fp"
+        private const val KEY_SERVER_INSTALLATION_ID = "server_installation_id"
         private const val KEY_LAST_APPROVAL_AT = "last_approval_at"
         private const val KEY_SERVER_ENROLLED = "server_enrolled"
     }
