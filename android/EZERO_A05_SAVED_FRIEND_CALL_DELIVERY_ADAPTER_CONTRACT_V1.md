@@ -100,6 +100,20 @@ Read-only source inspection of the a05 staging branch confirms:
 
 Consequently, the existing a05 saved friend cannot yet be passed to the pending-call gateway as an authorized `relationshipId`. A deliberate, authenticated account/friendship-linking step is required before server-side delivery can target that friend. Do not fabricate a relationship ID from a fingerprint or silently equate the browser IndexedDB key with an Android Keystore key.
 
+
+## 5.2 Corrected Registry and trusted-contact compatibility audit
+
+Further read-only inspection on the exact PR #339 source commit `db625eef6fdabd1fe3387fdfb4085662c93b02f5` found an existing, separate trusted-contact V2 implementation. This refines (but does not remove) the blockers above:
+
+- `js/ezero_connect_trust_v1.js` builds an `E-ZERO-TRUST-2` transcript from the inviter identity and verified peer handshake, then derives a deterministic 64-character SHA-256 `relationshipId`. It persists the contact in its own encrypted IndexedDB store `ezero-connect-trusted-contacts`. It exposes `getTrustedPeerForCall()` and related APIs.
+- The current a05 HTML page does NOT load `ezero_connect_trust_v1.js`, `ezero_connect_identity_v1.js`, or `ezero_connect_root_signer_v1.js`. It instead loads the legacy saved-friend engine and the localStorage friend-card script described above. The stores and APIs are not interchangeable.
+- Even in the separate V2 module, `saveVerifiedPeer()` verifies the peer handshake and saves the contact locally; it does not POST the transcript/handshakes to the Friendship Registry. Local `status: TRUSTED` is not proof of a server-side ACTIVE relationship.
+- The Friendship Registry source does expose `POST /v1/relationships/register-v2`. It validates the canonical transcript and both host/guest signed handshakes, derives the relationship ID itself, and persists an ACTIVE record. Its source also exposes `POST /v1/bindings/resolve-participant` and `POST /v1/authorize-call`.
+- The Registry Wrangler config is `workers_dev:false` and sets `PUBLIC_ORIGIN=https://coma39658-ctrl.github.io`. This is source configuration only. The a05 Render page origin is different, so its browser request would not satisfy the current exact-origin registration contract without an explicitly reviewed staging-origin configuration.
+- The V2 transcript's participant identity is tied to the `EZERO_CONNECT_IDENTITY` key in IndexedDB database `ezero-connect-device-identity`. The a05 legacy device-identity module uses a different database/key schema. No migration or key-equivalence proof exists, and none should be assumed.
+
+Therefore the accurate status is: a server-generated, mutually authenticated `relationshipId` mechanism exists in a separate code path, and the Registry source has a registration route; however, neither is wired into the current a05 page or the current local friend list, and no live Registry deployment has been verified. The next safe code unit is not a fingerprint-to-ID shim. It is a separately reviewed compatibility integration that preserves the current a05 engine and local data, or an explicit user-approved friend re-pairing flow using the already existing V2 handshake. No automatic destructive migration is allowed.
+
 ## 6. Required tests before any deployment request
 
 1. Reject unknown, blocked, deleted, inactive, or mismatched relationship IDs.
