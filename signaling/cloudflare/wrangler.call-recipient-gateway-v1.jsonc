@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-call-recipient-gateway-v1",
+  "main": "src/call_recipient_gateway_v1.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": true,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CALL_QUEUE",
+        "class_name": "EzeroOfflineCallQueue",
+        "script_name": "ezero-call-delivery-private-v1"
+      }
+    ]
+  }
+}
