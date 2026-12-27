@@ -20,6 +20,17 @@ test("server cancellation wake signs exact call ID and original call nonce", asy
   const wake = await createSignedCallCancel(env, {
     callId, callNonce, cancelledAt, cancelNonce
   }, now);
+  assert.equal(Buffer.from(canonicalCallCancel({
+    callId, callNonce, cancelledAt, cancelNonce
+  })).toString("utf8"), [
+    "EZERO_CALL_CANCEL_V1",
+    "cancel_v=1",
+    `call_id=${callId}`,
+    `call_nonce=${callNonce}`,
+    `cancelled_at=${cancelledAt}`,
+    `cancel_nonce=${cancelNonce}`,
+    ""
+  ].join("\n"));
   assert.deepEqual(Object.keys(wake).sort(), [
     "cancel_v", "call_id", "call_nonce", "cancelled_at", "cancel_nonce", "server_sig"
   ].sort());
