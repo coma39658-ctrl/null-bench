@@ -191,7 +191,8 @@ export async function handleCallerCancellation(request, env, { now = Date.now() 
           nonce: body.nonce,
           mode: body.mode,
           expiresAt: body.expiresAt,
-          signedInvite: body.signedInvite
+          signedInvite: body.signedInvite,
+          expectedOrigin: origin
         })
       }
     );
