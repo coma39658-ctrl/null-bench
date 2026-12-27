@@ -48,7 +48,11 @@ Each participant publishes their own signed state for the exact Legacy friend pa
 - Unblock requires a newer signed update from the same actor; another participant's state is not overwritten.
 - The ledger is stored separately from the cross-certification record and is not erased by a cross-certification retry or revocation.
 
-This staging implementation retains the ledger in the relationship Durable Object. It does not yet prove retention if the underlying V2 relationship is deleted and recreated under a different relationship ID; that lifecycle requires a stable pair-keyed block authority before production.
+The staging implementation stores each directed participant state in a separate `EzeroLegacyFriendPair` Durable Object. Its deterministic name is derived from the sorted pair of Legacy fingerprints, not the V2 relationship ID. The pair object independently verifies the V2 signature and enforces a strictly increasing per-actor sequence. A recreated V2 relationship therefore resolves to the same pair object and cannot reset the sequence.
+
+The Relationship Durable Object first verifies the current ACTIVE cross-certification and actor-to-Legacy mapping before forwarding a signed update. Legacy call authorization re-checks the current ACTIVE mapping, reads both directed states from the stable pair object, and requires each stored actor V2 fingerprint to match the current cross-certified V2 identity. Missing pair storage, missing participant state, changed V2 identity, or either blocked state fails closed.
+
+The pair namespace is additive and requires the `v2` SQLite Durable Object migration. This is source/CI evidence only; it is not deployed or production-certified.
 
 ## Compatibility
 
@@ -65,7 +69,7 @@ This Registry endpoint is one backend slice, not the completed adapter:
 - The existing a05 caller button still uses its foreground WebSocket call path. It does not yet invoke this endpoint or the pending-call FCM gateway.
 - The FCM caller gateway and private Coordinator have not yet been updated to carry and verify the two Legacy fingerprints.
 - The Android Answer action still has no proven handoff into the existing a05 `openInvite(link)` / `accept()` path.
-- The server-side Registry does not yet receive or enforce the per-friend Legacy Block/Unblock state. This endpoint must not be described as block-safe until that independent authenticated sync and enforcement path is implemented and tested.
+- The Registry now has a stable pair-keyed Block/Unblock authority and fail-closed call enforcement in staging source. The client-side a05 Block/Unblock UI is still not connected to this authenticated synchronization path.
 - Exact-origin compatibility between the a05 Render staging page and the Registry's configured public origin must be resolved without broadening CORS.
 
 ## Safety boundaries
