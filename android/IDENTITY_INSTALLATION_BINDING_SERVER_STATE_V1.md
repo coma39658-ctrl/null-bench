@@ -74,6 +74,20 @@ Therefore the binding/QR contract's exact 64-lowercase-hex validation is compati
 
 Remaining Registry integration work is still real: PR #235 adds only the call-authorization adapter, not the participant-SPKI lookup endpoint required by binding; PR #231's Android enrollment candidate does not yet expose the private installation lookup service required here. The authoritative adapters must independently resolve and verify the exact active relationship participant and enrolled Root-approved installation.
 
+## Additional enrollment identity gap found in PR #231
+
+The current Android enrollment candidate and client use `device_fp` (SHA-256 of the Android Keystore SPKI) and `root_fp`. The enrollment record stores `root_fp`, `device_spki`, enrollment time and active/revoked state. The Android QR request/approval and FCM token registration also use `device_fp`.
+
+They do **not** currently issue or persist the separate opaque `installationId` expected by the QR handoff and this state machine, and the candidate has no private lookup endpoint that returns an installation record by that ID. Do not silently substitute `device_fp` for `installationId`: they are different identifiers with different semantics.
+
+There is also no implemented authoritative assertion that the enrollment `root_fp` is the same account identity as the browser's mutual-friend participant fingerprint. A Root-approved Android device and an active browser friendship are two separate trust facts until an explicit, server-verified account-to-Root binding exists.
+
+Before the private enrollment adapter can be built, the protocol must decide whether to:
+- introduce a stable random opaque installation ID, stored alongside device_fp and root_fp in the enrollment registry; or
+- formally redesign the handoff to use the existing device_fp as the installation identifier, updating Android QR, browser QR, binding statement, Registry and tests together.
+
+Whichever representation is selected, the private service must resolve the enrolled device SPKI, device_fp, root_fp, revocation status, and the separately verified account-identity-to-root authorization. It must not infer ownership from possession of a QR or from a client-supplied fingerprint.
+
 ## Lifecycle
 
 1. `issueIdentityInstallationBindingChallenge` validates exact request fields, calls both private registries, then stores a random challenge and returns the canonical statement.
