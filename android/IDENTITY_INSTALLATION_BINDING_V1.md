@@ -10,7 +10,7 @@ Keep these identifiers separate:
 
 - `identityFingerprint`: SHA-256 fingerprint of the exact account/friendship participant SPKI, canonical uppercase colon-separated octets in the friendship protocol.
 - `installationFingerprint`: SHA-256 fingerprint of the exact Android Keystore SPKI, lowercase 64-character hex in the enrollment protocol.
-- `installationId`: random opaque 128-bit-or-stronger ID generated and persisted by that Android installation; never use it as an authenticator.
+- `installationId`: server-generated opaque stable ID (24 cryptographically random bytes, canonical unpadded base64url, 32 characters), stored with the enrolled device record and persisted by Android after a verified enrollment response; never use it as an authenticator.
 
 A root-approved device is not automatically an account owner. A friendship participant is not automatically a registered Android device.
 
@@ -108,4 +108,4 @@ Not implemented:
 - Private Service Binding topology and FCM dispatch.
 - Live FCM delivery or physical audible lock-screen ringing.
 
-The next safe implementation step is to specify and test a consented browser-to-Android signature handoff. Only after that protocol is proven should the server binding endpoint and private registry adapters be written. The currently stored browser private key is non-extractable and must remain so.
+The server-issued installation ID is now implemented in the isolated enrollment Worker candidate and validated/persisted by the Android candidate client. The remaining safe implementation step is to specify and test a consented browser-to-Android signature handoff. Only after that protocol is proven should the server binding endpoint and private registry adapters be written. The currently stored browser private key is non-extractable and must remain so.
