@@ -100,7 +100,7 @@ def put(path: Path) -> None:
         data = (json.dumps(cfg, ensure_ascii=False, indent=2) + "\n").encode("utf-8")
     if relative == "js/ezero_trusted_inbox_stage_config_20261106.js":
         cfg = data.decode("utf-8")
-        old_inbox_config = "wss://ezero-trusted-inbox-pr311-staging-20261227.coma39658.workers.dev"
+        old_inbox_config = "wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev"
         if cfg.count("enabled:true") != 1 or cfg.count(old_inbox_config) != 1:
             raise RuntimeError("Unexpected trusted-inbox configuration: fail closed")
         cfg = cfg.replace(old_inbox_config, "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev", 1)
@@ -266,7 +266,7 @@ if not (OUT / "secure-connect-staging.webmanifest").is_file():
     raise RuntimeError("Isolated manifest missing")
 if "enabled:true" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("Isolated PR311 staging inbox must remain enabled")
-signaling_config = OUT / "js/ezero_auto_signaling_config_pr311_staging_20261227.js"
+signaling_config = OUT / "js/ezero_auto_signaling_config_pr261_staging_20261129.js"
 signaling_endpoint = "wss://ezero-pr311-signaling-preview-20261227.coma39658.workers.dev"
 pr156_signaling_endpoint = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
 if not signaling_config.is_file() or signaling_endpoint not in signaling_config.read_text():
@@ -275,13 +275,13 @@ if pr156_signaling_endpoint in (OUT / CALL).read_text():
     raise RuntimeError("PR156 signaling endpoint must not be published in PR311 preview")
 if signaling_endpoint not in (OUT / CALL).read_text():
     raise RuntimeError("Dedicated PR311 signaling WSS missing from browser CSP")
-if "wss://ezero-trusted-inbox-pr311-staging-20261227.coma39658.workers.dev" not in (OUT / CALL).read_text():
+if "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev" not in (OUT / CALL).read_text():
     raise RuntimeError("PR311 signed inbox WSS missing from browser CSP")
 if "wss://ezero-trusted-inbox-pr156-preview-v2.coma39658.workers.dev" in (OUT / CALL).read_text():
     raise RuntimeError("Legacy PR156 inbox fallback must not be published in PR311 preview")
-if "wss://ezero-trusted-inbox-pr311-staging-20261227.coma39658.workers.dev" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
+if "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev" not in (OUT / "js/ezero_trusted_inbox_stage_config_20261106.js").read_text():
     raise RuntimeError("PR311 signed inbox WSS missing from browser config")
-if "wss://ezero-browser-signaling-pr311-staging-20261227.coma39658.workers.dev" not in (OUT / CALL).read_text():
+if "wss://ezero-pr311-signaling-preview-20261227.coma39658.workers.dev" not in (OUT / CALL).read_text():
     raise RuntimeError("Dedicated PR311 signaling WSS missing from preview Content Security Policy")
 print(f"PR311_PAGES_STATIC_BUNDLE_PASS files={len(result_files)} commit={short}")
 
