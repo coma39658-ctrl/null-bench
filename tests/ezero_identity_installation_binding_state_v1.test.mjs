@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign, webcrypto } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { runInNewContext } from "node:vm";
 import { canonicalBindingV1 } from "../signaling/cloudflare/src/identity_installation_binding_v1.mjs";
 import {
   issueIdentityInstallationBindingChallenge,
@@ -9,6 +11,7 @@ import {
 } from "../signaling/cloudflare/src/identity_installation_binding_state_v1.mjs";
 
 const NOW = 1795800000000;
+const trustedFriendsProducerSource = await readFile(new URL("../js/ezero_connect_trust_v1.js", import.meta.url), "utf8");
 const installationId = "A".repeat(32);
 const relationshipId = "b".repeat(64);
 const b64 = value => Buffer.from(value).toString("base64url");
@@ -238,32 +241,40 @@ test("a different statement cannot borrow a valid challenge", async () => {
   }), /BINDING_CHALLENGE_UNKNOWN_USED_OR_MISMATCHED/);
 });
 
-test("saved-friend relationship IDs are lowercase SHA-256 hashes of the canonical mutual-trust transcript", () => {
-  const stableCanonical = value => {
-    if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
-    if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
-    if (Array.isArray(value)) return "[" + value.map(stableCanonical).join(",") + "]";
-    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableCanonical(value[key])).join(",") + "}";
+test("V1 relationship IDs are produced by the actual Trusted Friends transcript builder", async () => {
+  const context = {
+    crypto: webcrypto, TextEncoder, TextDecoder, Uint8Array, btoa, atob
   };
-  const transcript = {
-    v: 1,
-    protocol: "E-ZERO-TRUST-1",
-    purpose: "mutual-contact-save",
-    participants: [
-      { fingerprint: "AA:".repeat(31) + "01", publicKeySpki: "public-spki-a" },
-      { fingerprint: "BB:".repeat(31) + "02", publicKeySpki: "public-spki-b" }
-    ],
+  runInNewContext(trustedFriendsProducerSource, context);
+  const inviter = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const responder = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+  const inviterSpki = spkiBytes(inviter);
+  const responderSpki = spkiBytes(responder);
+  const fingerprint = bytes => createHash("sha256").update(bytes).digest("hex")
+    .toUpperCase().match(/.{2}/g).join(":");
+  const invite = {
+    inviterFingerprint: fingerprint(inviterSpki),
+    inviterPublicKeySpki: b64(inviterSpki),
     roomId: "R".repeat(32),
-    inviteNonce: "N".repeat(32),
-    inviteIssuedAt: NOW - 20_000,
-    inviteExpiresAt: NOW + 10_000,
-    createdAt: NOW
+    nonce: "N".repeat(32),
+    issuedAt: NOW - 20_000,
+    expiresAt: NOW + 10_000
   };
-  const digest = createHash("sha256").update(stableCanonical(transcript)).digest("hex");
-  assert.match(digest, /^[a-f0-9]{64}$/);
-  assert.doesNotMatch(digest, /[^a-f0-9]/);
+  const responderIdentity = {
+    fingerprint: fingerprint(responderSpki),
+    publicKeySpki: b64(responderSpki)
+  };
+  const first = await context.EZERO_CONNECT_TRUST.buildTranscript(invite, responderIdentity, NOW);
+  const second = await context.EZERO_CONNECT_TRUST.buildTranscript(invite, responderIdentity, NOW);
+  assert.match(first.relationshipId, /^[a-f0-9]{64}$/);
+  assert.equal(first.relationshipId, second.relationshipId);
+  assert.equal(first.transcript.protocol, "E-ZERO-TRUST-1");
+  assert.equal(first.transcript.purpose, "mutual-contact-save");
+  assert.equal(first.transcript.participants.length, 2);
+  assert.equal(first.transcript.participants[0].fingerprint < first.transcript.participants[1].fingerprint, true);
+  assert.match(trustedFriendsProducerSource, /protocol: "E-ZERO-TRUST-2"/);
+  assert.match(trustedFriendsProducerSource, /const relationshipId = await hashHex\(new TextEncoder\(\)\.encode\(stableCanonical\(transcript\)\)\)/);
 });
-
 
 test("bounded cleanup deletes expired uncompleted challenges but preserves live challenges", async () => {
   const storage = new MemoryStorage();
