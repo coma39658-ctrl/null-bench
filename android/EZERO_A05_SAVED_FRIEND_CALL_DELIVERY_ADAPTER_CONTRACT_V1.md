@@ -88,6 +88,18 @@ A WebView/JavaScript bridge, new peer connection, new SDP engine, or parallel me
 - Android must launch the exact staging URL on Answer and preserve the existing notification Reject/cancel/expiry semantics.
 - The recipient browser's identity/friend access layer must verify the caller as the selected saved friend before the existing signed Offer is applied. If this proof cannot be maintained across the native-to-browser handoff, stop; do not bypass it.
 
+
+## 5.1 Exact a05 local friend and identity storage findings
+
+Read-only source inspection of the a05 staging branch confirms:
+
+- `js/ezero_saved_friend_stage_people_v0_1.js` reads localStorage key `ezero_secure_connect_staging_fingerprints_v0_1`. Each accepted record requires `fp` and `name`; optional `spki` is allowed. The record reader preserves future metadata, but the current saved-friend model has no required `relationshipId`, server account ID, or installation binding.
+- The friends() projection exposes only `{fp, name}` to the current UI. A nickname and fingerprint are therefore not enough to authorize a server-side call delivery request.
+- `js/ezero_secure_connect_device_identity_v0_1.js` stores the browser's non-extractable P-256 CryptoKey in origin-scoped IndexedDB database `ezero_secure_connect_device_identity_staging_v0_1`, object store `device`, key `current`. This is not the Android Keystore identity alias and is not automatically the same as the native Enrollment installation key.
+- The browser identity module explicitly treats this as a local trusted-device prerequisite, not a remote call inbox. The local friend list and local identity key do not independently establish a server Friendship Registry relationship.
+
+Consequently, the existing a05 saved friend cannot yet be passed to the pending-call gateway as an authorized `relationshipId`. A deliberate, authenticated account/friendship-linking step is required before server-side delivery can target that friend. Do not fabricate a relationship ID from a fingerprint or silently equate the browser IndexedDB key with an Android Keystore key.
+
 ## 6. Required tests before any deployment request
 
 1. Reject unknown, blocked, deleted, inactive, or mismatched relationship IDs.
