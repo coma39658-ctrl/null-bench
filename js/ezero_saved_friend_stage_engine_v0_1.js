@@ -315,13 +315,128 @@
     return result;
   }
   identityPromise = loadIdentity().catch(() => { $("identityStatus").textContent = "HTTPS/Web Crypto required."; return null; });
+  async function signLegacyCrossCertificationStatement(statement,consentGranted){
+    if(consentGranted!==true||!navigator.userActivation?.isActive)
+      throw Error("CROSS_CERTIFICATION_EXPLICIT_USER_GESTURE_REQUIRED");
+    if(!window.isSecureContext||!crypto?.subtle)throw Error("SECURE_CRYPTO_CONTEXT_REQUIRED");
+    const fields=["protocol","version","origin","relationshipId","nonce","issuedAt","expiresAt","participants"];
+    if(!statement||typeof statement!=="object"||Array.isArray(statement)||
+       Object.keys(statement).sort().join(",")!==fields.slice().sort().join(",")||
+       statement.protocol!=="E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1"||
+       statement.version!==1||statement.origin!==location.origin||
+       !/^[a-f0-9]{32}$/.test(statement.nonce||"")||
+       !Number.isSafeInteger(statement.issuedAt)||!Number.isSafeInteger(statement.expiresAt)||
+       Math.abs(Date.now()-statement.issuedAt)>30000||
+       statement.expiresAt<=Date.now()||statement.expiresAt<=statement.issuedAt||
+       statement.expiresAt>Date.now()+120000||statement.expiresAt-statement.issuedAt>120000||
+       typeof statement.relationshipId!=="string"||!/^[a-f0-9]{64}$/.test(statement.relationshipId)||
+       !Array.isArray(statement.participants)||statement.participants.length!==2){
+      throw Error("CROSS_CERTIFICATION_STATEMENT_INVALID");
+    }
+    const participants=statement.participants;
+    const participantKeys=["legacyFingerprint","v2Fingerprint","v2PublicKeySpki"];
+    for(const p of participants){
+      if(!p||typeof p!=="object"||Array.isArray(p)||
+         Object.keys(p).sort().join(",")!==participantKeys.slice().sort().join(",")||
+         !/^[a-f0-9]{64}$/.test(p.legacyFingerprint||"")||
+         !/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(p.v2Fingerprint||"")||
+         typeof p.v2PublicKeySpki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(p.v2PublicKeySpki)){
+        throw Error("CROSS_CERTIFICATION_PARTICIPANT_INVALID");
+      }
+    }
+    if(!(participants[0].legacyFingerprint<participants[1].legacyFingerprint)){
+      throw Error("CROSS_CERTIFICATION_PARTICIPANT_ORDER_INVALID");
+    }
+    const local=await identityPromise;
+    if(!local||!window.EZERO_DEVICE_IDENTITY_STORE)throw Error("LEGACY_IDENTITY_UNAVAILABLE");
+    if(!channel||channel.readyState!=="open"||peer?.connectionState!=="connected"||
+       !/^[a-f0-9]{64}$/.test(peer?.__ezeroPeerFP||"")){
+      throw Error("LEGACY_PEER_NOT_CONNECTED");
+    }
+    const localParticipant=participants.find(p=>p.legacyFingerprint===local.fingerprint);
+    const remoteParticipant=participants.find(p=>p.legacyFingerprint===peer.__ezeroPeerFP);
+    if(!localParticipant||!remoteParticipant||localParticipant===remoteParticipant){
+      throw Error("LEGACY_PARTICIPANT_BINDING_MISMATCH");
+    }
+    let savedFriends;
+    try{
+      savedFriends=JSON.parse(localStorage.getItem("ezero_secure_connect_staging_fingerprints_v0_1")||"[]");
+    }catch(_){throw Error("LEGACY_FRIEND_STORE_INVALID");}
+    if(!Array.isArray(savedFriends)||!savedFriends.some(x=>
+      x&&x.fp===peer.__ezeroPeerFP&&typeof x.name==="string"&&x.name.trim().length>0)){
+      throw Error("LEGACY_PEER_NOT_AN_EXISTING_SAVED_FRIEND");
+    }
+    const savedIdentity=await window.EZERO_DEVICE_IDENTITY_STORE.read();
+    if(!savedIdentity||savedIdentity.fingerprint!==local.fingerprint||
+       savedIdentity.spki!==local.spki||!savedIdentity.keys?.privateKey||
+       !savedIdentity.keys?.publicKey){
+      throw Error("LEGACY_PERSISTED_IDENTITY_MISMATCH");
+    }
+    const savedPublicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",savedIdentity.keys.publicKey));
+    if(await sha256(savedPublicBytes)!==savedIdentity.fingerprint||
+       toB64(savedPublicBytes)!==savedIdentity.spki){
+      throw Error("LEGACY_PERSISTED_PUBLIC_KEY_INVALID");
+    }
+    const challenge=randomBytes(32);
+    const pairProof=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+      savedIdentity.keys.privateKey,challenge);
+    if(!await crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},
+      savedIdentity.keys.publicKey,pairProof,challenge)){
+      throw Error("LEGACY_PERSISTED_KEY_PAIR_INVALID");
+    }
+    const v2=window.EZERO_CONNECT_IDENTITY;
+    const trust=window.EZERO_CONNECT_TRUST;
+    if(!v2?.getPublicIdentity||!trust?.getTrustedPeerForCall){
+      throw Error("V2_TRUST_API_UNAVAILABLE");
+    }
+    const localV2=await v2.getPublicIdentity();
+    const remoteV2=await trust.getTrustedPeerForCall(remoteParticipant.v2Fingerprint);
+    if(!localV2||localParticipant.v2Fingerprint!==localV2.fingerprint||
+       localParticipant.v2PublicKeySpki!==localV2.publicKeySpki||
+       !remoteV2||remoteV2.relationshipId!==statement.relationshipId||
+       remoteV2.remoteFingerprint!==remoteParticipant.v2Fingerprint||
+       remoteV2.remotePublicKeySpki!==remoteParticipant.v2PublicKeySpki){
+      throw Error("V2_TRUSTED_PEER_BINDING_MISMATCH");
+    }
+    const canonicalValue={
+      protocol:statement.protocol,version:statement.version,origin:statement.origin,
+      relationshipId:statement.relationshipId,nonce:statement.nonce,
+      issuedAt:statement.issuedAt,expiresAt:statement.expiresAt,
+      participants:participants.map(p=>({
+        legacyFingerprint:p.legacyFingerprint,
+        v2Fingerprint:p.v2Fingerprint,
+        v2PublicKeySpki:p.v2PublicKeySpki
+      }))
+    };
+    const stableCanonical=value=>{
+      if(value===null||typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
+      if(typeof value==="number"&&Number.isFinite(value))return JSON.stringify(value);
+      if(Array.isArray(value))return "["+value.map(stableCanonical).join(",")+"]";
+      if(value&&typeof value==="object"&&Object.getPrototypeOf(value)===Object.prototype)
+        return "{"+Object.keys(value).sort().map(k=>JSON.stringify(k)+":"+stableCanonical(value[k])).join(",")+"}";
+      throw Error("CROSS_CERTIFICATION_CANONICAL_VALUE_INVALID");
+    };
+    const canonical=stableCanonical(canonicalValue);
+    const bytes=te.encode(canonical);
+    const signature=await crypto.subtle.sign({name:"ECDSA",hash:"SHA-256"},
+      savedIdentity.keys.privateKey,bytes);
+    return Object.freeze({
+      protocol:"E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1",
+      signerLegacyFingerprint:local.fingerprint,
+      signerLegacyPublicKeySpki:local.spki,
+      signerV2Fingerprint:localV2.fingerprint,
+      statementHash:await sha256(bytes),
+      legacySignature:toB64(signature)
+    });
+  }
   window.EZERO_DEVICE_IDENTITY_CONTROL=Object.freeze({
     async saveAfterConsent(){
       const i=await identityPromise;
       if(!i||!window.EZERO_DEVICE_IDENTITY_STORE)return false;
       // Caller must require an explicit click and a genuinely connected peer.
       return (await window.EZERO_DEVICE_IDENTITY_STORE.save(i.keys,i.spki,i.fingerprint))===true;
-    }
+    },
+    signLegacyCrossCertificationStatement
   });
   function identityPayload(i) { return ["EZERO-IDENTITY-1",location.origin,i.spki,i.fingerprint,i.code,i.expires].join("|"); }
   async function signedIdentity() {

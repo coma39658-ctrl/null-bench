@@ -394,6 +394,68 @@
     return records.some(r => r.remoteFingerprint === remoteFingerprint && r.status === "TRUSTED");
   }
 
+  // User-mediated V2 half of Legacy/V2 cross-certification.
+  // Signs only a strict, short-lived statement that binds both identities on both devices.
+  async function signLegacyCrossCertificationStatement(statement, consentGranted) {
+    if (consentGranted !== true || !navigator.userActivation?.isActive) {
+      throw new Error("CROSS_CERTIFICATION_EXPLICIT_USER_GESTURE_REQUIRED");
+    }
+    if (!globalThis.isSecureContext || !globalThis.crypto?.subtle) {
+      throw new Error("SECURE_CRYPTO_CONTEXT_REQUIRED");
+    }
+    const fields = ["protocol","version","origin","relationshipId","nonce","issuedAt","expiresAt","participants"];
+    if (!statement || typeof statement !== "object" || Array.isArray(statement) ||
+        Object.keys(statement).sort().join(",") !== [...fields].sort().join(",") ||
+        statement.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1" ||
+        statement.version !== 1 || statement.origin !== location.origin ||
+        !/^[a-f0-9]{32}$/.test(statement.nonce || "") ||
+        !Number.isSafeInteger(statement.issuedAt) || !Number.isSafeInteger(statement.expiresAt) ||
+        Math.abs(Date.now() - statement.issuedAt) > 30_000 ||
+        statement.expiresAt <= Date.now() || statement.expiresAt <= statement.issuedAt ||
+        statement.expiresAt > Date.now() + 120_000 ||
+        statement.expiresAt - statement.issuedAt > 120_000 ||
+        !/^[a-f0-9]{64}$/.test(statement.relationshipId || "") ||
+        !Array.isArray(statement.participants) || statement.participants.length !== 2) {
+      throw new Error("CROSS_CERTIFICATION_STATEMENT_INVALID");
+    }
+    const participantKeys = ["legacyFingerprint","v2Fingerprint","v2PublicKeySpki"];
+    for (const participant of statement.participants) {
+      if (!participant || typeof participant !== "object" || Array.isArray(participant) ||
+          Object.keys(participant).sort().join(",") !== [...participantKeys].sort().join(",") ||
+          !/^[a-f0-9]{64}$/.test(participant.legacyFingerprint || "") ||
+          !/^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(participant.v2Fingerprint || "") ||
+          typeof participant.v2PublicKeySpki !== "string" ||
+          !/^[A-Za-z0-9_-]{50,240}$/.test(participant.v2PublicKeySpki)) {
+        throw new Error("CROSS_CERTIFICATION_PARTICIPANT_INVALID");
+      }
+    }
+    if (!(statement.participants[0].legacyFingerprint < statement.participants[1].legacyFingerprint)) {
+      throw new Error("CROSS_CERTIFICATION_PARTICIPANT_ORDER_INVALID");
+    }
+    const identity = await globalThis.EZERO_CONNECT_IDENTITY.getPublicIdentity();
+    const local = statement.participants.find(p =>
+      p.v2Fingerprint === identity.fingerprint && p.v2PublicKeySpki === identity.publicKeySpki);
+    if (!local) throw new Error("CROSS_CERTIFICATION_LOCAL_V2_IDENTITY_MISMATCH");
+    const remote = statement.participants.find(p => p !== local);
+    const trusted = await getTrustedPeerForCall(remote.v2Fingerprint);
+    if (!trusted || trusted.relationshipId !== statement.relationshipId ||
+        trusted.remoteFingerprint !== remote.v2Fingerprint ||
+        trusted.remotePublicKeySpki !== remote.v2PublicKeySpki) {
+      throw new Error("CROSS_CERTIFICATION_V2_TRUSTED_PEER_MISMATCH");
+    }
+    const canonicalBytes = new TextEncoder().encode(stableCanonical(statement));
+    const signature = await globalThis.EZERO_CONNECT_IDENTITY.signCanonical(statement);
+    const digest = await crypto.subtle.digest("SHA-256", canonicalBytes);
+    const statementHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+    return Object.freeze({
+      protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1",
+      signerLegacyFingerprint: local.legacyFingerprint,
+      signerV2Fingerprint: identity.fingerprint,
+      statementHash,
+      v2Signature: signature
+    });
+  }
+
   // Narrow read-only call credential lookup. Never exposes the encrypted record,
   // transcript, private identity material, or non-TRUSTED contacts.
   async function getTrustedPeerForCall(remoteFingerprint) {
@@ -478,6 +540,7 @@
     listTrustedContacts,
     canReconnect,
     getTrustedPeerForCall,
+    signLegacyCrossCertificationStatement,
     revoke,
     block,
     unblock

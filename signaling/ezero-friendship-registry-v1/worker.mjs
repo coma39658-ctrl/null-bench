@@ -121,6 +121,144 @@ async function validateV2Handshake(transcript, role, proof) {
   }
 }
 
+async function legacyFingerprint(spki) {
+  const digest = await crypto.subtle.digest("SHA-256", decode(spki));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function validateLegacyCrossCertification(record, body, now = Date.now()) {
+  if (!exactKeys(body, ["protocol","relationshipId","statement","proofs"]) ||
+      body.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REGISTER-1" ||
+      body.relationshipId !== record.relationshipId || record.status !== "ACTIVE" ||
+      !exactKeys(body.statement, ["protocol","version","origin","relationshipId","nonce","issuedAt","expiresAt","participants"])) {
+    throw new Error("CROSS_CERTIFICATION_REQUEST_INVALID");
+  }
+  const s = body.statement;
+  if (s.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1" || s.version !== 1 ||
+      s.origin !== (record.transcript?.origin || "") || s.relationshipId !== record.relationshipId ||
+      !/^[a-f0-9]{32}$/.test(s.nonce || "") ||
+      !Number.isSafeInteger(s.issuedAt) || !Number.isSafeInteger(s.expiresAt) ||
+      Math.abs(now - s.issuedAt) > 30_000 || s.expiresAt <= now ||
+      s.expiresAt <= s.issuedAt || s.expiresAt > now + 120_000 ||
+      s.expiresAt - s.issuedAt > 120_000 ||
+      !Array.isArray(s.participants) || s.participants.length !== 2) {
+    throw new Error("CROSS_CERTIFICATION_STATEMENT_INVALID");
+  }
+  const participantKeys = ["legacyFingerprint","v2Fingerprint","v2PublicKeySpki"];
+  const legacySeen = new Set();
+  for (const p of s.participants) {
+    if (!exactKeys(p, participantKeys) || !/^[a-f0-9]{64}$/.test(p.legacyFingerprint || "") ||
+        !FINGERPRINT_RE.test(p.v2Fingerprint || "") ||
+        typeof p.v2PublicKeySpki !== "string" || !/^[A-Za-z0-9_-]{50,240}$/.test(p.v2PublicKeySpki) ||
+        legacySeen.has(p.legacyFingerprint)) {
+      throw new Error("CROSS_CERTIFICATION_PARTICIPANT_INVALID");
+    }
+    legacySeen.add(p.legacyFingerprint);
+    const v2 = record.transcript?.participants?.find(x => x.fingerprint === p.v2Fingerprint);
+    if (!v2 || v2.publicKeySpki !== p.v2PublicKeySpki || await fingerprint(p.v2PublicKeySpki) !== p.v2Fingerprint) {
+      throw new Error("CROSS_CERTIFICATION_V2_PARTICIPANT_MISMATCH");
+    }
+  }
+  if (!(s.participants[0].legacyFingerprint < s.participants[1].legacyFingerprint)) {
+    throw new Error("CROSS_CERTIFICATION_PARTICIPANT_ORDER_INVALID");
+  }
+  if (!Array.isArray(body.proofs) || body.proofs.length !== 2) {
+    throw new Error("CROSS_CERTIFICATION_PROOFS_INVALID");
+  }
+  const statementBytes = new TextEncoder().encode(canonical(s));
+  const statementHash = await sha256Hex(statementBytes);
+  const proofSeen = new Set();
+  const mappings = [];
+  for (const proof of body.proofs) {
+    if (!exactKeys(proof, ["protocol","signerLegacyFingerprint","signerLegacyPublicKeySpki",
+        "signerV2Fingerprint","statementHash","legacySignature","v2Signature"]) ||
+        proof.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1" ||
+        proof.statementHash !== statementHash ||
+        !/^[a-f0-9]{64}$/.test(proof.signerLegacyFingerprint || "") ||
+        !FINGERPRINT_RE.test(proof.signerV2Fingerprint || "") ||
+        typeof proof.signerLegacyPublicKeySpki !== "string" ||
+        !/^[A-Za-z0-9_-]{50,240}$/.test(proof.signerLegacyPublicKeySpki) ||
+        proofSeen.has(proof.signerLegacyFingerprint)) {
+      throw new Error("CROSS_CERTIFICATION_PROOF_INVALID");
+    }
+    proofSeen.add(proof.signerLegacyFingerprint);
+    const participant = s.participants.find(x => x.legacyFingerprint === proof.signerLegacyFingerprint);
+    if (!participant || participant.v2Fingerprint !== proof.signerV2Fingerprint ||
+        await legacyFingerprint(proof.signerLegacyPublicKeySpki) !== proof.signerLegacyFingerprint) {
+      throw new Error("CROSS_CERTIFICATION_LEGACY_KEY_BINDING_INVALID");
+    }
+    const key = await crypto.subtle.importKey("spki", decode(proof.signerLegacyPublicKeySpki),
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+    if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+        decode(proof.legacySignature, 64), statementBytes)) {
+      throw new Error("CROSS_CERTIFICATION_LEGACY_SIGNATURE_INVALID");
+    }
+    const v2Key = await crypto.subtle.importKey("spki", decode(participant.v2PublicKeySpki),
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+    if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, v2Key,
+        decode(proof.v2Signature, 64), statementBytes)) {
+      throw new Error("CROSS_CERTIFICATION_V2_SIGNATURE_INVALID");
+    }
+    mappings.push({
+      legacyFingerprint: proof.signerLegacyFingerprint,
+      legacyPublicKeySpki: proof.signerLegacyPublicKeySpki,
+      v2Fingerprint: proof.signerV2Fingerprint
+    });
+  }
+  if (proofSeen.size !== 2 || s.participants.some(p => !proofSeen.has(p.legacyFingerprint))) {
+    throw new Error("CROSS_CERTIFICATION_PROOF_PARTICIPANTS_MISMATCH");
+  }
+  return { statementHash, mappings };
+}
+
+
+async function validateLegacyCrossCertificationRevocation(record, body, now = Date.now()) {
+  if (!exactKeys(body, ["protocol","relationshipId","statement","signature"]) ||
+      body.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOKE-1" ||
+      body.relationshipId !== record.relationshipId || record.status !== "ACTIVE" ||
+      !exactKeys(body.statement, ["protocol","version","origin","relationshipId","legacyBindingStatementHash",
+        "revocationId","nonce","issuedAt","expiresAt","revokerV2Fingerprint"])) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_REQUEST_INVALID");
+  }
+  const s = body.statement;
+  const binding = record.legacyBinding;
+  if (!binding || !["ACTIVE","REVOKED"].includes(binding.status) ||
+      s.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOCATION-1" || s.version !== 1 ||
+      s.origin !== (record.transcript?.origin || "") || s.relationshipId !== record.relationshipId ||
+      s.legacyBindingStatementHash !== binding.statementHash ||
+      !/^[a-f0-9]{32}$/.test(s.revocationId || "") || !/^[a-f0-9]{32}$/.test(s.nonce || "") ||
+      !Number.isSafeInteger(s.issuedAt) || !Number.isSafeInteger(s.expiresAt) ||
+      s.expiresAt <= s.issuedAt || s.expiresAt - s.issuedAt > 120_000 ||
+      !FINGERPRINT_RE.test(s.revokerV2Fingerprint || "")) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_STATEMENT_INVALID");
+  }
+  const mapped = binding.participants?.find(p => p.v2Fingerprint === s.revokerV2Fingerprint);
+  const participant = record.transcript?.participants?.find(p => p.fingerprint === s.revokerV2Fingerprint);
+  if (!mapped || !participant || await fingerprint(participant.publicKeySpki) !== s.revokerV2Fingerprint) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_SIGNER_UNKNOWN");
+  }
+  const statementBytes = new TextEncoder().encode(canonical(s));
+  const statementHash = await sha256Hex(statementBytes);
+  const key = await crypto.subtle.importKey("spki", decode(participant.publicKeySpki),
+    { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+  if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+      decode(body.signature, 64), statementBytes)) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_SIGNATURE_INVALID");
+  }
+  if (binding.status === "REVOKED") {
+    const prior = binding.revocation;
+    if (prior && prior.statementHash === statementHash && prior.revocationId === s.revocationId &&
+        prior.signerV2Fingerprint === s.revokerV2Fingerprint) {
+      return { statementHash, idempotent: true };
+    }
+    throw new Error("CROSS_CERTIFICATION_ALREADY_REVOKED");
+  }
+  if (Math.abs(now - s.issuedAt) > 30_000 || s.expiresAt <= now ||
+      s.expiresAt > now + 120_000) {
+    throw new Error("CROSS_CERTIFICATION_REVOCATION_TIME_INVALID");
+  }
+  return { statementHash, idempotent: false, signerV2Fingerprint: s.revokerV2Fingerprint, statement: s };
+}
+
 async function readJson(request) {
   if (Number(request.headers.get("Content-Length") || 0) > MAX_BODY) throw new Error("REGISTRY_BODY_TOO_LARGE");
   const raw = await request.text();
@@ -129,6 +267,7 @@ async function readJson(request) {
 }
 function errorStatus(error) {
   if (/TOO_LARGE/.test(error.message)) return 413;
+  if (/CONFLICT|ALREADY_REVOKED/.test(error.message)) return 409;
   if (/INVALID|MISMATCH|UNKNOWN|SIGNATURE|HASH/.test(error.message)) return 400;
   return 503;
 }
@@ -139,7 +278,7 @@ export class EzeroFriendshipRelationship {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
     if (url.pathname !== "/approve" && url.pathname !== "/authorize" &&
-        url.pathname !== "/register-v2" && url.pathname !== "/internal-read") return json({ error: "NOT_FOUND" }, 404);
+        url.pathname !== "/register-v2" && url.pathname !== "/cross-certify" && url.pathname !== "/cross-certify/revoke" && url.pathname !== "/internal-read") return json({ error: "NOT_FOUND" }, 404);
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
         const body = await readJson(request);
@@ -162,6 +301,60 @@ export class EzeroFriendshipRelationship {
               publicKeySpki: p.publicKeySpki
             }))
           });
+        }
+
+        if (url.pathname === "/cross-certify") {
+          const record = await this.ctx.storage.get("relationship");
+          if (!record || record.status !== "ACTIVE") return json({ error: "RELATIONSHIP_NOT_ACTIVE" }, 404);
+          const validated = await validateLegacyCrossCertification(record, body);
+          const prior = record.legacyBinding;
+          if (prior && prior.statementHash !== validated.statementHash) {
+            return json({ error: "CROSS_CERTIFICATION_MAPPING_CONFLICT" }, 409);
+          }
+          record.legacyBinding = prior || {
+            protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1",
+            statementHash: validated.statementHash,
+            participants: validated.mappings,
+            status: "ACTIVE",
+            createdAt: Date.now()
+          };
+          record.updatedAt = Date.now();
+          await this.ctx.storage.put("relationship", record);
+          return json({
+            protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-RESULT-1",
+            relationshipId: record.relationshipId,
+            statementHash: validated.statementHash,
+            status: "ACTIVE",
+            idempotent: !!prior
+          });
+        }
+
+        if (url.pathname === "/cross-certify/revoke") {
+          const record = await this.ctx.storage.get("relationship");
+          if (!record || record.status !== "ACTIVE") return json({ error: "RELATIONSHIP_NOT_ACTIVE" }, 404);
+          const validated = await validateLegacyCrossCertificationRevocation(record, body);
+          if (validated.idempotent) {
+            return json({ protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOCATION-RESULT-1",
+              relationshipId: record.relationshipId, status: "REVOKED", idempotent: true });
+          }
+          record.legacyBinding = {
+            ...record.legacyBinding,
+            status: "REVOKED",
+            revokedAt: Date.now(),
+            revocation: {
+              protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOCATION-1",
+              statementHash: validated.statementHash,
+              revocationId: validated.statement.revocationId,
+              signerV2Fingerprint: validated.signerV2Fingerprint,
+              issuedAt: validated.statement.issuedAt,
+              expiresAt: validated.statement.expiresAt,
+              signature: body.signature
+            }
+          };
+          record.updatedAt = Date.now();
+          await this.ctx.storage.put("relationship", record);
+          return json({ protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOCATION-RESULT-1",
+            relationshipId: record.relationshipId, status: "REVOKED", idempotent: false });
         }
 
         if (url.pathname === "/register-v2") {
@@ -337,6 +530,46 @@ export default {
       } catch (error) { return json({ error: error?.message || "INTERNAL_READ_FAILED" }, errorStatus(error)); }
     }
 
+    if (url.pathname === "/v1/relationships/cross-certify") {
+      if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) {
+        return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
+      }
+      try {
+        const body = await readJson(request);
+        if (!RELATIONSHIP_RE.test(body?.relationshipId || "") ||
+            body?.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REGISTER-1" ||
+            body?.statement?.origin !== env.PUBLIC_ORIGIN) {
+          return json({ error: "CROSS_CERTIFICATION_REQUEST_INVALID" }, 400);
+        }
+        const id = env.RELATIONSHIPS.idFromName(body.relationshipId);
+        return env.RELATIONSHIPS.get(id).fetch("https://relationship.internal/cross-certify", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+      } catch (error) {
+        return json({ error: error?.message || "CROSS_CERTIFICATION_FAILED" }, errorStatus(error));
+      }
+    }
+    if (url.pathname === "/v1/relationships/cross-certify/revoke") {
+      if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) {
+        return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
+      }
+      try {
+        const body = await readJson(request);
+        if (!exactKeys(body, ["protocol","relationshipId","statement","signature"]) ||
+            body.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOKE-1" ||
+            !RELATIONSHIP_RE.test(body.relationshipId || "") ||
+            body.statement?.origin !== env.PUBLIC_ORIGIN ||
+            body.statement?.relationshipId !== body.relationshipId) {
+          return json({ error: "CROSS_CERTIFICATION_REVOCATION_REQUEST_INVALID" }, 400);
+        }
+        const id = env.RELATIONSHIPS.idFromName(body.relationshipId);
+        return env.RELATIONSHIPS.get(id).fetch("https://relationship.internal/cross-certify/revoke", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+      } catch (error) {
+        return json({ error: error?.message || "CROSS_CERTIFICATION_REVOCATION_FAILED" }, errorStatus(error));
+      }
+    }
     if (url.pathname === "/v1/relationships/register-v2") {
       if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
       try {
