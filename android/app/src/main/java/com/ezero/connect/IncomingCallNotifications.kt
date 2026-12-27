@@ -39,12 +39,15 @@ object IncomingCallNotifications {
         val person = Person.Builder().setName(callerAlias).setImportant(true).build()
         val accept = actionPendingIntent(context, CallActionReceiver.ACTION_ACCEPT, callId, 1, wakeData)
         val reject = actionPendingIntent(context, CallActionReceiver.ACTION_REJECT, callId, 2, wakeData)
+        val incomingScreenIntent = Intent(context, IncomingCallActivity::class.java).apply {
+            data = Uri.parse("ezero://incoming/$callId")
+            putExtra(CallActionReceiver.EXTRA_CALL_ID, callId)
+            wakeData.forEach { (key, value) ->
+                putExtra(EXTRA_WAKE_PREFIX + key, value)
+            }
+        }
         val content = PendingIntent.getActivity(
-            context, 3,
-            Intent(context, MainActivity::class.java).apply {
-                data = Uri.parse("ezero://incoming/$callId")
-                putExtra(CallActionReceiver.EXTRA_CALL_ID, callId)
-            },
+            context, 5, incomingScreenIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
