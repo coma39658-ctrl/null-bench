@@ -25,7 +25,7 @@ internal object AndroidCallQueueClientV1 {
 
     private fun endpoint(path: String): URL {
         val base = BuildConfig.ANDROID_CALL_GATEWAY_ENDPOINT.trimEnd('/')
-        require(base.matches(Regex("^https://[a-z0-9-]+\\.workers\\.dev$"))) { "CALL_GATEWAY_NOT_CONFIGURED" }
+        require(base.matches(Regex("^https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$"))) { "CALL_GATEWAY_NOT_CONFIGURED" }
         return URL(base + path)
     }
 
