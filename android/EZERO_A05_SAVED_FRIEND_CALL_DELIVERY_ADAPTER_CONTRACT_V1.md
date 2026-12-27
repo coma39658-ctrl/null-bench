@@ -192,3 +192,32 @@ A deeper source trace on this staging branch confirms why a dual-signature imple
 5. Only then add a user-visible per-friend linking flow. No bulk migration or automatic linking.
 
 Until steps 1–3 exist, adding a detached test helper or pretending the existing Registry route performs cross-certification would be unsafe and misleading. This audit adds no runtime code and does not change any existing browser or phone data.
+
+
+## 2026-12-27 staging implementation update — dual-signature cross-certification
+
+Status: **STAGING SOURCE CANDIDATE ONLY — NOT CI-VERIFIED, NOT DEPLOYED, NOT PHONE-VERIFIED.**
+
+The isolated branch now contains:
+- Legacy signer: `EZERO_DEVICE_IDENTITY_CONTROL.signLegacyCrossCertificationStatement(statement, true)`.
+- V2 signer: `EZERO_CONNECT_TRUST.signLegacyCrossCertificationStatement(statement, true)`.
+- Both signers require a live browser user activation, exact statement fields, same-origin binding, a 32-hex nonce, a 30-second issue-time window, and a maximum two-minute lifetime.
+- Legacy signer additionally requires an open DataChannel, connected RTCPeerConnection, exact remote fingerprint match to a pre-existing saved Legacy friend, and the persisted Legacy key pair.
+- V2 signer additionally requires the local V2 identity and the remote V2 identity to match the existing non-blocked trusted relationship.
+- Both signers use the same sorted-key canonical JSON statement encoding.
+- Legacy proof carries the Legacy public SPKI and Legacy signature; V2 proof carries the V2 signature. A later reviewed client orchestrator must combine the two halves per participant into the Registry proof object.
+- Registry candidate endpoint: `POST /v1/relationships/cross-certify`. It is origin-gated and requires an already ACTIVE V2 relationship, exact participant/key bindings, both participants' Legacy and V2 signatures, and replay/conflict-safe idempotent storage of `record.legacyBinding`.
+
+Combined Registry proof schema per participant:
+`{protocol, signerLegacyFingerprint, signerLegacyPublicKeySpki, signerV2Fingerprint, statementHash, legacySignature, v2Signature}`.
+
+Safety limits:
+- The endpoint does not activate a new V2 relationship; it only attaches a verified Legacy mapping to an existing ACTIVE V2 relationship.
+- The mapping is not yet consumed by the call authorization route.
+- An authenticated unlink/revocation endpoint and mapping revocation propagation are NOT IMPLEMENTED.
+- The a05 Render origin differs from the Registry's current Pages `PUBLIC_ORIGIN`; the exact-origin gate must remain strict. No CORS widening is authorized.
+- The current a05 page does not load the V2 identity/trust modules. The signers therefore fail closed until a separately reviewed, origin-compatible integration is designed.
+- No Worker deployment, secret change, branch merge, APK, phone data change, or production change was made.
+- No real two-phone cross-certification test exists.
+
+Required next gates: run Node syntax/source-contract QA; add cryptographic positive/negative tests for both signature halves; implement authenticated unlink/revocation; review mapping consumption before any call path uses it; then separately plan a05-compatible staging integration and real-device verification.
