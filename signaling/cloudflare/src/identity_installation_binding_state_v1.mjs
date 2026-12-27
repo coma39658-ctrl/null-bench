@@ -58,7 +58,7 @@ function validateStatement(value, now) {
       !RELATIONSHIP_ID.test(value.relationshipId || "") ||
       !IDENTITY_FP.test(value.identityFingerprint || "") ||
       !INSTALLATION_FP.test(value.installationFingerprint || "") ||
-      !OPAQUE_ID.test(value.installationId || "")) {
+      !INSTALLATION_ID.test(value.installationId || "")) {
     throw new Error("BINDING_STATEMENT_INVALID");
   }
 }
