@@ -99,6 +99,12 @@ Unlink/revoke must remove eligibility, not delete the legacy friend, legacy key,
 - Locked-screen audible ringtone: real Android device evidence required.
 - Answer handoff and two-way audio: real two-phone evidence required.
 
-## 8. Stop conditions
+## 8. Remaining stop conditions
 
-Do not write executable tests against a guessed API or a test-only duplicate implementation. First implement and review the versioned canonical payload, dual-key proof verifier, server-derived mapping persistence, and revocation semantics in a separate staging-only unit. Until then this file is a test specification, not a test result.
+- Do not connect the a05 UI until both signing modules, the exact Registry relationship lookup, and the two-device consent/exchange sequence are integrated and reviewed.
+- Do not load the V2 modules into the a05 page as an isolated script-tag change: first verify script dependencies, initialization order, same-origin assumptions, CSP, and that no existing a05 control or WebRTC path is changed.
+- Do not fabricate or accept a client-only relationship ID. The V2 relationship must already be ACTIVE in the Registry and its server-held transcript must match both devices.
+- Do not call the Registry until both devices have independently approved and supplied valid Legacy+V2 proofs for the same canonical statement.
+- Keep all integration tests additive and prove exact before/after equality for Legacy friend records, Legacy identity, QR material, block state, and a05 call state.
+- Keep merge, deployment, secrets, Render changes, APK installation, and real-device testing as separate approval/evidence gates.
+- Until the full ceremony is integrated, this document records a partial implementation and a remaining client integration task; it is not evidence of a completed ceremony or phone verification.
