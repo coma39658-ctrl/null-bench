@@ -182,6 +182,16 @@ export class EzeroOfflineCallQueue {
           }
           const identity = await this.ctx.storage.get("installationIdentity");
           if (!identity || identity.installationId !== body.installationId) return json({ error: "DEVICE_OR_INSTALLATION_MISMATCH" }, 403);
+          const pendingCall = await this.ctx.storage.get("pending");
+          if (pendingCall && pendingCall.status === "PENDING" && pendingCall.expiresAt <= now) {
+            pendingCall.status = "MISSED";
+            pendingCall.missedAt = now;
+            await this.ctx.storage.put("pending", pendingCall);
+            const pendingHistory = (await this.ctx.storage.get("missedCalls") || []);
+            const missedItem = pendingHistory.find(x => x.callId === pendingCall.callId);
+            if (missedItem) { missedItem.status = "MISSED"; missedItem.missedAt = now; }
+            await this.ctx.storage.put("missedCalls", pendingHistory);
+          }
           let challenge = await this.ctx.storage.get("missedCallsChallenge");
           if (!challenge || challenge.expiresAt <= now) {
             const random = crypto.getRandomValues(new Uint8Array(24));
