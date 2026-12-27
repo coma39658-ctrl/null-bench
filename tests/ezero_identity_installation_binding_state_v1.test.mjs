@@ -118,6 +118,7 @@ test("rejects non-canonical server installation ID lengths before registry acces
   }
 });
 
+test("fails closed when either authoritative registry is missing or rejects the binding", async () => {
   const storage = new MemoryStorage();
   await assert.rejects(() => issueIdentityInstallationBindingChallenge({
     env: {}, storage, request: input, now: NOW
