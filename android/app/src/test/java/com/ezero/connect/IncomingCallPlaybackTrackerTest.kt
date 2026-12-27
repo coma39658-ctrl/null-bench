@@ -54,6 +54,8 @@ class IncomingCallPlaybackTrackerTest {
         assertFalse(tracker.markStartRequested())
         assertFalse(tracker.markStopped())
         assertTrue(tracker.markStarted())
-        assertFalse(tracker.markFailed())
+        assertTrue(tracker.markFailed())
+        assertFalse(tracker.markStarted())
+        assertEquals(IncomingCallPlaybackTracker.State.FAILED, tracker.state)
     }
 }
