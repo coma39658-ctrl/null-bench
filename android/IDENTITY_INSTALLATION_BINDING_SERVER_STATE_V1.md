@@ -94,7 +94,7 @@ The two independent registries cannot participate in one cross-service atomic tr
 `tests/ezero_identity_installation_binding_state_v1.test.mjs` covers:
 - active friendship + active installation challenge issue;
 - missing/inactive friendship, inactive installation and revoked Root fail closed;
-- strict request fields and current relationship-ID mismatch;
+- strict request fields and SHA-256 relationship-ID format;
 - valid dual-signature completion and minimal binding record;
 - replay rejection;
 - concurrent one-use completion;
@@ -108,4 +108,4 @@ The tests use mock private bindings and in-memory synchronous storage. They prov
 - Draft Staging PR only.
 - No public route, Wrangler binding, secret, FCM dispatch, merge or deployment.
 - No changes to a05 browser calling, saved friends, WebRTC, friend QR or production Render.
-- Resolve the relationship-ID mismatch and implement real private Registry adapters before calling this integration-ready.
+- Implement real private Registry adapters and Cloudflare Durable Object storage before calling this integration-ready.
