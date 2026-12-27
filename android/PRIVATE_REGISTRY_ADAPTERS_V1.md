@@ -54,11 +54,11 @@ Private Binding coordinator Worker secrets:
 - `ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET` — sent to the private Enrollment Worker.
 
 Friendship Registry Worker secret:
-- `REGISTRY_INTERNAL_ACCESS_SECRET`.
+- `REGISTRY_INTERNAL_ACCESS_SECRET` — must be exactly the same secret value as the coordinator's `FRIENDSHIP_REGISTRY_INTERNAL_ACCESS_SECRET`.
 
 Private Enrollment Worker secrets:
-- `ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET` — authenticates the coordinator.
-- `ENROLLMENT_INTERNAL_ACCESS_SECRET` — forwarded to the Enrollment Durable Object.
+- `ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET` — authenticates the coordinator; must be exactly the same value as the coordinator's `ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET`.
+- `ENROLLMENT_INTERNAL_ACCESS_SECRET` — forwarded to the Enrollment Durable Object; must be exactly the same value as the candidate Enrollment Worker's `ENROLLMENT_INTERNAL_ACCESS_SECRET`.
 
 Candidate Enrollment Worker/Durable Object secret:
 - `ENROLLMENT_INTERNAL_ACCESS_SECRET` — must match the private Enrollment Worker's forwarded value.
