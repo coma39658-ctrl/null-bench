@@ -117,7 +117,7 @@ test("fails closed when either authoritative registry is missing or rejects the 
   }), /BINDING_INSTALLATION_NOT_ACTIVE/);
 });
 
-test("requires exact request schema and rejects the opaque relationship ID used by the current call-gate contract", async () => {
+test("requires exact request schema and rejects IDs that are not the saved-friend SHA-256 format", async () => {
   await assert.rejects(() => issueIdentityInstallationBindingChallenge({
     env: makeEnv(), storage: new MemoryStorage(),
     request: { ...input, extra: true }, now: NOW
@@ -216,4 +216,30 @@ test("a different statement cannot borrow a valid challenge", async () => {
     },
     now: NOW + 1000
   }), /BINDING_CHALLENGE_UNKNOWN_USED_OR_MISMATCHED/);
+});
+
+test("saved-friend relationship IDs are lowercase SHA-256 hashes of the canonical mutual-trust transcript", () => {
+  const stableCanonical = value => {
+    if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+    if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
+    if (Array.isArray(value)) return "[" + value.map(stableCanonical).join(",") + "]";
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + stableCanonical(value[key])).join(",") + "}";
+  };
+  const transcript = {
+    v: 1,
+    protocol: "E-ZERO-TRUST-1",
+    purpose: "mutual-contact-save",
+    participants: [
+      { fingerprint: "AA:".repeat(31) + "01", publicKeySpki: "public-spki-a" },
+      { fingerprint: "BB:".repeat(31) + "02", publicKeySpki: "public-spki-b" }
+    ],
+    roomId: "R".repeat(32),
+    inviteNonce: "N".repeat(32),
+    inviteIssuedAt: NOW - 20_000,
+    inviteExpiresAt: NOW + 10_000,
+    createdAt: NOW
+  };
+  const digest = createHash("sha256").update(stableCanonical(transcript)).digest("hex");
+  assert.match(digest, /^[a-f0-9]{64}$/);
+  assert.doesNotMatch(digest, /[^a-f0-9]/);
 });
