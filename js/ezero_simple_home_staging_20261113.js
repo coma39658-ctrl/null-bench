@@ -83,10 +83,16 @@ panel.addEventListener("click",event=>{
     const scan=document.getElementById("ezeroScanPermanentFriendQr");
     const create=document.getElementById("ezeroCreatePermanentQr");
     if(card)card.scrollIntoView({block:"nearest",behavior:"instant"});
-    if(scan&&!scan.hidden){scan.click();}
-    else if(create&&!create.hidden){
+    // A permanent friend can only be saved after this phone has its own
+    // durable identity. Do not open the scanner first: saveFriend() correctly
+    // rejects a missing local identity. Creating the identity is user-consented,
+    // so focus the button but never click it automatically.
+    if(create&&!create.hidden){
       panel.querySelector("#ezeroSimpleStatus").textContent=lang().qrFirst;
+      create.scrollIntoView({block:"nearest",behavior:"instant"});
       create.focus();
+    }else if(scan&&!scan.hidden){
+      scan.click();
     }else{
       panel.querySelector("#ezeroSimpleStatus").textContent=lang().missingQr;
     }
