@@ -29,6 +29,7 @@ class IncomingCallRingtoneService : Service() {
     private var currentCallId: String? = null
     private var currentCallNonce: String? = null
     private var terminalOnDestroy = false
+    private val playbackTracker = IncomingCallPlaybackTracker()
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val callId = intent?.getStringExtra(EXTRA_CALL_ID)
@@ -57,6 +58,13 @@ class IncomingCallRingtoneService : Service() {
         activeCallNonce = callNonce
         currentCallId = callId
         currentCallNonce = callNonce
+        if (!playbackTracker.markStartRequested()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        IncomingCallRingtoneEvidence.record(
+            this, callId, "RINGTONE_START_REQUESTED", "SERVICE_ON_START"
+        )
 
         try {
             ensureServiceChannel()
@@ -71,14 +79,14 @@ class IncomingCallRingtoneService : Service() {
                 startForeground(FOREGROUND_NOTIFICATION_ID, notification)
             }
         } catch (_: Exception) {
-            stopSelf(startId)
+            failPlayback("FOREGROUND_SERVICE_START_FAILED")
             return START_NOT_STICKY
         }
 
         startNativeRingtone()
         stopRunnable?.let(handler::removeCallbacks)
         val expiryStop = Runnable {
-            if (activeCallId == callId) {
+            if (activeCallId == callId && activeCallNonce == callNonce) {
                 terminalOnDestroy = true
                 stopSelf()
             }
@@ -92,7 +100,10 @@ class IncomingCallRingtoneService : Service() {
         stopPlayer()
         val ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: return
+        if (ringtoneUri == null) {
+            failPlayback("RINGTONE_URI_UNAVAILABLE")
+            return
+        }
         val next = MediaPlayer()
         try {
             next.setAudioAttributes(
@@ -104,18 +115,28 @@ class IncomingCallRingtoneService : Service() {
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             next.isLooping = true
             next.setOnPreparedListener { prepared ->
-                if (activeCallId == currentCallId && activeCallNonce == currentCallNonce) {
+                if (activeCallId == currentCallId && activeCallNonce == currentCallNonce &&
+                    currentCallId != null && currentCallNonce != null &&
+                    !isTerminalCall(this, currentCallId!!, currentCallNonce!!)
+                ) {
                     try {
                         prepared.start()
+                        if (playbackTracker.markStarted()) {
+                            IncomingCallRingtoneEvidence.record(
+                                this, currentCallId, "RINGTONE_STARTED", "MEDIAPLAYER_START_ACCEPTED"
+                            )
+                        }
                     } catch (_: IllegalStateException) {
-                        stopSelf()
+                        failPlayback("MEDIAPLAYER_START_FAILED")
+                    } catch (_: RuntimeException) {
+                        failPlayback("MEDIAPLAYER_START_RUNTIME_EXCEPTION")
                     }
                 } else {
                     prepared.release()
                 }
             }
-            next.setOnErrorListener { _, _, _ ->
-                stopSelf()
+            next.setOnErrorListener { _, what, extra ->
+                failPlayback("MEDIAPLAYER_ERROR_$what${if (extra != 0) "_$extra" else ""}")
                 true
             }
             next.setDataSource(this, ringtoneUri)
@@ -124,6 +145,21 @@ class IncomingCallRingtoneService : Service() {
         } catch (_: Exception) {
             try { next.release() } catch (_: Exception) { }
             player = null
+            failPlayback("MEDIAPLAYER_PREPARE_FAILED")
+        }
+    }
+
+    private fun failPlayback(reason: String) {
+        val callId = currentCallId
+        val callNonce = currentCallNonce
+        if (callId != null && playbackTracker.markFailed()) {
+            IncomingCallRingtoneEvidence.record(this, callId, "RINGTONE_FAILED", reason)
+            if (callNonce != null) {
+                markTerminalCall(this, callId, callNonce)
+                terminalOnDestroy = true
+            }
+            stopPlayer()
+            stopSelf()
         }
     }
 
@@ -172,6 +208,11 @@ class IncomingCallRingtoneService : Service() {
         stopRunnable?.let(handler::removeCallbacks)
         stopRunnable = null
         stopPlayer()
+        if (playbackTracker.markStopped()) {
+            currentCallId?.let {
+                IncomingCallRingtoneEvidence.record(this, it, "RINGTONE_STOPPED", "SERVICE_DESTROYED")
+            }
+        }
         if (activeCallId == currentCallId && activeCallNonce == currentCallNonce) {
             activeCallId = null
             activeCallNonce = null

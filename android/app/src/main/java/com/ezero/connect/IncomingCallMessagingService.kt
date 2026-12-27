@@ -40,7 +40,16 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             return
         }
 
-        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt, callNonce)
+        val ringtoneServiceAccepted = IncomingCallRingtoneService.start(
+            this, payload.callId, payload.expiresAt, callNonce
+        )
+        if (!ringtoneServiceAccepted) {
+            IncomingCallRingtoneEvidence.record(
+                this, payload.callId, "RINGTONE_FAILED", "ANDROID_SERVICE_START_REJECTED"
+            )
+            MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
+            return
+        }
         MissedCallSyncScheduler.scheduleImmediate(this)
         MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }
