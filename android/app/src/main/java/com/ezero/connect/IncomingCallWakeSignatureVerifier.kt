@@ -16,7 +16,8 @@ import java.security.spec.X509EncodedKeySpec
 internal object IncomingCallWakeSignatureVerifier {
     // Set only to the public SPKI key published by the isolated staging sender.
     // Never put a private signing key or FCM credential in the Android app.
-    private const val PINNED_STAGING_PUBLIC_KEY_SPKI_BASE64 = ""
+    private val PINNED_STAGING_PUBLIC_KEY_SPKI_BASE64: String
+        get() = BuildConfig.CALL_WAKE_PUBLIC_KEY_SPKI_BASE64
 
     private val NONCE = Regex("^[A-Za-z0-9_-]{16,128}$")
     private const val MAX_WAKE_LIFETIME_MS = 120_000L
@@ -26,7 +27,7 @@ internal object IncomingCallWakeSignatureVerifier {
         if (pinned.isBlank()) return false
 
         val publicKey = try {
-            val encoded = Base64.decode(pinned, Base64.DEFAULT)
+            val encoded = Base64.decode(pinned, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
             KeyFactory.getInstance("EC").generatePublic(X509EncodedKeySpec(encoded))
         } catch (_: Exception) {
             return false
