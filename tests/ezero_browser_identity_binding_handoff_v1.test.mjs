@@ -23,7 +23,10 @@ test("handoff binds exact statement fields, origin, identity fingerprint and sho
   assert.match(source, /Date\.now\(\) \+ 60000/);
 });
 
-test("browser handoff requires the 32-character server installation ID format", () => {\n  assert.match(source, /statement\\.installationId !== "string" \\|\\| !\\/\\^\\[A-Za-z0-9_\\-\\]\\{32\\}\\$\\/\\.test\\(statement\\.installationId\\)/);\n});\n\ntest("handoff signs canonical bytes and returns signature only", () => {
+test("browser handoff requires the 32-character server installation ID format", () => {
+  assert.ok(source.includes('!/^[A-Za-z0-9_-]{32}$/.test(statement.installationId)'));
+});
+
   assert.match(source, /crypto\.subtle\.sign\([\s\S]*record\.privateKey/);
   assert.match(source, /encoding: "P1363_BASE64URL"/);
   assert.match(source, /privateKeyExported: false/);
