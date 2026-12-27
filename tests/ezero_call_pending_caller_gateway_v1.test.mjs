@@ -61,7 +61,7 @@ test("authorizes exact saved friend then resolves recipient installation before 
   assert.deepEqual(calls[1].body, { relationshipId, identityFingerprint: recipientFingerprint });
   assert.equal(calls[2].body.installationId, installationId);
   assert.equal(calls[2].body.installationFingerprint, installationFingerprint);
-  assert.equal(calls[2].body.signedInvite, signedInvite);
+  assert.deepEqual(calls[2].body.signedInvite, signedInvite);
   assert.equal(calls[2].body.protocol, "EZERO-OFFLINE-CALL-DELIVERY-1");
   assert.equal("FCM_TOKEN" in calls[2].body, false);
 });
