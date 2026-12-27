@@ -17,6 +17,23 @@ Cloudflare documents that Service Bindings invoke another Worker without a publi
 
 ## Narrow private methods
 
+The private Enrollment Registry lookup adapter must accept only a server-issued `installationId` and return this authoritative record shape to the trusted binding service:
+
+```js
+{
+  active: true,
+  rootActive: true,
+  installationId: "<32-char canonical base64url>",
+  installationFingerprint: "<lowercase SHA-256 of stored device SPKI>",
+  installationSpki: "<base64url DER SPKI>",
+  rootFingerprint: "<lowercase SHA-256 Root SPKI fingerprint>"
+}
+```
+
+The adapter recomputes the installation fingerprint from the stored SPKI, verifies that the opaque ID maps to exactly one device record, and derives active/rootActive from current authoritative records. It must not accept a client-supplied fingerprint as the lookup key, return an FCM token, or treat possession of the ID as device authentication. Revoked IDs remain tombstoned and cannot be reassigned.
+
+The Friendship Registry adapter independently resolves `relationshipId` and `identityFingerprint` and returns the active mutual participant record and its stored SPKI. The binding state machine requires the Enrollment Registry's authoritative `rootFingerprint` to equal that participant identity fingerprint after canonical normalization. Both adapters are private service-binding calls only.
+
 The private Worker should expose only:
 
 - `resolveRecipientInstallation(accountIdentityFingerprint, installationId)`
@@ -38,7 +55,7 @@ The protocol must preserve three distinct values:
 
 - `recipientIdentityFingerprint`: account/friendship participant identity from the signed invite and Friendship Registry.
 - `recipientInstallationFingerprint`: SHA-256 fingerprint recomputed from the enrolled Android SPKI.
-- `installationId`: opaque stable ID for that specific Android installation.
+- `installationId`: server-generated opaque stable ID (24 cryptographically random bytes, canonical unpadded base64url, 32 characters), stored atomically with the device record and returned to Android for app-private persistence.
 
 Before dispatch, the call controller must verify the signed invite, active mutual friendship, block/revocation status, call expiry, recipient account identity, and the Registry's active binding from that account to this exact installation. Device possession alone does not prove account ownership.
 
@@ -52,7 +69,7 @@ Before dispatch, the call controller must verify the signed invite, active mutua
 
 ## Root trust and revocation prerequisite
 
-The current isolated candidate's `/v1/admin/root-register`, `/v1/admin/root-revoke`, and `/v1/admin/device-revoke` routes require the separately provisioned `ROOT_BOOTSTRAP_SECRET` and the canonical web Origin. Revocation atomically disables child installation records and stored token records; token registration and enrollment completion re-check active root/device state inside their write transactions. Revoked installation fingerprints remain tombstoned and cannot silently re-enroll. This is an operator bootstrap mechanism, not account login and not proof that an arbitrary root key belongs to the E-ZERO account. The admin secret is a high-value staging secret; do not place it in Android, browser bundles, Git, logs, or chat.
+The current isolated candidate now generates the opaque installation ID only after successful enrollment and stores it atomically with the device record. The Android client validates its canonical 24-byte encoding and persists it in app-private enrollment preferences. This identifier is not an authenticator and is distinct from `device_fp`. The candidate still has no private installation lookup route or service binding.\n\nThe current isolated candidate's `/v1/admin/root-register`, `/v1/admin/root-revoke`, and `/v1/admin/device-revoke` routes require the separately provisioned `ROOT_BOOTSTRAP_SECRET` and the canonical web Origin. Revocation atomically disables child installation records and stored token records; token registration and enrollment completion re-check active root/device state inside their write transactions. Revoked installation fingerprints remain tombstoned and cannot silently re-enroll. This is an operator bootstrap mechanism, not account login and not proof that an arbitrary root key belongs to the E-ZERO account. The admin secret is a high-value staging secret; do not place it in Android, browser bundles, Git, logs, or chat.
 
 Before any real enrollment:
 - Independently obtain the exact public SPKI and fingerprint of the already-established E-ZERO Root identity.
