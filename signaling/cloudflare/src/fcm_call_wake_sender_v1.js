@@ -74,12 +74,12 @@ export function canonicalCallCancel({ callId, callNonce, cancelledAt, cancelNonc
   if (!Number.isSafeInteger(cancelledAt) || cancelledAt <= 0) throw new Error("CALL_CANCEL_TIME_INVALID");
   if (!NONCE.test(cancelNonce || "")) throw new Error("CALL_CANCEL_NONCE_INVALID");
   return encoder.encode(
-    "EZERO_CALL_CANCEL_V1\\n" +
-    "cancel_v=1\\n" +
-    `call_id=${callId}\\n` +
-    `call_nonce=${callNonce}\\n` +
-    `cancelled_at=${cancelledAt}\\n` +
-    `cancel_nonce=${cancelNonce}\\n`
+    "EZERO_CALL_CANCEL_V1\n" +
+    "cancel_v=1\n" +
+    `call_id=${callId}\n` +
+    `call_nonce=${callNonce}\n` +
+    `cancelled_at=${cancelledAt}\n` +
+    `cancel_nonce=${cancelNonce}\n`
   );
 }
 
