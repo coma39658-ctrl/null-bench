@@ -58,7 +58,10 @@ class IncomingCallRingtoneService : Service() {
         activeCallNonce = callNonce
         currentCallId = callId
         currentCallNonce = callNonce
-        playbackTracker.markStartRequested()
+        if (!playbackTracker.markStartRequested()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         IncomingCallRingtoneEvidence.record(
             this, callId, "RINGTONE_START_REQUESTED", "SERVICE_ON_START"
         )
@@ -112,7 +115,10 @@ class IncomingCallRingtoneService : Service() {
             next.setWakeMode(this, PowerManager.PARTIAL_WAKE_LOCK)
             next.isLooping = true
             next.setOnPreparedListener { prepared ->
-                if (activeCallId == currentCallId && activeCallNonce == currentCallNonce) {
+                if (activeCallId == currentCallId && activeCallNonce == currentCallNonce &&
+                    currentCallId != null && currentCallNonce != null &&
+                    !isTerminalCall(this, currentCallId!!, currentCallNonce!!)
+                ) {
                     try {
                         prepared.start()
                         if (playbackTracker.markStarted()) {
