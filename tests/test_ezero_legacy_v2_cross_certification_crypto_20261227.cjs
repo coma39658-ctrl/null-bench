@@ -2,7 +2,9 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const { webcrypto } = require("node:crypto");
-const { EzeroFriendshipRelationship } = require("../signaling/ezero-friendship-registry-v1/worker.mjs");
+const RegistryModule = require("../signaling/ezero-friendship-registry-v1/worker.mjs");
+const { EzeroFriendshipRelationship } = RegistryModule;
+const RegistryWorker = RegistryModule.default;
 
 const subtle = webcrypto.subtle;
 const b64u = bytes => Buffer.from(bytes).toString("base64url");
@@ -115,5 +117,52 @@ test("Registry rejects a statement bound to a different origin", async () => {
   f.body.statement.origin = "https://attacker.example.test";
   const response = await f.send(f.body);
   assert.equal(response.status, 400);
+  assert.equal(f.storage.value.legacyBinding, undefined);
+});
+
+
+async function sendPublic(f, payload, origin = f.body.statement.origin, method = "POST") {
+  const headers = { "Content-Type": "application/json" };
+  if (origin !== undefined) headers.Origin = origin;
+  const request = new Request("https://registry.example.test/v1/relationships/cross-certify", {
+    method, headers, ...(method === "POST" ? { body: JSON.stringify(payload) } : {})
+  });
+  const env = {
+    PUBLIC_ORIGIN: f.body.statement.origin,
+    RELATIONSHIPS: {
+      idFromName: relationshipId => relationshipId,
+      get: () => ({ fetch: request => f.worker.fetch(request) })
+    }
+  };
+  return RegistryWorker.fetch(request, env);
+}
+
+test("Public Registry route accepts the exact configured Origin and forwards both signatures", async () => {
+  const f = await fixture();
+  const response = await sendPublic(f, f.body);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.status, "ACTIVE");
+  assert.equal(f.storage.value.legacyBinding.participants.length, 2);
+});
+
+test("Public Registry route rejects a different Origin before Durable Object access", async () => {
+  const f = await fixture();
+  const response = await sendPublic(f, f.body, "https://attacker.example.test");
+  assert.equal(response.status, 403);
+  assert.equal(f.storage.value.legacyBinding, undefined);
+});
+
+test("Public Registry route rejects a missing Origin before Durable Object access", async () => {
+  const f = await fixture();
+  const response = await sendPublic(f, f.body, undefined);
+  assert.equal(response.status, 403);
+  assert.equal(f.storage.value.legacyBinding, undefined);
+});
+
+test("Public Registry route rejects non-POST requests", async () => {
+  const f = await fixture();
+  const response = await sendPublic(f, f.body, f.body.statement.origin, "GET");
+  assert.equal(response.status, 403);
   assert.equal(f.storage.value.legacyBinding, undefined);
 });
