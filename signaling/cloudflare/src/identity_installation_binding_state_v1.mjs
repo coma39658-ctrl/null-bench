@@ -5,6 +5,10 @@ import {
 const ORIGIN = "https://coma39658-ctrl.github.io";
 const IDENTITY_FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const INSTALLATION_FP = /^[a-f0-9]{64}$/;
+const ROOT_FP = /^[a-f0-9]{64}$/;
+function rootFingerprintForIdentity(identityFingerprint) {
+  return identityFingerprint.replaceAll(":", "").toLowerCase();
+}
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{22,128}$/;
 const enc = new TextEncoder();
@@ -89,8 +93,10 @@ async function resolveAuthorities(env, fields) {
       installationFingerprint: fields.installationFingerprint },
     "BINDING_ENROLLMENT_REGISTRY_UNAVAILABLE"
   );
-  if (!exactKeys(enrollment, ["active","rootActive","installationId","installationFingerprint","installationSpki"]) ||
+  if (!exactKeys(enrollment, ["active","rootActive","rootFingerprint","installationId","installationFingerprint","installationSpki"]) ||
       enrollment.active !== true || enrollment.rootActive !== true ||
+      !ROOT_FP.test(enrollment.rootFingerprint || "") ||
+      enrollment.rootFingerprint !== rootFingerprintForIdentity(fields.identityFingerprint) ||
       enrollment.installationId !== fields.installationId ||
       enrollment.installationFingerprint !== fields.installationFingerprint) {
     throw new Error("BINDING_INSTALLATION_NOT_ACTIVE");
