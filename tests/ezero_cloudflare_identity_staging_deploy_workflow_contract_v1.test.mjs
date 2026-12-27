@@ -34,6 +34,8 @@ test("all internal credentials are sourced from Environment secrets and validate
   }
   assert.match(workflow, /EZERO_ROOT_BOOTSTRAP_VERIFIED/);
   assert.match(workflow, /Buffer\.from\(s\.replace/);
+  assert.match(workflow, /A-Za-z0-9_-\]\{43\}/);
+  assert.match(workflow, /verify_secret ezero-identity-installation-binding-public-staging-v1 IDENTITY_BINDING_INTERNAL_ACCESS_SECRET/);
   assert.match(workflow, /set \+x/);
 });
 
