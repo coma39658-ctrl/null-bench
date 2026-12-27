@@ -12,6 +12,7 @@ on:
       - ezero-caller-cancel-gateway-staging-20261227
       - ezero-saved-friend-installation-call-create-staging-20261227
       - ezero-identity-installation-qr-flow-staging-20261227
+      - ezero-binding-public-gateway-isolation-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -45,6 +46,7 @@ on:
       - "js/ezero_call_cancellation_client_v1.js"
       - "js/ezero_call_delivery_client_v1.js"
       - "js/ezero_identity_installation_binding_client_v1.js"
+      - "tests/ezero_identity_installation_binding_public_staging_worker_v1.test.mjs"
       - "ezero-identity-installation-link-staging.html"
       - "signaling/cloudflare/src/identity_installation_binding_caller_gateway_v1.js"
       - "tests/ezero_identity_installation_binding_caller_gateway_v1.test.mjs"
@@ -70,6 +72,10 @@ on:
       - "signaling/cloudflare/src/identity_installation_binding_state_v1.mjs"
       - "signaling/cloudflare/src/identity_installation_binding_private_worker_v1.js"
       - "signaling/cloudflare/wrangler.identity-installation-binding-private-v1.jsonc"
+      - "signaling/cloudflare/src/identity_installation_binding_public_staging_worker_v1.js"
+      - "signaling/cloudflare/wrangler.identity-installation-binding-public-staging-v1.jsonc"
+      - "js/ezero_identity_installation_binding_config_staging_v1.js"
+      - "tests/ezero_identity_installation_binding_public_staging_worker_v1.test.mjs"
       - "tests/ezero_friendship_registry_binding_resolve_v1.test.mjs"
       - "tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs"
       - "tests/ezero_android_enrollment_private_service_binding_v1.test.mjs"
@@ -126,12 +132,15 @@ jobs:
         run: node --test tests/ezero_identity_installation_binding_caller_gateway_v1.test.mjs
       - name: Test browser identity-installation binding consent flow
         run: node --test tests/ezero_identity_installation_binding_client_v1.test.mjs
+      - name: Test isolated public identity-binding staging Worker
+        run: node --test tests/ezero_identity_installation_binding_public_staging_worker_v1.test.mjs
       - name: Parse isolated Registry Worker bundles without deploying
         working-directory: signaling/cloudflare
         run: |
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-candidate-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-private-registry-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-private-v1.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-public-staging-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.call-delivery-private-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.call-recipient-gateway-v1.jsonc
