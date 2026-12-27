@@ -7,10 +7,12 @@ const recipientFp="BB".repeat(32).match(/../g).join(":");
 const installationId="I".repeat(32), installationFingerprint="ab".repeat(32);
 const relationshipId="c".repeat(64), callId="C".repeat(32), nonce="N".repeat(32);
 async function fixture({registryStatus=200,registryAuthorized=true,enrollmentStatus=200,queueStatus=201}={}){
-  const now=Date.now(),expiresAt=now+20_000;
-  const signedInvite={payload:{protocol:"E-ZERO-SAVED-FRIEND-CALL-1",relationshipId,callId,nonce,
-    mode:"audio",expiresAt,callerFingerprint:callerFp,recipientFingerprint:recipientFp},
-    signature:"caller-signature-fixture"};
+  const now=Date.now(),issuedAt=now-1_000,expiresAt=now+20_000;
+  const signedInvite={payload:{v:1,protocol:"E-ZERO-SAVED-FRIEND-CALL-1",
+    origin:"https://coma39658-ctrl.github.io",relationshipId,callId,nonce,mode:"audio",
+    issuedAt,expiresAt,callerFingerprint:callerFp,callerPublicKeySpki:"A".repeat(122),
+    recipientFingerprint:recipientFp},
+    signature:"A".repeat(86)};
   const body={protocol:"EZERO-OFFLINE-CALL-DELIVERY-1",relationshipId,
     callerFingerprint:callerFp,recipientFingerprint:recipientFp,callId,nonce,
     mode:"audio",expiresAt,signedInvite,installationId,installationFingerprint};
@@ -59,6 +61,8 @@ test("private call delivery authorizes saved friend, resolves exact installation
   assert.equal(f.calls[1].url,"https://enrollment.internal/internal/v1/installations/push-token/resolve");
   assert.equal(f.calls[3].body.invite,JSON.stringify(f.body.signedInvite));
   assert.equal(f.calls[3].body.devicePublicKeySpki,"enrolled-device-spki-fixture");
+  assert.equal(f.calls[3].body.recipientInstallationFingerprint,
+    "AB:".repeat(31)+"AB");
   assert.deepEqual(f.sent[0].input,{callId,mode:"AUDIO",expiresAt:f.body.expiresAt,nonce,fcmToken:"fcm-device-token-value-longer-than-20-chars"});
 });
 test("authorization failure stops before token lookup, queue, and wake",async()=>{
@@ -88,6 +92,27 @@ test("FCM failure is not reported as delivered and pending queue state is retain
   assert.equal(response.status,503);
   assert.deepEqual(await response.json(),{status:"PENDING",callId,wakeStatus:"FAILED",error:"FCM_WAKE_NOT_CONFIRMED"});
   assert.equal(f.calls.at(-1).type,"queue");
+});
+test("coordinator rejects incomplete or wrong-origin saved-friend invite before registry access",async()=>{
+  const f=await fixture();
+  const malformed={...f.body,signedInvite:{...f.body.signedInvite,payload:{
+    ...f.body.signedInvite.payload,callerPublicKeySpki:undefined
+  }}};
+  const req=new Request(f.request.url,{method:"POST",headers:{
+    "Content-Type":"application/json",
+    "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET
+  },body:JSON.stringify(malformed)});
+  assert.equal((await createPendingCall(req,f.env,{now:f.now,sendWake:f.sendWake})).status,400);
+  assert.equal(f.calls.length,0);
+  const wrongOrigin={...f.body,signedInvite:{...f.body.signedInvite,payload:{
+    ...f.body.signedInvite.payload,origin:"https://evil.example"
+  }}};
+  const req2=new Request(f.request.url,{method:"POST",headers:{
+    "Content-Type":"application/json",
+    "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET
+  },body:JSON.stringify(wrongOrigin)});
+  assert.equal((await createPendingCall(req2,f.env,{now:f.now,sendWake:f.sendWake})).status,400);
+  assert.equal(f.calls.length,0);
 });
 test("private coordinator rejects Origin, wrong secret, and unexpected request fields",async()=>{
   const f=await fixture();
