@@ -24,7 +24,9 @@ async function readJson(request,max=16*1024){
   if(new TextEncoder().encode(raw).length>max)return null;
   try{return JSON.parse(raw);}catch(_){return null;}
 }
-function validRequest(body,now){
+function validRequest(body,now,expectedOrigin){
+  const inviteKeys=["callerFingerprint","callerPublicKeySpki","callId","expiresAt","issuedAt","mode",
+    "nonce","origin","protocol","recipientFingerprint","relationshipId","v"];
   if(!exactKeys(body,["protocol","relationshipId","callerFingerprint","recipientFingerprint","callId","nonce",
     "mode","expiresAt","signedInvite","installationId","installationFingerprint"])||
     body.protocol!=="EZERO-OFFLINE-CALL-DELIVERY-1"||
@@ -35,14 +37,23 @@ function validRequest(body,now){
     !["audio","video"].includes(body.mode)||
     !Number.isSafeInteger(body.expiresAt)||body.expiresAt<=now||body.expiresAt>now+30_000||
     !exactKeys(body.signedInvite,["payload","signature"])||
-    !body.signedInvite.payload||typeof body.signedInvite.signature!=="string"||
+    !exactKeys(body.signedInvite.payload,inviteKeys)||
+    !/^[A-Za-z0-9_-]{86}$/.test(body.signedInvite.signature||"")||
     !INSTALLATION_ID.test(body.installationId||"")||
     !/^[a-f0-9]{64}$/.test(body.installationFingerprint||""))return false;
   const invite=body.signedInvite.payload;
-  return invite.protocol==="E-ZERO-SAVED-FRIEND-CALL-1"&&
+  return invite.v===1&&invite.protocol==="E-ZERO-SAVED-FRIEND-CALL-1"&&
+    invite.origin===expectedOrigin&&typeof invite.callerPublicKeySpki==="string"&&
+    /^[A-Za-z0-9_-]{80,256}$/.test(invite.callerPublicKeySpki)&&
     invite.relationshipId===body.relationshipId&&invite.callId===body.callId&&
     invite.nonce===body.nonce&&invite.mode===body.mode&&invite.expiresAt===body.expiresAt&&
-    invite.callerFingerprint===body.callerFingerprint&&invite.recipientFingerprint===body.recipientFingerprint;
+    invite.callerFingerprint===body.callerFingerprint&&invite.recipientFingerprint===body.recipientFingerprint&&
+    Number.isSafeInteger(invite.issuedAt)&&invite.issuedAt<=now+5_000&&
+    invite.expiresAt>invite.issuedAt&&invite.expiresAt-invite.issuedAt<=30_000;
+}
+function registryFingerprintFromHex(value){
+  if(typeof value!=="string"||! /^[a-f0-9]{64}$/.test(value))throw new Error("INSTALLATION_FINGERPRINT_INVALID");
+  return value.toUpperCase().match(/../g).join(":");
 }
 
 /**
@@ -58,7 +69,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
   if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
     return json({error:"CONTENT_TYPE"},415);
   const body=await readJson(request);
-  if(!validRequest(body,now))return json({error:"CALL_DELIVERY_REQUEST_INVALID"},400);
+  if(!validRequest(body,now,env.PUBLIC_ORIGIN))return json({error:"CALL_DELIVERY_REQUEST_INVALID"},400);
   if(!env.PUBLIC_ORIGIN||!env.FRIENDSHIP_REGISTRY?.fetch||
      !env.ENROLLMENT_REGISTRY?.fetch||!env.CALL_QUEUE?.idFromName||!env.CALL_QUEUE?.get)
     return json({error:"CALL_DELIVERY_DEPENDENCY_UNAVAILABLE"},503);
@@ -114,7 +125,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
       body:JSON.stringify({
         callId:body.callId,callerFingerprint:body.callerFingerprint,
         recipientIdentityFingerprint:body.recipientFingerprint,
-        recipientInstallationFingerprint:body.installationFingerprint,
+        recipientInstallationFingerprint:registryFingerprintFromHex(enrolled.installationFingerprint),
         relationshipId:body.relationshipId,installationId:body.installationId,
         devicePublicKeySpki:enrolled.installationSpki,
         invite:JSON.stringify(body.signedInvite),mode:body.mode.toUpperCase(),

@@ -254,12 +254,20 @@ export class EzeroFriendshipRelationship {
           return json({ error: "CALL_AUTH_SIGNATURE_INVALID" }, 400);
         }
         const used = (await this.ctx.storage.get("usedCalls") || []).filter(x => x.expiresAt > now);
-        if (used.some(x => x.callId === body.callId || x.nonce === body.nonce)) {
+        const inviteDigest = await sha256Hex(new TextEncoder().encode(canonical(body.signedInvite)));
+        const prior = used.find(x => x.callId === body.callId || x.nonce === body.nonce);
+        if (prior) {
+          if (prior.callId === body.callId && prior.nonce === body.nonce &&
+              prior.inviteDigest === inviteDigest) {
+            // Permit an exact retry after a transient enrollment/queue dependency failure.
+            // The recipient Queue still enforces one-time creation and replay protection.
+            return json({ authorized: true, relationshipId: record.relationshipId, idempotent: true });
+          }
           return json({ error: "CALL_REPLAY_REJECTED" }, 409);
         }
-        used.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt });
+        used.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt, inviteDigest });
         await this.ctx.storage.put("usedCalls", used.slice(-MAX_USED_CALLS));
-        return json({ authorized: true, relationshipId: record.relationshipId });
+        return json({ authorized: true, relationshipId: record.relationshipId, idempotent: false });
       } catch (error) {
         return json({ error: error?.message || "REGISTRY_FAILURE" }, errorStatus(error));
       }
