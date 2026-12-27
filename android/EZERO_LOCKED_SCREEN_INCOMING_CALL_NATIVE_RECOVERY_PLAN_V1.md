@@ -140,3 +140,58 @@ Each stage requires isolated tests and explicit review before deployment or devi
 - Real locked-screen call on TECNO Android 14: NOT VERIFIED.
 
 This document is a plan and evidence record only. It does not implement code, access secrets, deploy Workers, alter Render, install APKs, or change the a05 baseline.
+
+
+## 10. Fresh source audit — PR #338 head (2026-12-27)
+
+This section records a read-only inspection of the Android source on PR #338 head
+`8afc2acae3b13aaf53c3ab00e5125acafd5777dc`. It does not establish device delivery.
+
+### A. Answer-to-media handoff — BLOCKED
+
+- `MainActivity` is a native Android `Activity`; the inspected source contains no `WebView`, `loadUrl`, or `addJavascriptInterface` bridge.
+- The existing Answer path claims/retrieves the queued invitation and opens `MainActivity`.
+- The source explicitly reports that WebRTC handoff is not enabled in this staging build; it does not establish a connected media session.
+- The browser WebRTC sources inspected on the PR #262 branch expose browser-side peer-connection flows (`RTCPeerConnection`, offer/answer, remote-description and media-track operations). The inspected flow is a browser/manual-SDP lab plus a feature-flagged signaling pilot; no supported Android-native invocation contract was found.
+- Therefore do NOT simply call browser JavaScript from the Android receiver, create a second WebRTC engine, or mark Answer as connected. First specify and test a narrow, authenticated handoff contract to the existing media engine. If the only supported engine remains browser-hosted, determine how the native host can safely launch/resume the exact trusted call page and transfer a one-time invitation without exposing reusable secrets. If a native engine is proposed, prove protocol/media compatibility before implementation.
+
+### B. FCM / signing / gateway readiness — NOT CONFIGURED IN INSPECTED BRANCH
+
+- `android/app/google-services.json` was not found on the inspected PR #338 branch (GitHub contents lookup returned 404).
+- `android/app/build.gradle.kts` applies the Google Services plugin only when that file exists. Firebase Messaging is a dependency, but the dependency alone does not configure a Firebase app or prove token registration.
+- `ezeroAndroidEnrollmentWorkerEndpoint` and `ezeroAndroidCallGatewayEndpoint` Gradle properties default to empty strings when absent or invalid.
+- `ezeroCallWakePublicKeySpkiBase64` also defaults to empty. `IncomingCallWakeSignatureVerifier` fails closed when the pinned key is blank.
+- `AndroidPushTokenRegistrationV1` returns without registering when the endpoint is blank or Firebase has no initialized app.
+- These are safe fail-closed defaults, not evidence of an active push pipeline. Do not add credentials or keys to the repository to make tests pass.
+
+### C. What PR #338 does and does not prove
+
+- It improves notification posting, silent-channel/ringtone separation, lock-screen activity routing, and missed-notification retry behavior.
+- Its CI green status is source/build/test evidence only.
+- It does NOT prove Firebase app configuration, token registration, gateway reachability, signature-key provisioning, FCM device receipt, locked-screen notification/ringing, or Answer-to-WebRTC media.
+
+### D. Revised next-stage gates (READ-ONLY before code)
+
+1. **Installed-host identity gate:** recover the exact installed APK/source and record package ID, version, signing-certificate fingerprint and install provenance. Compare with `com.ezero.connect` in the current staging source and the previously recorded `com.ezero.connect.staging75`. No uninstall, update, or data reset.
+2. **Push-readiness gate:** verify (without exposing values) Firebase project/app configuration, initialized Firebase app, token registration path, gateway endpoint availability, pinned public-key presence, server signing-key counterpart, and sender configuration. Report each as PRESENT / ABSENT / UNKNOWN; never print secrets or tokens.
+3. **Call-contract gate:** trace one saved-friend call from caller action through server call record, signed wake payload, FCM sender, Android verification/claim, and existing media-engine invitation. Record exact identifiers and state transitions; no payload secrets.
+4. **Media-bridge design gate:** document the actual existing media-engine runtime, its callable API, identity/session binding, one-time invitation transfer, user-consent boundary, failure/timeout behavior and cancel semantics. Add contract tests before implementation. No second media engine and no SDP/private key in push.
+5. **Implementation gate:** only after gates 1–4 pass, propose a small isolated staging change with tests. Keep PR #338 separate; do not merge or deploy either PR as a side effect.
+
+### E. Updated evidence ledger
+
+| Item | Status at inspected source |
+|---|---|
+| Native incoming notification / ringtone code | SOURCE PRESENT; device behavior NOT VERIFIED |
+| Lock-screen activity and Answer/Reject controls | SOURCE PRESENT; device behavior NOT VERIFIED |
+| Firebase Messaging dependency | SOURCE PRESENT |
+| `google-services.json` on PR #338 branch | ABSENT |
+| Firebase initialized app / real FCM token | NOT VERIFIED |
+| Enrollment and call-gateway Gradle endpoints | EMPTY DEFAULT unless externally configured; actual build values UNKNOWN |
+| Wake public verification key | EMPTY DEFAULT unless externally configured; actual build value UNKNOWN |
+| Server signer / sender deployment and matching key | NOT VERIFIED |
+| Answer → existing WebRTC handoff | NOT IMPLEMENTED / SOURCE-CONFIRMED BLOCKER |
+| Native ↔ browser engine bridge | NOT FOUND in inspected MainActivity |
+| Real locked-screen ring / two-way media | NOT VERIFIED |
+
+This audit supersedes any assumption that the existing Android Answer action already connects to WebRTC. It does not invalidate the previously successful a05 foreground two-phone test.
