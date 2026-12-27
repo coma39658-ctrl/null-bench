@@ -123,7 +123,7 @@ export async function pruneExpiredIdentityInstallationBindingChallenges({ storag
   for (const [key, value] of entries) {
     if (typeof key !== "string" || !key.startsWith("binding-challenge:") ||
         !value || value.state !== "ISSUED" || !value.statement ||
-        typeof value.statement.expiresAt !== "string" || !/^\\d{13}$/.test(value.statement.expiresAt)) continue;
+        typeof value.statement.expiresAt !== "string" || !/^\d{13}$/.test(value.statement.expiresAt)) continue;
     if (Number(value.statement.expiresAt) <= now) {
       await storage.delete(key);
       deleted++;
