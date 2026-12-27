@@ -4,6 +4,9 @@
   "main": "src/call_recipient_gateway_v1.js",
   "compatibility_date": "2026-12-27",
   "workers_dev": true,
+  "vars": {
+    "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL": ""
+  },
   "durable_objects": {
     "bindings": [
       {
