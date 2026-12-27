@@ -66,6 +66,11 @@ test("identity approval QR rejects wrong installation, expired challenge and ove
     expectedInstallationId: installationId,
     expectedInstallationFingerprint: installationFingerprint, now: NOW + 30_000
   }), /BINDING_QR_STATEMENT_INVALID/);
+  assert.throws(() => decodeBindingIdentityApprovalQr(qr, { now: NOW }),
+    /BINDING_QR_EXPECTED_INSTALLATION_INVALID/);
+  assert.throws(() => decodeBindingIdentityApprovalQr(qr, {
+    expectedInstallationId: installationId, now: NOW
+  }), /BINDING_QR_EXPECTED_INSTALLATION_INVALID/);
   assert.throws(() => encodeBindingIdentityApprovalQr({
     statement: { ...statement, expiresAt: String(NOW + 60_001) },
     identitySignature, now: NOW
