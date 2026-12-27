@@ -64,6 +64,8 @@ internal class AndroidEnrollmentWorkerClientV1(baseUrl: String) {
             .put("device_proof", request.deviceProof)
             .put("root_approval", approval.rootApproval)
         val response = post("/v1/android/enrollment/complete", body)
+        val installationId = response.optString("installation_id")
+        require(isCanonicalInstallationId(installationId)) { "WORKER_INSTALLATION_ID_INVALID" }
         require(response.optBoolean("ok", false) &&
             response.optString("status") == "ENROLLED" &&
             response.optString("device_fp") == verified.deviceFingerprint &&
@@ -115,6 +117,14 @@ internal class AndroidEnrollmentWorkerClientV1(baseUrl: String) {
     }
 
     companion object {
+        internal fun isCanonicalInstallationId(value: String): Boolean {
+            if (!value.matches(Regex("^[A-Za-z0-9_-]{32}$"))) return false
+            return try {
+                val decoded = Base64.getUrlDecoder().decode(value)
+                decoded.size == 24 && Base64.getUrlEncoder().withoutPadding().encodeToString(decoded) == value
+            } catch (_: IllegalArgumentException) { false }
+        }
+
         fun encodeSignedRequest(
             identity: AndroidEnrollmentKeyStore.PublicIdentity,
             challenge: AndroidEnrollmentProtocolV1.Challenge,

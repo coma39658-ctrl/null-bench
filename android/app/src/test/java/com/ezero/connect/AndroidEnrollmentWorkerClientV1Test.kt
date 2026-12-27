@@ -72,6 +72,14 @@ class AndroidEnrollmentWorkerClientV1Test {
         }
     }
 
+    @Test fun acceptsOnlyCanonicalServerGeneratedInstallationIds() {
+        val valid = b64(ByteArray(24) { it.toByte() })
+        assertEquals(true, AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId(valid))
+        assertEquals(false, AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId("device_fp_" + "a".repeat(22)))
+        assertEquals(false, AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId(valid.dropLast(1)))
+        assertEquals(false, AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId(valid + "="))
+    }
+
     @Test fun endpointMustBeHttpsWorkersDevOriginOnly() {
         assertThrows(Exception::class.java) { AndroidEnrollmentWorkerClientV1("http://example.workers.dev") }
         assertThrows(Exception::class.java) { AndroidEnrollmentWorkerClientV1("https://attacker.example") }

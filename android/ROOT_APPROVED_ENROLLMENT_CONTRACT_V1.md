@@ -1,6 +1,6 @@
 # E-ZERO Android root-approved enrollment — contract v1
 
-Status: isolated staging contract and cryptographic tests only. No endpoint, storage, Firebase registration, FCM sender, or Worker deployment is active.
+Status: isolated staging contract and cryptographic tests. An isolated, non-deployed Worker candidate now issues and stores a server-generated opaque installation ID after successful enrollment. No active public route, private Registry lookup, Firebase sender, FCM dispatch, or Worker deployment is enabled.
 
 ## Security boundary
 
@@ -54,10 +54,13 @@ Both signatures use ECDSA P-256 / SHA-256 with fixed-width 64-byte IEEE-P1363 en
 - Challenge is one-use, short-lived, bound to exact device key, and consumed atomically with enrollment.
 - Reject replay, expiry, wrong key, wrong root, wrong audience, malformed/oversized payloads.
 - Store FCM token only after enrollment; never log or return it.
+- After successful Root-approved enrollment, generate a unique 24-byte cryptographically random opaque installation ID, encode as canonical unpadded base64url (32 characters), and store it atomically alongside the enrolled device record.
+- Return that server-issued installation ID only in the successful enrollment response. Android validates the exact canonical 24-byte encoding and persists it in app-private enrollment preferences. Never derive it from or substitute it for `device_fp`.
+- Do not regenerate the installation ID on FCM token refresh or app restart; revocation leaves the identifier tombstoned and re-enrollment must not reuse it.
 - Token refresh requires Android-key proof and active root approval.
 - Root revocation atomically disables token refresh and push delivery.
 - Never include private keys, FCM tokens, caller aliases, invite URLs, SDP, messages, photos, or media in logs/push payloads.
 
 ## Release gates
 
-This contract is not a live API. Next implementation must be an isolated Worker candidate with persistent replay-safe storage and tests; only after review may a separately authorized staging deployment be considered. Firebase secrets, public site, production Worker, QR identity, friend list, and WebRTC baseline remain untouched.
+This contract is not a live API. The installation-ID issuance/persistence path is implemented only in the isolated Worker candidate and Android client; it still needs full CI validation and later private Registry lookup integration. Next implementation must add the private installation lookup and coordinated QR handoff tests; only after review may a separately authorized staging deployment be considered. Firebase secrets, public site, production Worker, QR identity, friend list, and WebRTC baseline remain untouched.
