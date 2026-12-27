@@ -1,3 +1,4 @@
+import { handleCallerCancellation } from "./call_cancellation_caller_gateway_v1.js";
 /* E-ZERO isolated WebRTC signaling pilot — NO media/chat storage.
  * Cloudflare Workers + one hibernatable Durable Object per random room.
  * Not deployed by committing code. Explicit live authorization is required.
@@ -36,6 +37,7 @@ export default {
   async fetch(request, env) {
     const u = new URL(request.url);
     const headers = {"Cache-Control":"no-store","X-Content-Type-Options":"nosniff"};
+    if (u.pathname === "/v1/calls/cancel") return handleCallerCancellation(request, env);
     if(request.method === "GET" && u.pathname === "/v1/health") {
       return new Response(json({status:"ok",version:"0.1",purpose:"signaling-only"}),
         {status:200,headers:{...headers,"Content-Type":"application/json"}});
