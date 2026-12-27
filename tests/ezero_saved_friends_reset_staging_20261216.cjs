@@ -98,7 +98,7 @@ function seed(storage){
   const storage=new MemoryStorage();seed(storage);
   const before=[storage.getItem(FRIENDS),storage.getItem(LEGACY)];
   storage.failRead=true;
-  const result=load(storage).api.reset(storage);
+  const result=await load(storage).api.reset(storage);
   assert.equal(result.ok,false,"Blocked storage read fails closed");
   storage.failRead=false;
   assert.deepEqual([storage.getItem(FRIENDS),storage.getItem(LEGACY)],before,
@@ -117,7 +117,7 @@ function seed(storage){
 {
   const storage=new MemoryStorage();seed(storage);
   const app=load(storage,false);
-  app.click();
+  await app.click();
   assert.equal(storage.getItem(FRIENDS)!==null,true,"Cancel preserves saved friends");
   assert.equal(storage.getItem(LEGACY)!==null,true,"Cancel preserves legacy saved contacts");
   assert.equal(app.reloads(),0,"Cancel does not reload");
