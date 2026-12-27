@@ -30,8 +30,8 @@ android {
         versionCode = 1
         versionName = "0.1.0-staging"
         buildConfigField("String", "ANDROID_ENROLLMENT_WORKER_ENDPOINT", "\"${configuredEnrollmentWorkerEndpoint}\"")
-        buildConfigField("String", "ANDROID_CALL_GATEWAY_ENDPOINT", "\\"${configuredCallGatewayEndpoint}\\"")
-        buildConfigField("String", "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64", "\\"${configuredCallWakePublicKey}\\"")
+        buildConfigField("String", "ANDROID_CALL_GATEWAY_ENDPOINT", "\"${configuredCallGatewayEndpoint}\"")
+        buildConfigField("String", "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64", "\"${configuredCallWakePublicKey}\"")
     }
 
     compileOptions {
