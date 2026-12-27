@@ -1,0 +1,16 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-android-enrollment-private-registry-v1",
+  "main": "src/android_enrollment_private_registry_v1.js",
+  "compatibility_date": "2026-12-27",
+  "workers_dev": false,
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "ENROLLMENT",
+        "class_name": "AndroidEnrollmentRegistry",
+        "script_name": "ezero-android-enrollment-candidate-v1"
+      }
+    ]
+  }
+}
