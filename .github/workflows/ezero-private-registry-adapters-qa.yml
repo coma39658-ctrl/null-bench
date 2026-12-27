@@ -4,12 +4,15 @@ on:
   push:
     branches:
       - ezero-registry-adapters-staging-20261227
+      - ezero-offline-call-fcm-integration-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
       - "signaling/cloudflare/src/android_enrollment_private_registry_v1.js"
       - "signaling/cloudflare/wrangler.android-enrollment-private-registry-v1.jsonc"
       - "signaling/cloudflare/src/android_enrollment_registry_read_v1.mjs"
+      - "signaling/cloudflare/src/android_enrollment_push_token_read_v1.mjs"
+      - "tests/ezero_android_enrollment_push_token_read_v1.test.mjs"
       - "signaling/cloudflare/src/identity_installation_binding_state_v1.mjs"
       - "signaling/cloudflare/src/identity_installation_binding_private_worker_v1.js"
       - "signaling/cloudflare/wrangler.identity-installation-binding-private-v1.jsonc"
@@ -37,6 +40,8 @@ jobs:
         run: node --test tests/ezero_friendship_registry_binding_resolve_v1.test.mjs
       - name: Test Android enrollment Registry adapter
         run: node --test tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs
+      - name: Test private Android FCM token resolver
+        run: node --test tests/ezero_android_enrollment_push_token_read_v1.test.mjs
       - name: Test route-less Enrollment Registry Service Binding
         run: node --test tests/ezero_android_enrollment_private_service_binding_v1.test.mjs
       - name: Test combined identity-installation binding state machine

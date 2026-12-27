@@ -19,8 +19,8 @@ function env(calls=[]) {
     }
   };
 }
-function request(payload=body,headers={}) {
-  return new Request("https://private.internal/internal/v1/installations/resolve",{
+function request(payload=body,headers={},path="/internal/v1/installations/resolve") {
+  return new Request("https://private.internal"+path,{
     method:"POST",headers:{"Content-Type":"application/json","X-EZERO-Registry-Internal":callerSecret,...headers},
     body:JSON.stringify(payload)
   });
@@ -44,5 +44,15 @@ test("private Worker rejects public-origin, wrong-secret and malformed requests"
   assert.equal(response.status,400);
   response=await PrivateWorker.fetch(request(),{});
   assert.equal(response.status,403);
+});
+test("private Worker forwards push-token resolution only over the authenticated private DO hop",async()=>{
+  const calls=[];
+  const pushBody={protocol:"EZERO-ANDROID-PUSH-TOKEN-RESOLVE-1",installationId,installationFingerprint:fingerprint};
+  const response=await PrivateWorker.fetch(request(pushBody,{},"/internal/v1/installations/push-token/resolve"),env(calls));
+  assert.equal(response.status,200);
+  assert.equal(calls.length,2);
+  assert.equal(calls[1].url,"https://enrollment.internal/internal/v1/installations/push-token/resolve");
+  assert.equal(calls[1].headers["X-EZERO-Enrollment-Internal"],backendSecret);
+  assert.deepEqual(calls[1].body,pushBody);
 });
 console.log("EZERO_ANDROID_ENROLLMENT_PRIVATE_SERVICE_BINDING_V1_PASS");

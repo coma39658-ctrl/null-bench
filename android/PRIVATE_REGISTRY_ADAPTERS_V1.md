@@ -32,6 +32,21 @@ Private Service Binding request:
 
 The private Worker validates the caller secret and request, then uses its cross-Worker Durable Object binding to call the enrollment DO internal method. The DO resolves the opaque installation ID through the stored index, checks the exact device record and active state, recomputes the device SPKI fingerprint, checks the active Root record, and recomputes the Root SPKI fingerprint. It returns only active state, Root fingerprint, installation identifiers, and the enrolled installation SPKI. It never returns the FCM token or encrypted token record.
 
+## Private FCM token resolution prerequisite
+
+Staging-only private Service Binding request:
+- Method: POST
+- Path: `/internal/v1/installations/push-token/resolve`
+- Required header: `X-EZERO-Registry-Internal`
+- Exact body keys: `protocol`, `installationId`, `installationFingerprint`
+- Protocol: `EZERO-ANDROID-PUSH-TOKEN-RESOLVE-1`
+
+The private Enrollment adapter forwards this request directly to the Enrollment Durable Object using the separate `ENROLLMENT_INTERNAL_ACCESS_SECRET`. The Durable Object reads the installation index, active device, active Root, and encrypted push-token record in one `transactionSync` snapshot. It recomputes the device and Root SPKI fingerprints, checks token expiry and active state, decrypts AES-GCM using the existing `TOKEN_ENCRYPTION_KEY_BASE64URL` secret and device-fingerprint-bound associated data, then verifies the stored SHA-256 token digest. It returns the token only to the authenticated private Service Binding caller. No browser/public route is added and token values must never be logged.
+
+The encryption key remains provisioned only on the Enrollment candidate Worker/Durable Object, not in the private adapter or Android app. Missing keys, revoked installations/Roots, expired tokens, corrupt ciphertext, or digest mismatch fail closed.
+
+This resolver is a prerequisite for the later offline-call delivery orchestrator. It does **not** yet create a pending call, dispatch FCM, provide automatic retry, or prove Android wake/ringing.
+
 ## Private Binding coordinator
 
 Worker config: `signaling/cloudflare/wrangler.identity-installation-binding-private-v1.jsonc`
