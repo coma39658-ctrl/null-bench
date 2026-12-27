@@ -48,3 +48,30 @@ test("proof returns only public identifiers, statement hash and signature", () =
   assert.match(source, /signature:toB64\(signature\)/);
   assert.doesNotMatch(source, /privateKey\s*:\s*savedIdentity/);
 });
+
+const trustSource = fs.readFileSync(
+  path.join(__dirname, "..", "js", "ezero_connect_trust_v1.js"),
+  "utf8"
+);
+
+test("V2 signer requires explicit live user gesture and strict short-lived statement", () => {
+  assert.match(trustSource, /async function signLegacyCrossCertificationStatement/);
+  assert.match(trustSource, /consentGranted !== true \|\| !navigator\.userActivation\?\.isActive/);
+  assert.match(trustSource, /E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1/);
+  assert.match(trustSource, /CROSS_CERTIFICATION_LOCAL_V2_IDENTITY_MISMATCH/);
+  assert.match(trustSource, /CROSS_CERTIFICATION_V2_TRUSTED_PEER_MISMATCH/);
+});
+
+test("V2 signer checks the same saved trusted relationship and exposes only proof metadata", () => {
+  assert.match(trustSource, /getTrustedPeerForCall\(remote\.v2Fingerprint\)/);
+  assert.match(trustSource, /trusted\.relationshipId !== statement\.relationshipId/);
+  assert.match(trustSource, /signerLegacyFingerprint: local\.legacyFingerprint/);
+  assert.match(trustSource, /signerV2Fingerprint: identity\.fingerprint/);
+  assert.match(trustSource, /statementHash,/);
+  assert.match(trustSource, /signature\s*$/m);
+});
+
+test("both signers use deterministic sorted-key canonicalization", () => {
+  assert.match(source, /const canonical=stableCanonical\(canonicalValue\)/);
+  assert.match(trustSource, /stableCanonical\(statement\)/);
+});
