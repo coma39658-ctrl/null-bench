@@ -6,6 +6,7 @@ on:
       - ezero-registry-adapters-staging-20261227
       - ezero-offline-call-fcm-integration-staging-20261227
       - ezero-offline-call-queue-fcm-coordinator-staging-20261227
+      - ezero-android-call-claim-missed-sync-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -14,6 +15,18 @@ on:
       - "signaling/cloudflare/src/android_enrollment_registry_read_v1.mjs"
       - "signaling/cloudflare/src/android_enrollment_push_token_read_v1.mjs"
       - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/src/call_recipient_gateway_v1.js"
+      - "signaling/cloudflare/wrangler.call-recipient-gateway-v1.jsonc"
+      - "tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs"
+      - "tests/ezero_android_call_recipient_gateway_v1.test.mjs"
+      - "android/ANDROID_CALL_RECIPIENT_GATEWAY_V1.md"
+      - "android/app/src/main/java/com/ezero/connect/AndroidCallQueueClientV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
+      - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallWakeSignatureVerifier.kt"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "android/app/build.gradle.kts"
       - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"
       - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
       - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
@@ -51,6 +64,10 @@ jobs:
         run: node --test tests/ezero_android_enrollment_push_token_read_v1.test.mjs
       - name: Test private call delivery coordinator
         run: node --test tests/ezero_private_call_delivery_coordinator_v1.test.mjs
+      - name: Test authenticated Queue claim, reject and missed-call sync
+        run: node --test tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs
+      - name: Test Android call recipient gateway
+        run: node --test tests/ezero_android_call_recipient_gateway_v1.test.mjs
       - name: Test route-less Enrollment Registry Service Binding
         run: node --test tests/ezero_android_enrollment_private_service_binding_v1.test.mjs
       - name: Test combined identity-installation binding state machine
@@ -64,4 +81,5 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-private-registry-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-private-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.call-delivery-private-v1.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config wrangler.call-recipient-gateway-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config ../ezero-friendship-registry-v1/wrangler.jsonc
