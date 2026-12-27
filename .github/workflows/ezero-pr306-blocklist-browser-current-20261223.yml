@@ -41,6 +41,7 @@ jobs:
       - name: Check JavaScript syntax
         run: |
           node --check js/ezero_saved_friend_storage_lock_v1.js
+          node --check js/ezero_saved_friends_reset_staging_v0_1.js
           node --check js/ezero_friend_blocklist_v0_1.js
           node --check js/ezero_saved_friend_stage_people_v0_1.js
           node --check js/ezero_permanent_identity_qr_staging_20261118.js
@@ -49,12 +50,16 @@ jobs:
           node --check js/ezero_trusted_friends_controls_candidate_v0_1.js
           node --check js/ezero_contact_first_call_dock_v0_1.js
           node --check tests/test_ezero_pr306_blocklist_cross_tab_browser_20261223.cjs
+          node --check tests/ezero_saved_friends_reset_staging_20261216.cjs
 
       - name: Build isolated static staging bundle (no deploy)
         run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
 
       - name: Verify existing saved-friend static contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
+
+      - name: Run saved-friend reset scope rollback and lock-race contract
+        run: node tests/ezero_saved_friends_reset_staging_20261216.cjs
 
       - name: Run real Chromium cross-tab and storage-failure tests
         run: node tests/test_ezero_pr306_blocklist_cross_tab_browser_20261223.cjs
