@@ -195,3 +195,46 @@ This section records a read-only inspection of the Android source on PR #338 hea
 | Real locked-screen ring / two-way media | NOT VERIFIED |
 
 This audit supersedes any assumption that the existing Android Answer action already connects to WebRTC. It does not invalidate the previously successful a05 foreground two-phone test.
+
+
+## 11. Installed Android Host recovery audit — repository evidence (2026-12-27)
+
+### A. APK / source provenance
+
+- A recursive tree audit of the PR #338 branch found no `.apk`, `.aab`, ZIP, TAR, or other Android binary/source archive in this repository.
+- The repository contains a newer Android source scaffold under `android/app/`; this does not prove it is the same artifact already installed on the user's phone.
+- The previously recorded installed package is `com.ezero.connect.staging75`. The current scaffold's Gradle `applicationId` and namespace are `com.ezero.connect`, versionCode `1`, versionName `0.1.0-staging`.
+- Therefore package identity differs. Signing certificate, installed version, install source, and data compatibility are UNKNOWN. Do not install, update, uninstall, or migrate this scaffold over the existing phone app until the installed APK identity is independently captured and compared.
+
+### B. Telecom implementation
+
+- `AndroidTelecomRegistration.kt` calls `CallsManager.registerAppWithTelecom(...)` and explicitly documents that registration alone does not create or answer calls.
+- The inspected Android source tree contains no custom `ConnectionService` implementation or incoming `Connection` lifecycle. Telecom registration is therefore capability registration only, not proof of an active ringing Telecom call.
+- `MainActivity.showPendingCall()` displays the explicit status that WebRTC handoff is not enabled, even when a signed invitation has been retrieved.
+
+### C. Push setup documentation agrees with code audit
+
+- `android/README.md` states FCM project configuration is absent and push delivery is NOT active.
+- `android/FCM_TOKEN_REGISTRATION_V1.md` states the token-registration client is staging-only, not connected to Firebase; no sender/service-account credential or `google-services.json` is provisioned, and no physical-device registration test has occurred.
+- `AndroidPushTokenRegistrationV1` returns without work when the enrollment endpoint is blank or Firebase has no initialized app. This is fail-closed behavior.
+- The FCM wake interoperability document is a specification, not evidence of a deployed sender.
+
+### D. Recovery gate result
+
+| Required item | Result |
+|---|---|
+| APK or archive recovered from repository | ABSENT |
+| Current scaffold package ID | `com.ezero.connect` |
+| Previously recorded installed package | `com.ezero.connect.staging75` |
+| Package match | FAIL — different IDs |
+| Installed version / signing certificate | UNKNOWN |
+| Existing source has Telecom capability registration | SOURCE PRESENT |
+| Custom ConnectionService / active incoming Connection | NOT FOUND |
+| FCM config and active token registration | ABSENT / NOT ACTIVE per repository documentation |
+| WebRTC Answer handoff | NOT IMPLEMENTED |
+
+### E. Only remaining artifact needed for exact installed-host identity
+
+To complete the identity comparison without touching the phone's installed app, the exact installed APK or original Android Studio source archive for package `com.ezero.connect.staging75` is required. If the user can attach that APK/source ZIP, inspect its manifest, version, signing-certificate fingerprint, and source/build provenance read-only. Do not request passwords, private signing keys, Firebase service-account JSON, FCM tokens, or other secrets.
+
+Until that artifact is available, the existing installed Host must be treated as a separate, unrecovered application; the current `com.ezero.connect` scaffold must not be assumed compatible.
