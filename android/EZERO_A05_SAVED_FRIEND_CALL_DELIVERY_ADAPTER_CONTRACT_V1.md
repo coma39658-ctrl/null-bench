@@ -140,3 +140,34 @@ Therefore the accurate status is: a server-generated, mutually authenticated `re
 ## 8. Current status
 
 This document records the adapter boundary and its blockers. It intentionally adds no runtime code. The next implementation unit is a small, test-first a05 signaling callback plus a signed-envelope builder, but only after the saved-friend relationship schema and identity-key continuity are confirmed from source. The callback must never expose room secrets outside the one-time pending-call flow.
+
+
+## 5.3 Legacy-to-V2 identity compatibility: additive cross-certification only
+
+A further source trace confirms that the two browser identity systems are independent key stores, not just different fingerprint formatting:
+
+- The legacy a05 key is stored in IndexedDB database `ezero_secure_connect_device_identity_staging_v0_1`, object store `device`, key `current`. Its public API is `EZERO_DEVICE_IDENTITY_STORE.read/save/forget`.
+- The legacy call engine loads that key when present and uses it to sign its existing SDP envelope. The saved-friend flow explicitly persists that key only after the user clicks Save Friend while the verified WebRTC peer is connected.
+- The V2 identity module stores a different CryptoKey record in database `ezero-connect-device-identity`, object store `device-keys`, key `primary-device`. The V2 Trusted Contacts module reads this identity through `EZERO_CONNECT_IDENTITY`.
+- The legacy saved-friend fingerprint is lowercase hexadecimal SHA-256; V2 fingerprints are uppercase colon-separated bytes. Formatting can be normalized for comparison, but matching format alone does not prove the public keys are the same.
+- No source path migrates, aliases, or proves equivalence between these two non-extractable private keys. Do not copy, export, overwrite, or silently substitute either key.
+
+A safe compatibility candidate is an additive, explicit, two-device cross-certification ceremony, not an automatic import:
+
+1. Each device first confirms that the legacy friend record exists and that the currently stored legacy public key still matches the peer fingerprint from the existing saved-friend record. If this check fails or the legacy key is absent, stop without changing anything.
+2. Each user separately opts in to create/use a V2 identity. No existing legacy key or saved friend is deleted or replaced.
+3. Over the already authenticated a05 peer session, each device exchanges a short-lived, nonce-bound cross-certification statement containing both public-key fingerprints, the intended peer fingerprint, protocol/version, and expiry.
+4. Each device signs the same canonical statement with both its legacy a05 identity key and its V2 identity key. The peer verifies the legacy signature against the already-saved legacy fingerprint and verifies the V2 signature against the V2 public key in the mutually authenticated V2 handshake.
+5. Both sides explicitly approve the exact pair. The server independently verifies both sides' proofs, derives the new relationship ID from the V2 transcript, and records an additive mapping from the legacy peer fingerprint to that relationship ID. The client must never choose or fabricate the server relationship ID.
+6. The adapter stores only a separate mapping/status record. It must not rewrite the old localStorage friend entry, old identity database, old QR identity, block state, or saved-friend order. Unlink/revoke disables the mapping without deleting the legacy friend.
+7. Outgoing delivery is enabled only when the server relationship is ACTIVE, the cross-certification is valid and current, the Android installation binding is ACTIVE, and the saved friend is not blocked/revoked on either side.
+
+This cross-certification is a proposed protocol, not an implemented feature. The current a05 WebRTC DataChannel can be considered only as a transport for the ceremony; transport presence alone is not proof. The ceremony still needs canonical payload/version definitions, replay protection, server storage/API contracts, dual-key signature tests, block/revoke semantics, and a two-phone staging QA plan. No code or runtime behavior is authorized by this design note.
+
+## 5.4 Explicit stop conditions
+
+- If either phone cannot prove possession of the legacy key corresponding to the already-saved friend fingerprint, do not link that friend automatically.
+- If either side lacks consent, if either signature is missing/invalid, or if the peer key differs, abort the link and leave both legacy friend records untouched.
+- If the two devices cannot reach the exact same canonical statement and server-derived relationship ID, do not create a partial ACTIVE relationship.
+- A local mapping or V2 `TRUSTED` status must never be treated as server Registry `ACTIVE`.
+- No bulk migration, all-friends reset, key rotation, storage clearing, or replacement of the a05 friend UI is part of this work.
