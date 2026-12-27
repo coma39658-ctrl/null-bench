@@ -1,0 +1,32 @@
+name: E-ZERO Cloudflare Identity Staging Deployment Guardrails QA
+
+on:
+  push:
+    branches:
+      - ezero-cloudflare-staging-deploy-guardrails-20261227
+    paths:
+      - ".github/workflows/ezero-cloudflare-identity-staging-deploy.yml"
+      - ".github/workflows/ezero-cloudflare-identity-staging-deploy-qa.yml"
+      - "tests/ezero_cloudflare_identity_staging_deploy_workflow_contract_v1.test.mjs"
+      - "android/CLOUDFLARE_IDENTITY_STAGING_DEPLOYMENT_V1.md"
+  pull_request:
+    paths:
+      - ".github/workflows/ezero-cloudflare-identity-staging-deploy.yml"
+      - ".github/workflows/ezero-cloudflare-identity-staging-deploy-qa.yml"
+      - "tests/ezero_cloudflare_identity_staging_deploy_workflow_contract_v1.test.mjs"
+      - "android/CLOUDFLARE_IDENTITY_STAGING_DEPLOYMENT_V1.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deployment-guardrails:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test manual-only deployment gates, secret mapping, dependency order and verification
+        run: node --test tests/ezero_cloudflare_identity_staging_deploy_workflow_contract_v1.test.mjs
