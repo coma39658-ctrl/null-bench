@@ -121,10 +121,10 @@ test("Registry rejects a statement bound to a different origin", async () => {
 });
 
 
-async function sendPublic(f, payload, origin = f.body.statement.origin, method = "POST") {
+async function sendPublic(f, payload, origin = f.body.statement.origin, method = "POST", path = "/v1/relationships/cross-certify") {
   const headers = { "Content-Type": "application/json" };
   if (origin !== undefined && origin !== null) headers.Origin = origin;
-  const request = new Request("https://registry.example.test/v1/relationships/cross-certify", {
+  const request = new Request("https://registry.example.test" + path, {
     method, headers, ...(method === "POST" ? { body: JSON.stringify(payload) } : {})
   });
   const env = {
@@ -165,4 +165,132 @@ test("Public Registry route rejects non-POST requests", async () => {
   const response = await sendPublic(f, f.body, f.body.statement.origin, "GET");
   assert.equal(response.status, 403);
   assert.equal(f.storage.value.legacyBinding, undefined);
+});
+
+async function makeRevocation(f, signerIndex = 0) {
+  const identity = f.identities[signerIndex];
+  const statement = {
+    protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOCATION-1",
+    version: 1,
+    origin: f.body.statement.origin,
+    relationshipId: f.body.relationshipId,
+    legacyBindingStatementHash: f.storage.value.legacyBinding.statementHash,
+    revocationId: "c".repeat(32),
+    nonce: "d".repeat(32),
+    issuedAt: Date.now(),
+    expiresAt: Date.now() + 60_000,
+    revokerV2Fingerprint: identity.v2Fingerprint
+  };
+  return {
+    protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REVOKE-1",
+    relationshipId: f.body.relationshipId,
+    statement,
+    signature: await sign(identity.v2Pair, statement)
+  };
+}
+async function activateBinding(f) {
+  const response = await f.send(f.body);
+  assert.equal(response.status, 200);
+  return f.storage.value.legacyBinding;
+}
+
+test("Either participant can unilaterally revoke the additive binding", async () => {
+  for (const signerIndex of [0, 1]) {
+    const f = await fixture();
+    const original = await activateBinding(f);
+    const revoke = await makeRevocation(f, signerIndex);
+    const response = await f.sendPath(revoke, "/cross-certify/revoke");
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.status, "REVOKED");
+    assert.equal(result.idempotent, false);
+    assert.equal(f.storage.value.status, "ACTIVE");
+    assert.equal(f.storage.value.legacyBinding.status, "REVOKED");
+    assert.equal(f.storage.value.legacyBinding.statementHash, original.statementHash);
+    assert.deepEqual(f.storage.value.legacyBinding.participants, original.participants);
+    assert.equal(f.storage.value.legacyBinding.revocation.signerV2Fingerprint,
+      f.identities[signerIndex].v2Fingerprint);
+  }
+});
+
+test("Exact revocation retry is idempotent and retains the same tombstone", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f, 1);
+  const first = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(first.status, 200);
+  const tombstone = structuredClone(f.storage.value.legacyBinding);
+  const second = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(second.status, 200);
+  assert.equal((await second.json()).idempotent, true);
+  assert.deepEqual(f.storage.value.legacyBinding, tombstone);
+});
+
+test("Revocation rejects an invalid V2 signature without mutating the ACTIVE binding", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f);
+  revoke.signature = revoke.signature.replace(/^./, revoke.signature[0] === "A" ? "B" : "A");
+  const before = structuredClone(f.storage.value.legacyBinding);
+  const response = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(response.status, 400);
+  assert.deepEqual(f.storage.value.legacyBinding, before);
+});
+
+test("Revocation rejects a signer that is not a stored participant", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const outsider = await makeIdentity();
+  const revoke = await makeRevocation(f);
+  revoke.statement.revokerV2Fingerprint = outsider.v2Fingerprint;
+  revoke.signature = await sign(outsider.v2Pair, revoke.statement);
+  const response = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(response.status, 400);
+  assert.equal(f.storage.value.legacyBinding.status, "ACTIVE");
+});
+
+test("A different revocation cannot overwrite an existing REVOKED tombstone", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const first = await makeRevocation(f, 0);
+  assert.equal((await f.sendPath(first, "/cross-certify/revoke")).status, 200);
+  const second = await makeRevocation(f, 1);
+  second.statement.revocationId = "e".repeat(32);
+  second.statement.nonce = "f".repeat(32);
+  second.signature = await sign(f.identities[1].v2Pair, second.statement);
+  const response = await f.sendPath(second, "/cross-certify/revoke");
+  assert.equal(response.status, 409);
+  assert.equal(f.storage.value.legacyBinding.revocation.revocationId, first.statement.revocationId);
+});
+
+test("Public revocation route accepts the exact configured Origin", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f);
+  const response = await sendPublic(f, revoke, f.body.statement.origin, "POST",
+    "/v1/relationships/cross-certify/revoke");
+  assert.equal(response.status, 200);
+  assert.equal(f.storage.value.legacyBinding.status, "REVOKED");
+});
+
+test("Public revocation route rejects a missing or different Origin", async () => {
+  for (const origin of [null, "https://attacker.example.test"]) {
+    const f = await fixture();
+    await activateBinding(f);
+    const revoke = await makeRevocation(f);
+    const response = await sendPublic(f, revoke, origin, "POST",
+      "/v1/relationships/cross-certify/revoke");
+    assert.equal(response.status, 403);
+    assert.equal(f.storage.value.legacyBinding.status, "ACTIVE");
+  }
+});
+
+test("Public revocation route rejects non-POST requests", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f);
+  const response = await sendPublic(f, revoke, f.body.statement.origin, "GET",
+    "/v1/relationships/cross-certify/revoke");
+  assert.equal(response.status, 403);
+  assert.equal(f.storage.value.legacyBinding.status, "ACTIVE");
 });
