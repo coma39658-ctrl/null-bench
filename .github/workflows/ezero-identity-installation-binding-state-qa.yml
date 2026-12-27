@@ -11,6 +11,7 @@ on:
       - "tests/ezero_identity_installation_binding_v1.test.mjs"
       - "tests/ezero_identity_installation_binding_qr_v1.test.mjs"
       - "android/IDENTITY_INSTALLATION_BINDING_SERVER_STATE_V1.md"
+      - ".github/workflows/ezero-identity-installation-binding-state-qa.yml"
   push:
     branches:
       - ezero-identity-binding-server-state-staging-20261227
