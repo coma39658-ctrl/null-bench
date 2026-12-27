@@ -31,6 +31,10 @@
     {
       "binding": "CALL_DELIVERY_COORDINATOR",
       "service": "ezero-call-delivery-private-v1"
+    },
+    {
+      "binding": "IDENTITY_INSTALLATION_BINDING",
+      "service": "ezero-identity-installation-binding-private-v1"
     }
   ]
 }
