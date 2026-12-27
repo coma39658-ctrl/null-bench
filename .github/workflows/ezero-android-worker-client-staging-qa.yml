@@ -32,6 +32,19 @@ on:
       - "android/app/src/main/java/com/ezero/connect/AndroidRootTrustPinV1.kt"
       - "android/app/src/test/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1Test.kt"
       - "android/app/build.gradle.kts"
+      - "signaling/cloudflare/src/worker.js"
+      - "signaling/cloudflare/src/call_pending_caller_gateway_v1.js"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - "signaling/cloudflare/src/call_recipient_gateway_v1.js"
+      - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/wrangler.jsonc"
+      - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
+      - "signaling/cloudflare/wrangler.call-recipient-gateway-v1.jsonc"
+      - "tests/ezero_locked_screen_call_staging_config_contract_v1.mjs"
+      - "tests/ezero_android_call_recipient_gateway_v1.test.mjs"
+      - "tests/ezero_call_pending_caller_gateway_v1.test.mjs"
+      - "tests/ezero_fcm_call_cancel_sender_v1.test.mjs"
       - ".github/workflows/ezero-android-worker-client-staging-qa.yml"
   push:
     branches:
@@ -59,6 +72,19 @@ on:
       - "android/app/src/test/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1Test.kt"
       - "android/app/build.gradle.kts"
       - ".github/workflows/ezero-android-worker-client-staging-qa.yml"
+      - "signaling/cloudflare/src/worker.js"
+      - "signaling/cloudflare/src/call_pending_caller_gateway_v1.js"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - "signaling/cloudflare/src/call_recipient_gateway_v1.js"
+      - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/wrangler.jsonc"
+      - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
+      - "signaling/cloudflare/wrangler.call-recipient-gateway-v1.jsonc"
+      - "tests/ezero_locked_screen_call_staging_config_contract_v1.mjs"
+      - "tests/ezero_android_call_recipient_gateway_v1.test.mjs"
+      - "tests/ezero_call_pending_caller_gateway_v1.test.mjs"
+      - "tests/ezero_fcm_call_cancel_sender_v1.test.mjs"
 
 permissions:
   contents: read
@@ -75,9 +101,69 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Verify locked-screen call Worker contracts
+        run: |
+          node --test \
+            tests/ezero_locked_screen_call_staging_config_contract_v1.mjs \
+            tests/ezero_android_call_recipient_gateway_v1.test.mjs \
+            tests/ezero_call_pending_caller_gateway_v1.test.mjs \
+            tests/ezero_fcm_call_cancel_sender_v1.test.mjs
       - name: Verify Android Worker client unit tests
         run: gradle -p android :app:testDebugUnitTest
-      - name: Assemble staging APK without deployment
-        run: gradle -p android :app:assembleDebug
+      - name: Restore and validate complete staging incoming-call configuration
+        env:
+          STAGING_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.STAGING_GOOGLE_SERVICES_JSON_BASE64 }}
+          STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT: ${{ secrets.STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT }}
+          STAGING_ANDROID_CALL_GATEWAY_ENDPOINT: ${{ secrets.STAGING_ANDROID_CALL_GATEWAY_ENDPOINT }}
+          STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL: ${{ secrets.STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL }}
+        run: |
+          set -euo pipefail
+          missing=()
+          for name in STAGING_GOOGLE_SERVICES_JSON_BASE64 STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT STAGING_ANDROID_CALL_GATEWAY_ENDPOINT STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL; do
+            if [ -z "${!name}" ]; then
+              missing+=("${name}")
+            fi
+          done
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error::Missing required staging incoming-call configuration: %s. No FCM-ready APK will be assembled.\n' "${missing[*]}"
+            exit 1
+          fi
+          for name in STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT STAGING_ANDROID_CALL_GATEWAY_ENDPOINT; do
+            if ! [[ "${!name}" =~ ^https://[a-z0-9-]+\.[a-z0-9-]+\.workers\.dev$ ]]; then
+              echo "::error::${name} must be an exact HTTPS workers.dev origin."
+              exit 1
+            fi
+          done
+          if ! [[ "${STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL}" =~ ^[A-Za-z0-9_-]{80,256}$ ]]; then
+            echo "::error::Staging call-wake public SPKI pin has invalid Base64URL shape."
+            exit 1
+          fi
+          printf '%s' "${STAGING_GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > android/app/google-services.json
+          node --input-type=commonjs <<'NODE'
+          const fs = require("node:fs");
+          const { createPublicKey } = require("node:crypto");
+          const config = JSON.parse(fs.readFileSync("android/app/google-services.json", "utf8"));
+          const clients = config.client || [];
+          if (!config.project_info?.project_id ||
+              !clients.some(c => c.client_info?.android_client_info?.package_name === "com.ezero.connect")) {
+            throw new Error("FIREBASE_ANDROID_PACKAGE_MISMATCH");
+          }
+          const pin = process.env.STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL;
+          const key = createPublicKey({ key: Buffer.from(pin, "base64url"), format: "der", type: "spki" });
+          if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+            throw new Error("CALL_WAKE_PIN_MUST_BE_P256_SPKI");
+          }
+          console.log("Firebase package and P-256 public-key pin validated; no credentials printed.");
+          NODE
+      - name: Assemble fully configured staging APK without deployment
+        env:
+          STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT: ${{ secrets.STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT }}
+          STAGING_ANDROID_CALL_GATEWAY_ENDPOINT: ${{ secrets.STAGING_ANDROID_CALL_GATEWAY_ENDPOINT }}
+          STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL: ${{ secrets.STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL }}
+        run: |
+          gradle -p android :app:assembleDebug \
+            -PezeroAndroidEnrollmentWorkerEndpoint="${STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT}" \
+            -PezeroAndroidCallGatewayEndpoint="${STAGING_ANDROID_CALL_GATEWAY_ENDPOINT}" \
+            -PezeroCallWakePublicKeySpkiBase64="${STAGING_CALL_WAKE_PUBLIC_KEY_SPKI_BASE64URL}"
       - name: State runtime evidence boundary
         run: echo "NO_WORKER_DEPLOYMENT_NO_DEVICE_INSTALL_NO_SERVER_ENROLLMENT_NO_BACKGROUND_RING_PROOF"
