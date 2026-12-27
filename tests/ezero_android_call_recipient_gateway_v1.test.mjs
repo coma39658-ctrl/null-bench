@@ -1,10 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { webcrypto } from "node:crypto";
 import { createSignedCallWake } from "../signaling/cloudflare/src/fcm_call_wake_sender_v1.js";
 import { handleCallRecipientGateway } from "../signaling/cloudflare/src/call_recipient_gateway_v1.js";
 
-globalThis.crypto=webcrypto;
 const b64url=bytes=>Buffer.from(bytes).toString("base64url");
 async function fixture(){
   const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
