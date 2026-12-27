@@ -515,3 +515,21 @@ test("refuses ambiguous multiple Android installations instead of choosing one",
     request: { relationshipId, identityFingerprint }
   }), /BINDING_MULTIPLE_INSTALLATIONS_REQUIRE_SELECTION/);
 });
+
+
+test("limits each saved-friend identity to five binding challenges per ten-minute window", async () => {
+  const storage = new MemoryStorage();
+  const env = makeEnv();
+  for (let i = 0; i < 5; i++) {
+    await issueIdentityInstallationBindingChallenge({
+      env, storage, request: input, now: NOW + i
+    });
+  }
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 5
+  }), /BINDING_CHALLENGE_RATE_LIMITED/);
+  const afterWindow = await issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 10 * 60_000
+  });
+  assert.ok(afterWindow.statement.challengeId);
+});
