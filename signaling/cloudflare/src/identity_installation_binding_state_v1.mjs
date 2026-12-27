@@ -183,9 +183,12 @@ export async function issueIdentityInstallationBindingChallenge({ env, storage, 
   validateRequest(request);
   if (!storage || typeof storage.put !== "function" || typeof storage.transactionSync !== "function")
     throw new Error("BINDING_STORAGE_UNAVAILABLE");
+  // Verify the saved-friend relationship and enrolled Android installation
+  // before consuming the per-identity challenge quota. Untrusted requests must
+  // not be able to exhaust a legitimate identity's rate limit.
+  await resolveAuthorities(env, request);
   consumeBindingChallengeRateLimit(storage, request.identityFingerprint, now);
   await pruneExpiredIdentityInstallationBindingChallenges({ storage, now });
-  await resolveAuthorities(env, request);
   const statement = {
     protocol: "EZERO_IDENTITY_INSTALLATION_BINDING_V1",
     origin: ORIGIN,
