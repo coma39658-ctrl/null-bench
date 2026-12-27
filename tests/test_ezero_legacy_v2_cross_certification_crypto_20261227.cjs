@@ -87,7 +87,8 @@ async function fixture() {
         };
         pairObjects.set(id, new RegistryModule.EzeroLegacyFriendPair(pairCtx));
       }
-      return pairObjects.get(id);
+      const instance = pairObjects.get(id);
+      return { fetch: (url, init) => instance.fetch(url instanceof Request ? url : new Request(url, init)) };
     }
   };
   const env = { LEGACY_FRIEND_PAIRS: pairNamespace };
