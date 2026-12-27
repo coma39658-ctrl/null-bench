@@ -313,3 +313,64 @@ test("Exact signed revocation retry remains idempotent after its short expiry", 
     Date.now = realNow;
   }
 });
+
+
+async function authorizeOrdinaryV2(f, callSuffix = "G") {
+  const caller = f.identities[0];
+  const recipient = f.identities[1];
+  const now = Date.now();
+  const invite = {
+    v: 1,
+    protocol: "E-ZERO-SAVED-FRIEND-CALL-1",
+    origin: f.body.statement.origin,
+    callerFingerprint: caller.v2Fingerprint,
+    callerPublicKeySpki: caller.v2Spki,
+    recipientFingerprint: recipient.v2Fingerprint,
+    relationshipId: f.body.relationshipId,
+    callId: callSuffix.repeat(32),
+    nonce: (callSuffix === "G" ? "H" : "J").repeat(32),
+    mode: "audio",
+    issuedAt: now,
+    expiresAt: now + 20_000
+  };
+  const signedInvite = { payload: invite, signature: await sign(caller.v2Pair, invite) };
+  const body = {
+    protocol: "E-ZERO-SAVED-FRIEND-AUTH-1",
+    relationshipId: f.body.relationshipId,
+    callerFingerprint: caller.v2Fingerprint,
+    recipientFingerprint: recipient.v2Fingerprint,
+    callId: invite.callId,
+    nonce: invite.nonce,
+    mode: invite.mode,
+    expiresAt: invite.expiresAt,
+    signedInvite,
+    expectedOrigin: f.body.statement.origin
+  };
+  return f.sendPath(body, "/authorize");
+}
+
+test("ordinary V2 call authorization does not require a Legacy cross-certification mapping", async () => {
+  const f = await fixture();
+  assert.equal(f.storage.value.legacyBinding, undefined);
+  const response = await authorizeOrdinaryV2(f);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.authorized, true);
+  assert.equal(result.relationshipId, f.body.relationshipId);
+});
+
+test("ordinary V2 call authorization remains available after Legacy mapping is REVOKED", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f, 1);
+  const revoked = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(revoked.status, 200);
+  assert.equal(f.storage.value.legacyBinding.status, "REVOKED");
+
+  const response = await authorizeOrdinaryV2(f, "K");
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.authorized, true);
+  assert.equal(result.relationshipId, f.body.relationshipId);
+  assert.equal(f.storage.value.legacyBinding.status, "REVOKED");
+});
