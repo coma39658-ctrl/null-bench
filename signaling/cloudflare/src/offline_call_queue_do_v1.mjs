@@ -108,7 +108,7 @@ export class EzeroOfflineCallQueue {
               !FINGERPRINT.test(body.recipientIdentityFingerprint || "") ||
               !FINGERPRINT.test(body.recipientInstallationFingerprint || "") ||
               body.callerFingerprint === body.recipientIdentityFingerprint ||
-              !/^[A-Za-z0-9_-]{16,128}$/.test(body.installationId || "") ||
+              !/^[A-Za-z0-9_-]{32}$/.test(body.installationId || "") ||
               !/^[a-f0-9]{64}$/.test(body.relationshipId || "") ||
               !NONCE.test(body.nonce || "") || !["AUDIO","VIDEO"].includes(body.mode) ||
               !Number.isSafeInteger(body.expiresAt) || body.expiresAt <= now ||
