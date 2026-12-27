@@ -150,6 +150,42 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
   }
 }
 
+export async function cancelPendingCall(request,env){
+  const url=new URL(request.url);
+  if(url.pathname!=="/internal/v1/calls/cancel")return json({error:"NOT_FOUND"},404);
+  if(request.method!=="POST"||request.headers.has("Origin")||
+     !secretMatches(request.headers.get("X-EZERO-Call-Delivery-Internal")||"",
+       env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET||""))return json({error:"INTERNAL_ACCESS_REJECTED"},403);
+  if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
+    return json({error:"CONTENT_TYPE"},415);
+  const body=await readJson(request,4096);
+  if(!exactKeys(body,["protocol","callId","nonce","callerFingerprint","relationshipId","installationId"])||
+     body.protocol!=="EZERO-OFFLINE-CALL-CANCEL-1"||
+     !ID.test(body.callId||"")||!ID.test(body.nonce||"")||
+     !FP.test(body.callerFingerprint||"")||!RELATIONSHIP_ID.test(body.relationshipId||"")||
+     !INSTALLATION_ID.test(body.installationId||""))
+    return json({error:"CALL_CANCEL_REQUEST_INVALID"},400);
+  if(!env.CALL_QUEUE?.idFromName||typeof env.CALL_QUEUE.get!=="function")
+    return json({error:"CALL_QUEUE_UNAVAILABLE"},503);
+  const queueSecret=env.INTERNAL_QUEUE_SECRET||"";
+  if(queueSecret.length<32)return json({error:"CALL_QUEUE_SECRET_UNAVAILABLE"},503);
+  try{
+    const id=env.CALL_QUEUE.idFromName(body.installationId);
+    return await env.CALL_QUEUE.get(id).fetch("https://queue.internal/internal/v1/cancel",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-EZERO-Queue-Internal":queueSecret},
+      body:JSON.stringify({
+        callId:body.callId,nonce:body.nonce,
+        callerFingerprint:body.callerFingerprint,relationshipId:body.relationshipId
+      })
+    });
+  }catch(_){return json({error:"CALL_QUEUE_UNAVAILABLE"},503);}
+}
+
 export default {
-  async fetch(request,env){return createPendingCall(request,env);}
+  async fetch(request,env){
+    const path=new URL(request.url).pathname;
+    if(path==="/internal/v1/calls/cancel")return cancelPendingCall(request,env);
+    return createPendingCall(request,env);
+  }
 };
