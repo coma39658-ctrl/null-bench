@@ -1,6 +1,6 @@
 package com.ezero.connect
 
-import android.util.Base64
+import java.util.Base64
 import org.json.JSONObject
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -30,13 +30,8 @@ class AndroidIdentityInstallationBindingQrV1Test {
             .put("v", 1)
             .put("type", "identity-approval")
             .put("statement", statement)
-            .put("identitySignature", Base64.encodeToString(
-                ByteArray(64) { 7 }, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-            ))
-        return "EZERO-BIND-IDENTITY1." + Base64.encodeToString(
-            envelope.toString().toByteArray(Charsets.UTF_8),
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+            .put("identitySignature", Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(64) { 7 }))
+        return "EZERO-BIND-IDENTITY1." + Base64.getUrlEncoder().withoutPadding().encodeToString(envelope.toString().toByteArray(Charsets.UTF_8))
     }
 
     @Test fun deviceQrContainsOnlyCanonicalInstallationIdentity() {
@@ -45,8 +40,7 @@ class AndroidIdentityInstallationBindingQrV1Test {
         )
         assertEquals(true, raw.startsWith("EZERO-BIND-DEVICE1."))
         val json = JSONObject(String(
-            Base64.decode(raw.removePrefix("EZERO-BIND-DEVICE1."),
-                Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8
+            Base64.getUrlDecoder().decode(raw.removePrefix("EZERO-BIND-DEVICE1.")), Charsets.UTF_8
         ))
         assertEquals(4, json.length())
         assertEquals(installationId, json.getString("installationId"))
