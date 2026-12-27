@@ -1,0 +1,175 @@
+name: E-ZERO Cloudflare Identity Staging Deployment
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy:
+        description: "Actually deploy the isolated Staging Workers (leave false for read-only preflight)"
+        required: true
+        type: boolean
+        default: false
+      confirmation:
+        description: "Type DEPLOY-EZERO-CLOUDFLARE-STAGING only after reviewing the runbook"
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-cloudflare-identity-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  preflight:
+    name: Read-only config and Wrangler preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify deployment workflow guardrails
+        run: node --test tests/ezero_cloudflare_identity_staging_deploy_workflow_contract_v1.test.mjs
+      - name: Dry-run Friendship Registry
+        working-directory: signaling/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --config ../ezero-friendship-registry-v1/wrangler.jsonc
+      - name: Dry-run Android Enrollment Candidate
+        working-directory: signaling/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-candidate-v1.jsonc
+      - name: Dry-run private Android Enrollment adapter
+        working-directory: signaling/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-private-registry-v1.jsonc
+      - name: Dry-run private Identity Binding coordinator
+        working-directory: signaling/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-private-v1.jsonc
+      - name: Dry-run public Identity Binding gateway
+        working-directory: signaling/cloudflare
+        run: npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-public-staging-v1.jsonc
+
+  deploy-staging:
+    name: Explicitly approved Staging deployment
+    needs: preflight
+    if: ${{ github.ref == 'refs/heads/ezero-cloudflare-staging-deploy-guardrails-20261227' && inputs.deploy == true && inputs.confirmation == 'DEPLOY-EZERO-CLOUDFLARE-STAGING' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ezero-cloudflare-staging
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+      CLOUDFLARE_WORKERS_DEV_SUBDOMAIN: ${{ vars.CLOUDFLARE_WORKERS_DEV_SUBDOMAIN }}
+      EZERO_ROOT_BOOTSTRAP_VERIFIED: ${{ vars.EZERO_ROOT_BOOTSTRAP_VERIFIED }}
+      EZERO_REGISTRY_INTERNAL_SECRET: ${{ secrets.EZERO_REGISTRY_INTERNAL_SECRET }}
+      EZERO_ENROLLMENT_REGISTRY_INTERNAL_SECRET: ${{ secrets.EZERO_ENROLLMENT_REGISTRY_INTERNAL_SECRET }}
+      EZERO_ENROLLMENT_INTERNAL_SECRET: ${{ secrets.EZERO_ENROLLMENT_INTERNAL_SECRET }}
+      EZERO_BINDING_INTERNAL_SECRET: ${{ secrets.EZERO_BINDING_INTERNAL_SECRET }}
+      EZERO_BINDING_DO_INTERNAL_SECRET: ${{ secrets.EZERO_BINDING_DO_INTERNAL_SECRET }}
+      EZERO_IDENTITY_BINDING_INTERNAL_SECRET: ${{ secrets.EZERO_IDENTITY_BINDING_INTERNAL_SECRET }}
+      EZERO_ROOT_BOOTSTRAP_SECRET: ${{ secrets.EZERO_ROOT_BOOTSTRAP_SECRET }}
+      EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL: ${{ secrets.EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate all credentials and account-specific prerequisites without printing values
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "Missing CLOUDFLARE_API_TOKEN"; exit 1; }
+          [[ "$CLOUDFLARE_ACCOUNT_ID" =~ ^[a-fA-F0-9]{32}$ ]] || { echo "CLOUDFLARE_ACCOUNT_ID must be 32 hex characters"; exit 1; }
+          [[ "$CLOUDFLARE_WORKERS_DEV_SUBDOMAIN" =~ ^[a-z0-9-]+$ ]] || { echo "Set CLOUDFLARE_WORKERS_DEV_SUBDOMAIN to the exact workers.dev subdomain label"; exit 1; }
+          [[ "$EZERO_ROOT_BOOTSTRAP_VERIFIED" == "true" ]] || { echo "Root bootstrap records have not been attested as provisioned; refusing deployment"; exit 1; }
+          for name in EZERO_REGISTRY_INTERNAL_SECRET EZERO_ENROLLMENT_REGISTRY_INTERNAL_SECRET EZERO_ENROLLMENT_INTERNAL_SECRET EZERO_BINDING_INTERNAL_SECRET EZERO_BINDING_DO_INTERNAL_SECRET EZERO_IDENTITY_BINDING_INTERNAL_SECRET EZERO_ROOT_BOOTSTRAP_SECRET EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL; do
+            value="${!name}"
+            [[ ${#value} -ge 32 ]] || { echo "Missing or too-short environment secret: $name (minimum 32 characters)"; exit 1; }
+          done
+          node -e 'const s=process.env.EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL; const b=Buffer.from(s.replace(/-/g,"+").replace(/_/g,"/"),"base64"); if(b.length!==32) { console.error("EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL must decode to exactly 32 bytes"); process.exit(1); }'
+      - name: Deploy in dependency order and provision Worker secrets
+        working-directory: signaling/cloudflare
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          deploy_worker() { npx --yes wrangler@4 deploy --config "$1"; }
+          put_secret() {
+            local config="$1" secret_name="$2" env_name="$3" value
+            value="${!env_name}"
+            printf '%s' "$value" | npx --yes wrangler@4 secret put "$secret_name" --config "$config"
+            unset value
+          }
+          REGISTRY_CONFIG="../ezero-friendship-registry-v1/wrangler.jsonc"
+          CANDIDATE_CONFIG="wrangler.android-enrollment-candidate-v1.jsonc"
+          ENROLLMENT_PRIVATE_CONFIG="wrangler.android-enrollment-private-registry-v1.jsonc"
+          BINDING_PRIVATE_CONFIG="wrangler.identity-installation-binding-private-v1.jsonc"
+          BINDING_PUBLIC_CONFIG="wrangler.identity-installation-binding-public-staging-v1.jsonc"
+
+          deploy_worker "$REGISTRY_CONFIG"
+          put_secret "$REGISTRY_CONFIG" REGISTRY_INTERNAL_ACCESS_SECRET EZERO_REGISTRY_INTERNAL_SECRET
+
+          deploy_worker "$CANDIDATE_CONFIG"
+          put_secret "$CANDIDATE_CONFIG" ROOT_BOOTSTRAP_SECRET EZERO_ROOT_BOOTSTRAP_SECRET
+          put_secret "$CANDIDATE_CONFIG" TOKEN_ENCRYPTION_KEY_BASE64URL EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL
+          put_secret "$CANDIDATE_CONFIG" ENROLLMENT_INTERNAL_ACCESS_SECRET EZERO_ENROLLMENT_INTERNAL_SECRET
+
+          deploy_worker "$ENROLLMENT_PRIVATE_CONFIG"
+          put_secret "$ENROLLMENT_PRIVATE_CONFIG" ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET EZERO_ENROLLMENT_REGISTRY_INTERNAL_SECRET
+          put_secret "$ENROLLMENT_PRIVATE_CONFIG" ENROLLMENT_INTERNAL_ACCESS_SECRET EZERO_ENROLLMENT_INTERNAL_SECRET
+
+          deploy_worker "$BINDING_PRIVATE_CONFIG"
+          put_secret "$BINDING_PRIVATE_CONFIG" BINDING_INTERNAL_ACCESS_SECRET EZERO_BINDING_INTERNAL_SECRET
+          put_secret "$BINDING_PRIVATE_CONFIG" BINDING_DO_INTERNAL_SECRET EZERO_BINDING_DO_INTERNAL_SECRET
+          put_secret "$BINDING_PRIVATE_CONFIG" FRIENDSHIP_REGISTRY_INTERNAL_ACCESS_SECRET EZERO_REGISTRY_INTERNAL_SECRET
+          put_secret "$BINDING_PRIVATE_CONFIG" ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET EZERO_ENROLLMENT_REGISTRY_INTERNAL_SECRET
+
+          deploy_worker "$BINDING_PUBLIC_CONFIG"
+          put_secret "$BINDING_PUBLIC_CONFIG" IDENTITY_BINDING_INTERNAL_ACCESS_SECRET EZERO_IDENTITY_BINDING_INTERNAL_SECRET
+
+      - name: Verify deployed Worker bindings through Cloudflare API
+        shell: bash
+        run: |
+          set -euo pipefail
+          api="https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/scripts"
+          get_settings() {
+            curl --fail --silent --show-error -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "$api/$1/settings"
+          }
+          verify_do() {
+            local worker="$1" binding="$2" class_name="$3" script_name="${4:-}" json
+            json="$(get_settings "$worker")"
+            if [[ -n "$script_name" ]]; then
+              printf '%s' "$json" | jq -e --arg n "$binding" --arg c "$class_name" --arg s "$script_name" '.success == true and any(.result.bindings[]?; .name == $n and .type == "durable_object_namespace" and .class_name == $c and .script_name == $s)' >/dev/null
+            else
+              printf '%s' "$json" | jq -e --arg n "$binding" --arg c "$class_name" '.success == true and any(.result.bindings[]?; .name == $n and .type == "durable_object_namespace" and .class_name == $c)' >/dev/null
+            fi
+            echo "PASS: $worker Durable Object binding $binding"
+          }
+          verify_service() {
+            local worker="$1" binding="$2" service="$3" json
+            json="$(get_settings "$worker")"
+            printf '%s' "$json" | jq -e --arg n "$binding" --arg s "$service" '.success == true and any(.result.bindings[]?; .name == $n and .type == "service" and .service == $s)' >/dev/null
+            echo "PASS: $worker Service Binding $binding -> $service"
+          }
+          verify_do ezero-friendship-registry-staging-20261127 RELATIONSHIPS EzeroFriendshipRelationship
+          verify_do ezero-android-enrollment-candidate-v1 ENROLLMENT AndroidEnrollmentRegistry
+          verify_do ezero-android-enrollment-private-registry-v1 ENROLLMENT AndroidEnrollmentRegistry ezero-android-enrollment-candidate-v1
+          verify_do ezero-identity-installation-binding-private-v1 BINDING_STATE IdentityInstallationBindingState
+          verify_service ezero-identity-installation-binding-private-v1 FRIENDSHIP_REGISTRY ezero-friendship-registry-staging-20261127
+          verify_service ezero-identity-installation-binding-private-v1 ENROLLMENT_REGISTRY ezero-android-enrollment-private-registry-v1
+          verify_service ezero-identity-installation-binding-public-staging-v1 IDENTITY_INSTALLATION_BINDING ezero-identity-installation-binding-private-v1
+
+      - name: Verify public Staging edge responds with expected preflight methods
+        shell: bash
+        run: |
+          set -euo pipefail
+          candidate="https://ezero-android-enrollment-candidate-v1.$CLOUDFLARE_WORKERS_DEV_SUBDOMAIN.workers.dev/v1/android/enrollment/challenge"
+          gateway="https://ezero-identity-installation-binding-public-staging-v1.$CLOUDFLARE_WORKERS_DEV_SUBDOMAIN.workers.dev/v1/identity-installation-binding/challenge"
+          candidate_status="$(curl --silent --show-error -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: https://coma39658-ctrl.github.io" "$candidate")"
+          gateway_status="$(curl --silent --show-error -o /dev/null -w "%{http_code}" -X OPTIONS -H "Origin: https://coma39658-ctrl.github.io" "$gateway")"
+          [[ "$candidate_status" == "204" ]] || { echo "Enrollment Candidate edge check failed: HTTP $candidate_status"; exit 1; }
+          [[ "$gateway_status" == "204" ]] || { echo "Public Binding Gateway edge check failed: HTTP $gateway_status"; exit 1; }
+          echo "PASS: public Staging Worker edge preflight (HTTP 204)"
