@@ -171,3 +171,24 @@ This cross-certification is a proposed protocol, not an implemented feature. The
 - If the two devices cannot reach the exact same canonical statement and server-derived relationship ID, do not create a partial ACTIVE relationship.
 - A local mapping or V2 `TRUSTED` status must never be treated as server Registry `ACTIVE`.
 - No bulk migration, all-friends reset, key rotation, storage clearing, or replacement of the a05 friend UI is part of this work.
+
+
+## 5.5 Exact client-side dual-key proof boundary (read-only audit, 2026-12-27)
+
+A deeper source trace on this staging branch confirms why a dual-signature implementation cannot safely be added as a detached helper yet:
+
+- The legacy a05 engine keeps its loaded identity and private CryptoKey inside the engine's closure. Its public `EZERO_DEVICE_IDENTITY_CONTROL` surface currently exposes only `saveAfterConsent()`; it does not expose a consent-gated method to sign a cross-certification statement.
+- The legacy engine's current `EZERO_PEER_PROFILE_TRANSPORT` exposes connection state and peer fingerprint, but no cryptographic signing/verification ceremony API. A DataChannel being connected is transport evidence only; it is not sufficient proof that the two legacy friend records mutually authorize the same statement.
+- The legacy identity record is persisted only after the user explicitly saves the identity during the verified connected-peer flow. The saved-friend record stores the peer fingerprint/name, while the local identity key is a separate record. A future adapter must check that the active peer fingerprint exactly matches the saved friend and that the local key's public fingerprint still matches the local saved identity before any signature is produced.
+- The V2 identity module can sign canonical payloads, and V2 Trusted Contacts retain the transcript and peer handshake locally. However, the V2 contact save path is separate from the legacy engine, and no current client call posts the transcript plus both V2 handshake proofs to the Registry.
+- The current Registry `/v1/relationships/register-v2` route verifies only the two V2 handshake signatures. It does not validate any legacy key, does not create a legacy-to-V2 mapping, and does not provide mapping revocation semantics.
+
+### Safe implementation order
+
+1. Add a narrowly scoped, explicit-consent legacy signing capability inside the existing legacy engine closure. It must refuse unless the peer is currently connected, the peer fingerprint matches an already-saved friend, and the persisted local legacy key validates against its own public fingerprint. It must sign only a strict versioned statement with short expiry and nonce; never return a private key or a generic arbitrary-payload signing oracle.
+2. Add the matching V2 signing capability using the already-existing V2 identity module, requiring the exact same canonical statement and a locally saved, non-blocked V2 peer transcript.
+3. Define server-side mapping persistence and revocation separately from the existing V2 relationship record. The server must validate both legacy and both V2 signatures, exact participant/key binding, active V2 relationship, consent, nonce/replay, and atomic two-sided completion.
+4. Add executable tests against those exact APIs and Worker routes. Verify byte-for-byte that legacy friend records, legacy identity key, QR identity, block state, and existing call state are unchanged.
+5. Only then add a user-visible per-friend linking flow. No bulk migration or automatic linking.
+
+Until steps 1–3 exist, adding a detached test helper or pretending the existing Registry route performs cross-certification would be unsafe and misleading. This audit adds no runtime code and does not change any existing browser or phone data.
