@@ -49,7 +49,7 @@ function validRequest(body,now){
  * Private service-to-service coordinator. It has no workers.dev/public route.
  * The caller must be the trusted signaling/call controller.
  */
-export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.now()}={}){
+export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.now(),sendWake=sendSignedCallWake}={}){
   const url=new URL(request.url);
   if(url.pathname!=="/internal/v1/calls/pending")return json({error:"NOT_FOUND"},404);
   if(request.method!=="POST"||request.headers.has("Origin")||
@@ -127,7 +127,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
 
   // Last: FCM carries only a signed opaque wake hint; the invite stays in the Queue.
   try{
-    await sendSignedCallWake(env,{
+    await sendWake(env,{
       callId:body.callId,mode:body.mode.toUpperCase(),expiresAt:body.expiresAt,
       nonce:body.nonce,fcmToken:enrolled.fcmToken
     },{now,fetchImpl});
