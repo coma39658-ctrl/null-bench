@@ -7,6 +7,7 @@
  */
 import { DurableObject } from "cloudflare:workers";
 import { resolveAndroidInstallationV1 } from "./android_enrollment_registry_read_v1.mjs";
+import { resolveAndroidPushTokenV1 } from "./android_enrollment_push_token_read_v1.mjs";
 
 const ORIGIN = "https://coma39658-ctrl.github.io";
 const FP = /^[a-f0-9]{64}$/;
@@ -156,7 +157,8 @@ export class AndroidEnrollmentRegistry extends DurableObject {
 
   async fetch(request) {
     const u = new URL(request.url);
-    if (u.pathname === "/internal/v1/installations/resolve") {
+    if (u.pathname === "/internal/v1/installations/resolve" ||
+        u.pathname === "/internal/v1/installations/push-token/resolve") {
       const secret = this.env.ENROLLMENT_INTERNAL_ACCESS_SECRET || "";
       const supplied = request.headers.get("X-EZERO-Enrollment-Internal") || "";
       if (request.method !== "POST" || request.headers.has("Origin") || !secret || secret.length < 32 ||
@@ -166,14 +168,18 @@ export class AndroidEnrollmentRegistry extends DurableObject {
       if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
       const body = await readJson(request);
       try {
-        const result = await resolveAndroidInstallationV1({storage:this.ctx.storage,body});
+        const result = u.pathname === "/internal/v1/installations/push-token/resolve"
+          ? await resolveAndroidPushTokenV1({
+              storage:this.ctx.storage,body,
+              encryptionKeyBase64url:this.env.TOKEN_ENCRYPTION_KEY_BASE64URL
+            })
+          : await resolveAndroidInstallationV1({storage:this.ctx.storage,body});
         return response(result);
       } catch (error) {
         const code = error?.message || "INTERNAL_RESOLVE_FAILED";
-        const status = code === "INSTALLATION_NOT_ACTIVE" ? 404 :
-          code === "ROOT_NOT_ACTIVE" ? 403 :
-          code === "INSTALLATION_KEY_MISMATCH" ? 403 :
-          code === "ROOT_REGISTRY_CORRUPT" ? 503 : 400;
+        const status = /NOT_ACTIVE/.test(code) ? 404 :
+          /KEY_MISMATCH|ROOT_NOT_ACTIVE/.test(code) ? 403 :
+          /CORRUPT|STORAGE_UNAVAILABLE/.test(code) ? 503 : 400;
         return response({error:code},status);
       }
     }
