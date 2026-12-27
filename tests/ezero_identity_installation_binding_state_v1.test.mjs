@@ -18,6 +18,7 @@ const installation = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
 const identityFingerprint = createHash("sha256").update(spkiBytes(identity)).digest("hex")
   .toUpperCase().match(/.{2}/g).join(":");
 const installationFingerprint = createHash("sha256").update(spkiBytes(installation)).digest("hex");
+const rootFingerprint = identityFingerprint.replaceAll(":", "").toLowerCase();
 const signP1363 = (pair, bytes) => b64(sign("sha256", Buffer.from(bytes), {
   key: pair.privateKey, dsaEncoding: "ieee-p1363"
 }));
@@ -35,7 +36,8 @@ class MemoryStorage {
     return callback(tx);
   }
 }
-function makeEnv({ friendshipActive = true, installationActive = true, rootActive = true } = {}) {
+function makeEnv({ friendshipActive = true, installationActive = true, rootActive = true,
+  enrollmentRootFingerprint = rootFingerprint } = {}) {
   const calls = [];
   return {
     calls,
@@ -58,6 +60,7 @@ function makeEnv({ friendshipActive = true, installationActive = true, rootActiv
         return new Response(JSON.stringify({
           active: installationActive,
           rootActive,
+          rootFingerprint: enrollmentRootFingerprint,
           installationId: body.installationId,
           installationFingerprint: body.installationFingerprint,
           installationSpki: spki(installation)
@@ -113,6 +116,10 @@ test("fails closed when either authoritative registry is missing or rejects the 
   }), /BINDING_INSTALLATION_NOT_ACTIVE/);
   await assert.rejects(() => issueIdentityInstallationBindingChallenge({
     env: makeEnv({ rootActive: false }), storage: new MemoryStorage(),
+    request: input, now: NOW
+  }), /BINDING_INSTALLATION_NOT_ACTIVE/);
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env: makeEnv({ enrollmentRootFingerprint: "c".repeat(64) }), storage: new MemoryStorage(),
     request: input, now: NOW
   }), /BINDING_INSTALLATION_NOT_ACTIVE/);
 });
