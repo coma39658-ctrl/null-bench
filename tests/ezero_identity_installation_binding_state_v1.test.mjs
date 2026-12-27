@@ -425,6 +425,10 @@ test("V2 relationship IDs are produced by the actual Trusted Friends saveVerifie
     ? JSON.stringify(value)
     : Array.isArray(value) ? "[" + value.map(canonical).join(",") + "]"
     : "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonical(value[key])).join(",") + "}";
+  // Recreate the proof as a VM-realm plain object: production stableCanonical
+  // intentionally rejects objects whose prototype belongs to another realm.
+  context.__proofPayload = proof;
+  const vmProof = runInNewContext("({...__proofPayload})", context);
   const signature = b64(sign("sha256", Buffer.from(canonical(proof)), {
     key: peerPair.privateKey, dsaEncoding: "ieee-p1363"
   }));
