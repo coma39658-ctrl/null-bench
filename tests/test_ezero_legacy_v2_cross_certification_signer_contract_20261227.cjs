@@ -42,6 +42,7 @@ test("signing requires the persisted legacy key pair and matching V2 trusted con
 
 test("proof returns only public identifiers, statement hash and signature", () => {
   assert.match(source, /signerLegacyFingerprint:local\.fingerprint/);
+  assert.match(source, /signerLegacyPublicKeySpki:local\.spki/);
   assert.match(source, /signerV2Fingerprint:localV2\.fingerprint/);
   assert.match(source, /statementHash:await sha256\(bytes\)/);
   assert.match(source, /signature:toB64\(signature\)/);
