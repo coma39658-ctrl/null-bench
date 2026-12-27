@@ -129,6 +129,7 @@ The two independent registries cannot participate in one cross-service atomic tr
 - strict request fields and SHA-256 relationship-ID format;
 - valid dual-signature completion and minimal binding record;
 - replay rejection;
+- bounded cleanup of expired, never-completed challenges while preserving live challenges;
 - concurrent one-use completion;
 - invalid signature consumes challenge;
 - statement substitution rejected.
