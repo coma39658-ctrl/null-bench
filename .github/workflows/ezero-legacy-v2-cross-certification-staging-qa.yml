@@ -15,6 +15,7 @@ on:
     branches:
       - "ezero-a05-call-delivery-adapter-contract-staging-20261227"
       - "ezero-legacy-crosscert-call-auth-staging-20261227"
+      - "ezero-legacy-crosscert-call-auth-verified-ci-staging-20261227"
     paths:
       - "js/ezero_saved_friend_stage_engine_v0_1.js"
       - "js/ezero_connect_trust_v1.js"
