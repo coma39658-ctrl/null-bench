@@ -11,6 +11,7 @@ on:
 
 permissions:
   contents: read
+  actions: write
 
 concurrency:
   group: ezero-pr306-blocklist-current-${{ github.ref }}
@@ -63,3 +64,31 @@ jobs:
 
       - name: Run real Chromium cross-tab and storage-failure tests
         run: node tests/test_ezero_pr306_blocklist_cross_tab_browser_20261223.cjs
+
+      - name: Create sanitized CI summary
+        if: success()
+        shell: bash
+        run: |
+          {
+            echo "E-ZERO PR311 CI SUMMARY"
+            echo "Commit SHA: ${GITHUB_SHA}"
+            echo "Workflow: ${GITHUB_WORKFLOW}"
+            echo "Run ID: ${GITHUB_RUN_ID}"
+            echo "Run attempt: ${GITHUB_RUN_ATTEMPT}"
+            echo "Event: ${GITHUB_EVENT_NAME}"
+            echo "Build: PASS (isolated static bundle build completed)"
+            echo "Static contract: PASS"
+            echo "Saved-friend reset contract: PASS"
+            echo "Chromium browser regression: PASS"
+            echo "Deployment: NOT PERFORMED"
+            echo "Real-phone/WebRTC/ringing/locked-screen test: NOT PERFORMED"
+          } > ci-summary.txt
+
+      - name: Upload sanitized CI summary only
+        if: success()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ezero-pr311-ci-summary-${{ github.sha }}
+          path: ci-summary.txt
+          if-no-files-found: error
+          retention-days: 1
