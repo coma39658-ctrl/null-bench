@@ -3,6 +3,7 @@ const IDENTITY_FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const INSTALLATION_FP = /^[a-f0-9]{64}$/;
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{22,128}$/;
+const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
 const FIELDS = [
   "protocol", "origin", "challengeId", "nonce", "expiresAt",
   "relationshipId", "identityFingerprint", "installationFingerprint", "installationId"
@@ -53,7 +54,7 @@ function validateStatement(value, now) {
       !RELATIONSHIP_ID.test(value.relationshipId || "") ||
       !IDENTITY_FP.test(value.identityFingerprint || "") ||
       !INSTALLATION_FP.test(value.installationFingerprint || "") ||
-      !OPAQUE_ID.test(value.installationId || "")) {
+      !INSTALLATION_ID.test(value.installationId || "")) {
     throw new TypeError("BINDING_STATEMENT_INVALID");
   }
 }
