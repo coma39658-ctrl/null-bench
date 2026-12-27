@@ -60,13 +60,19 @@ The Registry must independently confirm installation ownership, enrolled state, 
 
 **These two exact adapter endpoints are requirements, not existing routes.** The current PR #235 call-gate adapter exposes only `/v1/authorize-call`; it does not expose the binding participant lookup. The PR #231 enrollment candidate has no private installation lookup service-binding endpoint. Do not point this state machine at those services until they implement and test the exact contracts.
 
-## Current blocking protocol mismatch
+## Relationship ID compatibility — audited against the real saved-friend producer
 
-The identity-binding canonical protocol and PR #321 QR envelope require `relationshipId` to be exactly 64 lowercase hexadecimal characters.
+The current browser Trusted Friends implementation in `js/ezero_connect_trust_v1.js` derives each saved-friend `relationshipId` as:
 
-PR #235's saved-friend call authorization adapter accepts `relationshipId` as 16–128 URL-safe opaque characters, and its own test fixture uses `relationship_1234567890`.
+`SHA-256(UTF-8(stableCanonical(mutual-trust transcript)))`
 
-These are not interchangeable. Before Registry integration, choose one authoritative relationship-ID representation and update the friendship Registry, call-gate, binding statement, QR schema and tests together. This PR intentionally does not silently translate IDs or weaken validation.
+The result is exactly 64 lowercase hexadecimal characters. It is stored as the IndexedDB contact key and returned by the trusted-contact save/list/read APIs. The call-invite verifier in `signaling/ezero-connect-v1/inbox_protocol.mjs` accepts a broader URL-safe 16–128-character syntax, so it also accepts this real 64-character lowercase-hex value.
+
+PR #235's test fixture uses `relationship_1234567890`, but that is a synthetic opaque fixture; it is not the format produced by the current browser Trusted Friends module. It should not be treated as the production relationship ID format.
+
+Therefore the binding/QR contract's exact 64-lowercase-hex validation is compatible with the current real saved-friend ID producer. The apparent mismatch was a test-fixture ambiguity, not proof of a production-format conflict. Keep the strict SHA-256 format for this protocol; do not loosen it to accept arbitrary opaque IDs.
+
+Remaining Registry integration work is still real: PR #235 adds only the call-authorization adapter, not the participant-SPKI lookup endpoint required by binding; PR #231's Android enrollment candidate does not yet expose the private installation lookup service required here. The authoritative adapters must independently resolve and verify the exact active relationship participant and enrolled Root-approved installation.
 
 ## Lifecycle
 
