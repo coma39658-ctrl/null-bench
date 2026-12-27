@@ -51,7 +51,9 @@ test("Legacy Block and Unblock require an exact-origin route and the ACTIVE cros
 test("Legacy Block and Unblock updates are signed by the actor V2 identity and sequence protected", () => {
   assert.match(source, /LEGACY_ACCESS_SIGNATURE_INVALID/);
   assert.match(source, /LEGACY_ACCESS_SEQUENCE_REPLAY/);
-  assert.match(source, /LEGACY_FRIEND_PAIRS/);\n  assert.match(source, /EzeroLegacyFriendPair/);\n  assert.match(source, /legacyPairObjectName/);
+  assert.match(source, /LEGACY_FRIEND_PAIRS/);
+  assert.match(source, /EzeroLegacyFriendPair/);
+  assert.match(source, /legacyPairObjectName/);
 });
 
 test("Legacy call authorization fails closed on unknown or blocked state from either participant", () => {
