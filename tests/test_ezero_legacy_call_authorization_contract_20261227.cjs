@@ -40,3 +40,23 @@ test("Legacy mapping revocation disables only the additive Legacy call authoriza
   assert.match(source, /binding\.status !== "ACTIVE"/);
   assert.match(source, /const AUTH_PATH = "\/v1\/authorize-call"/);
 });
+
+test("Legacy Block and Unblock require an exact-origin route and the ACTIVE cross-certification mapping", () => {
+  assert.match(source, /\/v1\/relationships\/legacy-access/);
+  assert.match(source, /url\.pathname === "\/legacy-access\/update"/);
+  assert.match(source, /binding\.status !== "ACTIVE"/);
+  assert.match(source, /LEGACY_ACCESS_ACTOR_MISMATCH/);
+});
+
+test("Legacy Block and Unblock updates are signed by the actor V2 identity and sequence protected", () => {
+  assert.match(source, /LEGACY_ACCESS_SIGNATURE_INVALID/);
+  assert.match(source, /LEGACY_ACCESS_SEQUENCE_REPLAY/);
+  assert.match(source, /legacyAccessLedger/);
+});
+
+test("Legacy call authorization fails closed on unknown or blocked state from either participant", () => {
+  assert.match(source, /LEGACY_FRIEND_ACCESS_STATE_UNKNOWN/);
+  assert.match(source, /LEGACY_FRIEND_BLOCKED/);
+  assert.match(source, /callerAccess\.blocked === true \|\| recipientAccess\.blocked === true/);
+  assert.match(source, /callerAccess\.blocked !== false \|\| recipientAccess\.blocked !== false/);
+});
