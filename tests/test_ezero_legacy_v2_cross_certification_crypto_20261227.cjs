@@ -473,6 +473,54 @@ async function authorizeLegacyCall(f, suffix = "L") {
   return { body, response: await f.sendPath(body, "/authorize-legacy-call") };
 }
 
+test("Stable pair ledger retains monotonic Block/Unblock sequence across relationship recreation", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const actor = f.identities[0];
+  const target = f.identities[1];
+  const pair = [actor.legacyFingerprint, target.legacyFingerprint].sort();
+  const pairName = hex(await subtle.digest("SHA-256",
+    new TextEncoder().encode("E-ZERO-LEGACY-FRIEND-PAIR-1:" + pair.join(":"))));
+  const pairObject = f.pairNamespace.get(pairName);
+  async function submit(sequence, blocked, relationshipId) {
+    const statement = {
+      protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-1",
+      version: 1,
+      origin: f.body.statement.origin,
+      relationshipId,
+      legacyBindingStatementHash: f.storage.value.legacyBinding.statementHash,
+      actorLegacyFingerprint: actor.legacyFingerprint,
+      targetLegacyFingerprint: target.legacyFingerprint,
+      actorV2Fingerprint: actor.v2Fingerprint,
+      blocked, sequence,
+      nonce: String(sequence).padStart(32, "0"),
+      issuedAt: Date.now(),
+      expiresAt: Date.now() + 60_000
+    };
+    return pairObject.fetch(new Request("https://legacy-pair.internal/update", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ statement, signature: await sign(actor.v2Pair, statement),
+        publicKeySpki: actor.v2Spki })
+    }));
+  }
+  const first = await submit(1, true, f.body.relationshipId);
+  assert.equal(first.status, 200, await first.clone().text());
+  const recreatedRelationshipId = "c".repeat(64);
+  const second = await submit(2, false, recreatedRelationshipId);
+  assert.equal(second.status, 200, await second.clone().text());
+  const stale = await submit(1, true, recreatedRelationshipId);
+  assert.equal(stale.status, 409);
+  const read = await pairObject.fetch(new Request("https://legacy-pair.internal/read", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ actorLegacyFingerprint: actor.legacyFingerprint,
+      targetLegacyFingerprint: target.legacyFingerprint })
+  }));
+  const states = (await read.json()).states;
+  assert.equal(states[actor.legacyFingerprint].sequence, 2);
+  assert.equal(states[actor.legacyFingerprint].blocked, false);
+  assert.equal(states[actor.legacyFingerprint].relationshipId, recreatedRelationshipId);
+});
+
 test("Legacy call authorization requires an ACTIVE cross-certification mapping and validates both participant mappings", async () => {
   const f = await fixture();
   await activateBinding(f);
