@@ -170,7 +170,7 @@ async function validateLegacyCrossCertification(record, body, now = Date.now()) 
   const mappings = [];
   for (const proof of body.proofs) {
     if (!exactKeys(proof, ["protocol","signerLegacyFingerprint","signerLegacyPublicKeySpki",
-        "signerV2Fingerprint","statementHash","signature"]) ||
+        "signerV2Fingerprint","statementHash","legacySignature","v2Signature"]) ||
         proof.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1" ||
         proof.statementHash !== statementHash ||
         !/^[a-f0-9]{64}$/.test(proof.signerLegacyFingerprint || "") ||
@@ -189,8 +189,14 @@ async function validateLegacyCrossCertification(record, body, now = Date.now()) 
     const key = await crypto.subtle.importKey("spki", decode(proof.signerLegacyPublicKeySpki),
       { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
     if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
-        decode(proof.signature, 64), statementBytes)) {
+        decode(proof.legacySignature, 64), statementBytes)) {
       throw new Error("CROSS_CERTIFICATION_LEGACY_SIGNATURE_INVALID");
+    }
+    const v2Key = await crypto.subtle.importKey("spki", decode(participant.v2PublicKeySpki),
+      { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+    if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, v2Key,
+        decode(proof.v2Signature, 64), statementBytes)) {
+      throw new Error("CROSS_CERTIFICATION_V2_SIGNATURE_INVALID");
     }
     mappings.push({
       legacyFingerprint: proof.signerLegacyFingerprint,
