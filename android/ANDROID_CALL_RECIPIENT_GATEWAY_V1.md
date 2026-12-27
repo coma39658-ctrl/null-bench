@@ -24,7 +24,7 @@ All endpoints require POST + JSON and reject browser Origin headers. The gateway
 - A call challenge is available only when a valid, unexpired server-signed wake is supplied.
 - The actual invite is never returned by the challenge endpoint; it is returned only after the Queue verifies the installation-key signature.
 - Missed-call sync returns only call ID, mode, and timestamps; it does not return the invite, caller fingerprint, SDP, ICE, or FCM token.
-- Queue records expire as active calls after 30 seconds. The Durable Object alarm marks unanswered calls MISSED. Metadata is retained for up to seven days (maximum 100 records per installation). Android WorkManager performs a network-constrained sync at app start and periodically (15-minute minimum interval), so an offline phone can retrieve the missed-call notice after reconnecting. This is a staging default and the retention/notification cadence must be reviewed before production.
+- Queue records expire as active calls after 30 seconds. The Durable Object alarm marks unanswered calls MISSED. Metadata is retained for up to seven days (maximum 100 records per installation). Android WorkManager performs a network-constrained sync at app start, 35 seconds after app start or a verified incoming wake, and periodically (15-minute minimum interval), so an offline phone can retrieve the missed-call notice after reconnecting. This is a staging default and the retention/notification cadence must be reviewed before production.
 - Android must locally verify the server wake signature too. An unset public-key pin fails closed.
 
 ## Limitations
