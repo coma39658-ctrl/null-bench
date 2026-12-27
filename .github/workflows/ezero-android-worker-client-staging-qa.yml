@@ -101,6 +101,15 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Verify locked-screen call Worker contracts
+        run: |
+          node --test \
+            tests/ezero_locked_screen_call_staging_config_contract_v1.mjs \
+            tests/ezero_android_call_recipient_gateway_v1.test.mjs \
+            tests/ezero_call_pending_caller_gateway_v1.test.mjs \
+            tests/ezero_fcm_call_cancel_sender_v1.test.mjs
+      - name: Verify Android Worker client unit tests
+        run: gradle -p android :app:testDebugUnitTest
       - name: Restore and validate complete staging incoming-call configuration
         env:
           STAGING_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.STAGING_GOOGLE_SERVICES_JSON_BASE64 }}
@@ -142,15 +151,6 @@ jobs:
           }
           console.log("Firebase package and P-256 public-key pin validated; no credentials printed.");
           NODE
-      - name: Verify locked-screen call Worker contracts
-        run: |
-          node --test \
-            tests/ezero_locked_screen_call_staging_config_contract_v1.mjs \
-            tests/ezero_android_call_recipient_gateway_v1.test.mjs \
-            tests/ezero_call_pending_caller_gateway_v1.test.mjs \
-            tests/ezero_fcm_call_cancel_sender_v1.test.mjs
-      - name: Verify Android Worker client unit tests
-        run: gradle -p android :app:testDebugUnitTest
       - name: Assemble fully configured staging APK without deployment
         env:
           STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT: ${{ secrets.STAGING_ANDROID_ENROLLMENT_WORKER_ENDPOINT }}
