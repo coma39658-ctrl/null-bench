@@ -146,12 +146,14 @@ linked_documents(privacy_html, PRIVACY)
 # Keep strict Origin isolation. Replace ONLY this copy's CSP allowlist,
 # never relax the existing production GitHub Pages signaling policy.
 old_ws = "wss://ezero-browser-signaling-pilot.coma39658.workers.dev"
+previous_pr266_ws = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"
 new_ws = "wss://ezero-pr311-signaling-preview-20261227.coma39658.workers.dev"
 pr156_ws = "wss://ezero-browser-signaling-pr156-preview-v2.coma39658.workers.dev"
-if call_html.count(old_ws) != 1 or call_html.count(pr156_ws) != 1:
+if call_html.count(old_ws) != 1 or call_html.count(previous_pr266_ws) != 1 or call_html.count(pr156_ws) != 1:
     raise RuntimeError("Unexpected PR261 signaling CSP: fail closed")
 call_html = call_html.replace(old_ws, new_ws, 1)
-# The PR261 bundle must not retain the PR156 signaling endpoint as a fallback.
+# Remove both existing staging endpoints so this Pages preview can reach only its own Worker.
+call_html = call_html.replace(previous_pr266_ws, "", 1)
 call_html = call_html.replace(pr156_ws, "", 1)
 # Permit only the isolated signed-inbox Worker on the Cloudflare Pages preview CSP.
 old_inbox = "wss://ezero-trusted-friends-inbox-staging.coma39658.workers.dev"
@@ -282,6 +284,8 @@ if not signaling_config.is_file() or signaling_endpoint not in signaling_config.
     raise RuntimeError("Dedicated PR311 signaling Worker not bound in browser config")
 if pr156_signaling_endpoint in (OUT / CALL).read_text():
     raise RuntimeError("PR156 signaling endpoint must not be published in PR311 preview")
+if "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev" in (OUT / CALL).read_text():
+    raise RuntimeError("Previous PR266 signaling endpoint must not be published in PR311 preview")
 if signaling_endpoint not in (OUT / CALL).read_text():
     raise RuntimeError("Dedicated PR311 signaling WSS missing from browser CSP")
 if "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev" not in (OUT / CALL).read_text():
