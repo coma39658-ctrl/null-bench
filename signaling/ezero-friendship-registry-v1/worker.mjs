@@ -267,7 +267,7 @@ async function readJson(request) {
 }
 function errorStatus(error) {
   if (/TOO_LARGE/.test(error.message)) return 413;
-  if (/CONFLICT|ALREADY_REVOKED/.test(error.message)) return 409;
+  if (/CONFLICT|ALREADY_REVOKED|SEQUENCE_REPLAY/.test(error.message)) return 409;
   if (/INVALID|MISMATCH|UNKNOWN|SIGNATURE|HASH/.test(error.message)) return 400;
   return 503;
 }
@@ -278,7 +278,7 @@ export class EzeroFriendshipRelationship {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
     if (url.pathname !== "/approve" && url.pathname !== "/authorize" &&
-        url.pathname !== "/register-v2" && url.pathname !== "/cross-certify" && url.pathname !== "/cross-certify/revoke" && url.pathname !== "/internal-read") return json({ error: "NOT_FOUND" }, 404);
+        url.pathname !== "/register-v2" && url.pathname !== "/cross-certify" && url.pathname !== "/cross-certify/revoke" && url.pathname !== "/legacy-access/update" && url.pathname !== "/authorize-legacy-call" && url.pathname !== "/internal-read") return json({ error: "NOT_FOUND" }, 404);
     return this.ctx.blockConcurrencyWhile(async () => {
       try {
         const body = await readJson(request);
@@ -376,6 +376,166 @@ export class EzeroFriendshipRelationship {
           record.updatedAt = Date.now();
           await this.ctx.storage.put("relationship", record);
           return json({ protocol: "E-ZERO-REGISTRY-RESULT-2", relationshipId, status: "ACTIVE" }, 200);
+        }
+
+        if (url.pathname === "/legacy-access/update") {
+          const expected = ["protocol","relationshipId","statement","signature"];
+          if (!exactKeys(body, expected) ||
+              body.protocol !== "E-ZERO-LEGACY-FRIEND-ACCESS-UPDATE-1" ||
+              !RELATIONSHIP_RE.test(body.relationshipId || "") ||
+              !exactKeys(body.statement, ["protocol","version","origin","relationshipId","legacyBindingStatementHash",
+                "actorLegacyFingerprint","targetLegacyFingerprint","actorV2Fingerprint","blocked","sequence","nonce","issuedAt","expiresAt"])) {
+            return json({ error: "LEGACY_ACCESS_UPDATE_INVALID" }, 400);
+          }
+          const record = await this.ctx.storage.get("relationship");
+          const binding = record?.legacyBinding;
+          const s = body.statement;
+          if (!record || record.status !== "ACTIVE" || !binding ||
+              binding.status !== "ACTIVE" || binding.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1" ||
+              body.relationshipId !== record.relationshipId ||
+              s.protocol !== "E-ZERO-LEGACY-FRIEND-ACCESS-1" || s.version !== 1 ||
+              s.origin !== (record.transcript?.origin || "") || s.relationshipId !== record.relationshipId ||
+              s.legacyBindingStatementHash !== binding.statementHash ||
+              !/^[a-f0-9]{64}$/.test(s.actorLegacyFingerprint || "") ||
+              !/^[a-f0-9]{64}$/.test(s.targetLegacyFingerprint || "") ||
+              s.actorLegacyFingerprint === s.targetLegacyFingerprint ||
+              !FINGERPRINT_RE.test(s.actorV2Fingerprint || "") ||
+              typeof s.blocked !== "boolean" ||
+              !Number.isSafeInteger(s.sequence) || s.sequence < 1 ||
+              !/^[a-f0-9]{32}$/.test(s.nonce || "") ||
+              !Number.isSafeInteger(s.issuedAt) || !Number.isSafeInteger(s.expiresAt) ||
+              Math.abs(Date.now() - s.issuedAt) > 30_000 ||
+              s.expiresAt <= Date.now() || s.expiresAt > Date.now() + 120_000 ||
+              s.expiresAt <= s.issuedAt || s.expiresAt - s.issuedAt > 120_000) {
+            return json({ error: "LEGACY_ACCESS_UPDATE_BINDING_INVALID" }, 403);
+          }
+          const actor = binding.participants.find(p => p.legacyFingerprint === s.actorLegacyFingerprint);
+          const target = binding.participants.find(p => p.legacyFingerprint === s.targetLegacyFingerprint);
+          const participant = record.transcript.participants.find(p => p.fingerprint === s.actorV2Fingerprint);
+          if (!actor || !target || actor === target || actor.v2Fingerprint !== s.actorV2Fingerprint ||
+              !participant || participant.fingerprint !== actor.v2Fingerprint) {
+            return json({ error: "LEGACY_ACCESS_ACTOR_MISMATCH" }, 403);
+          }
+          const statementBytes = new TextEncoder().encode(canonical(s));
+          const statementHash = await sha256Hex(statementBytes);
+          const key = await crypto.subtle.importKey("spki", decode(participant.publicKeySpki),
+            { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+          if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+              decode(body.signature, 64), statementBytes)) {
+            return json({ error: "LEGACY_ACCESS_SIGNATURE_INVALID" }, 400);
+          }
+          const ledger = await this.ctx.storage.get("legacyAccessLedger") || {};
+          const ledgerKey = s.actorLegacyFingerprint + ":" + s.targetLegacyFingerprint;
+          const prior = ledger[ledgerKey];
+          if (prior && prior.sequence === s.sequence && prior.statementHash === statementHash &&
+              prior.signature === body.signature) {
+            return json({ protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-RESULT-1",
+              relationshipId: record.relationshipId, blocked: prior.blocked,
+              sequence: prior.sequence, idempotent: true });
+          }
+          if (prior && s.sequence <= prior.sequence) {
+            return json({ error: "LEGACY_ACCESS_SEQUENCE_REPLAY" }, 409);
+          }
+          ledger[ledgerKey] = {
+            actorLegacyFingerprint: s.actorLegacyFingerprint,
+            targetLegacyFingerprint: s.targetLegacyFingerprint,
+            actorV2Fingerprint: s.actorV2Fingerprint,
+            blocked: s.blocked, sequence: s.sequence, statementHash,
+            signature: body.signature, issuedAt: s.issuedAt
+          };
+          await this.ctx.storage.put("legacyAccessLedger", ledger);
+          return json({ protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-RESULT-1",
+            relationshipId: record.relationshipId, blocked: s.blocked,
+            sequence: s.sequence, idempotent: false });
+        }
+
+        if (url.pathname === "/authorize-legacy-call") {
+          const expected = ["protocol","relationshipId","callerLegacyFingerprint","recipientLegacyFingerprint",
+            "callerFingerprint","recipientFingerprint","callId","nonce","mode","expiresAt","signedInvite","expectedOrigin"];
+          if (!exactKeys(body, expected) ||
+              body.protocol !== "E-ZERO-LEGACY-SAVED-FRIEND-CALL-AUTH-1" ||
+              !RELATIONSHIP_RE.test(body.relationshipId || "") ||
+              !/^[a-f0-9]{64}$/.test(body.callerLegacyFingerprint || "") ||
+              !/^[a-f0-9]{64}$/.test(body.recipientLegacyFingerprint || "") ||
+              !FINGERPRINT_RE.test(body.callerFingerprint || "") ||
+              !FINGERPRINT_RE.test(body.recipientFingerprint || "") ||
+              body.callerFingerprint === body.recipientFingerprint ||
+              !ID_RE.test(body.callId || "") || !ID_RE.test(body.nonce || "") ||
+              !["audio","video"].includes(body.mode) ||
+              !Number.isSafeInteger(body.expiresAt) || body.expiresAt <= Date.now() ||
+              body.expiresAt > Date.now() + CALL_TTL_MS ||
+              !exactKeys(body.signedInvite, ["payload","signature"]) ||
+              !exactKeys(body.signedInvite.payload, ["callerFingerprint","callerPublicKeySpki","callId","expiresAt","issuedAt","mode","nonce","origin","protocol","recipientFingerprint","relationshipId","v"]) ||
+              typeof body.signedInvite.signature !== "string") {
+            return json({ error: "LEGACY_CALL_AUTH_REQUEST_INVALID" }, 400);
+          }
+          const record = await this.ctx.storage.get("relationship");
+          const binding = record?.legacyBinding;
+          if (!record || record.status !== "ACTIVE" || !binding || binding.status !== "ACTIVE" ||
+              binding.protocol !== "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1" ||
+              !Array.isArray(binding.participants) || binding.participants.length !== 2) {
+            return json({ authorized: false, error: "LEGACY_CROSS_CERTIFICATION_NOT_ACTIVE" }, 403);
+          }
+          const callerMap = binding.participants.find(p => p.legacyFingerprint === body.callerLegacyFingerprint);
+          const recipientMap = binding.participants.find(p => p.legacyFingerprint === body.recipientLegacyFingerprint);
+          const caller = record.transcript?.participants?.find(p => p.fingerprint === body.callerFingerprint);
+          const recipient = record.transcript?.participants?.find(p => p.fingerprint === body.recipientFingerprint);
+          if (!callerMap || !recipientMap || callerMap === recipientMap ||
+              callerMap.v2Fingerprint !== body.callerFingerprint ||
+              recipientMap.v2Fingerprint !== body.recipientFingerprint ||
+              !caller || !recipient || caller.fingerprint === recipient.fingerprint) {
+            return json({ authorized: false, error: "LEGACY_CALL_PARTICIPANT_BINDING_MISMATCH" }, 403);
+          }
+          const accessLedger = await this.ctx.storage.get("legacyAccessLedger") || {};
+          const callerAccess = accessLedger[body.callerLegacyFingerprint + ":" + body.recipientLegacyFingerprint];
+          const recipientAccess = accessLedger[body.recipientLegacyFingerprint + ":" + body.callerLegacyFingerprint];
+          if (!callerAccess || !recipientAccess) {
+            return json({ authorized: false, error: "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN" }, 403);
+          }
+          if (callerAccess.blocked === true || recipientAccess.blocked === true) {
+            return json({ authorized: false, error: "LEGACY_FRIEND_BLOCKED" }, 403);
+          }
+          if (callerAccess.blocked !== false || recipientAccess.blocked !== false) {
+            return json({ authorized: false, error: "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN" }, 403);
+          }
+          const now = Date.now();
+          const invite = body.signedInvite.payload;
+          if (body.expectedOrigin !== (record.transcript.origin || "") ||
+              invite.v !== 1 || invite.protocol !== "E-ZERO-SAVED-FRIEND-CALL-1" ||
+              invite.origin !== body.expectedOrigin ||
+              invite.callerFingerprint !== caller.fingerprint ||
+              invite.callerPublicKeySpki !== caller.publicKeySpki ||
+              invite.recipientFingerprint !== recipient.fingerprint ||
+              invite.relationshipId !== body.relationshipId ||
+              invite.callId !== body.callId || invite.nonce !== body.nonce ||
+              invite.mode !== body.mode || invite.expiresAt !== body.expiresAt ||
+              !Number.isSafeInteger(invite.issuedAt) || invite.issuedAt > now + 5_000 ||
+              invite.expiresAt <= now || invite.expiresAt <= invite.issuedAt ||
+              invite.expiresAt - invite.issuedAt > CALL_TTL_MS) {
+            return json({ error: "LEGACY_CALL_AUTH_INVITE_BINDING_INVALID" }, 400);
+          }
+          const key = await crypto.subtle.importKey("spki", decode(caller.publicKeySpki),
+            { name: "ECDSA", namedCurve: "P-256" }, true, ["verify"]);
+          if (!await crypto.subtle.verify({ name: "ECDSA", hash: "SHA-256" }, key,
+              decode(body.signedInvite.signature, 64), new TextEncoder().encode(canonical(invite)))) {
+            return json({ error: "LEGACY_CALL_AUTH_SIGNATURE_INVALID" }, 400);
+          }
+          const used = (await this.ctx.storage.get("usedCalls") || []).filter(x => x.expiresAt > now);
+          const inviteDigest = await sha256Hex(new TextEncoder().encode(canonical(body.signedInvite)));
+          const prior = used.find(x => x.callId === body.callId || x.nonce === body.nonce);
+          if (prior) {
+            if (prior.callId === body.callId && prior.nonce === body.nonce &&
+                prior.inviteDigest === inviteDigest && prior.legacyRelationshipId === body.relationshipId) {
+              return json({ authorized: true, relationshipId: record.relationshipId,
+                legacyAuthorized: true, idempotent: true });
+            }
+            return json({ error: "LEGACY_CALL_REPLAY_REJECTED" }, 409);
+          }
+          used.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt,
+            inviteDigest, legacyRelationshipId: body.relationshipId });
+          await this.ctx.storage.put("usedCalls", used.slice(-MAX_USED_CALLS));
+          return json({ authorized: true, relationshipId: record.relationshipId,
+            legacyAuthorized: true, idempotent: false });
         }
 
         if (url.pathname === "/approve") {
@@ -597,6 +757,45 @@ export default {
         });
       } catch (error) { return json({ error: error?.message || "APPROVAL_FAILED" }, errorStatus(error)); }
     }
+    if (url.pathname === "/v1/relationships/legacy-access") {
+      if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) {
+        return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
+      }
+      try {
+        const body = await readJson(request);
+        if (body?.protocol !== "E-ZERO-LEGACY-FRIEND-ACCESS-UPDATE-1" ||
+            !RELATIONSHIP_RE.test(body.relationshipId || "")) {
+          return json({ error: "LEGACY_ACCESS_UPDATE_INVALID" }, 400);
+        }
+        const id = env.RELATIONSHIPS.idFromName(body.relationshipId);
+        return env.RELATIONSHIPS.get(id).fetch("https://relationship.internal/legacy-access/update", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+      } catch (error) {
+        return json({ error: error?.message || "LEGACY_ACCESS_UPDATE_FAILED" }, errorStatus(error));
+      }
+    }
+
+    if (url.pathname === "/v1/authorize-legacy-call") {
+      if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) {
+        return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
+      }
+      try {
+        const body = await readJson(request);
+        if (body?.protocol !== "E-ZERO-LEGACY-SAVED-FRIEND-CALL-AUTH-1" ||
+            !RELATIONSHIP_RE.test(body.relationshipId || "")) {
+          return json({ error: "LEGACY_CALL_AUTH_REQUEST_INVALID" }, 400);
+        }
+        body.expectedOrigin = env.PUBLIC_ORIGIN;
+        const id = env.RELATIONSHIPS.idFromName(body.relationshipId);
+        return env.RELATIONSHIPS.get(id).fetch("https://relationship.internal/authorize-legacy-call", {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
+        });
+      } catch (error) {
+        return json({ error: error?.message || "LEGACY_CALL_AUTHORIZATION_FAILED" }, errorStatus(error));
+      }
+    }
+
     if (url.pathname === AUTH_PATH) {
       if (request.method !== "POST" || !env.PUBLIC_ORIGIN || request.headers.get("Origin") !== env.PUBLIC_ORIGIN) {
         return json({ error: "ORIGIN_OR_METHOD_REJECTED" }, 403);
