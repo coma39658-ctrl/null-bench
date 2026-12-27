@@ -102,6 +102,28 @@ export default {
       }});
     }
     const origin = request.headers.get("Origin");
+    const internalResolveRoute = u.pathname === "/internal/v1/installations/resolve";
+    if (internalResolveRoute) {
+      const secret = env.ENROLLMENT_INTERNAL_ACCESS_SECRET || "";
+      const supplied = request.headers.get("X-EZERO-Enrollment-Internal") || "";
+      if (request.method !== "POST" || origin !== null || !secret || secret.length < 32 ||
+          supplied.length !== secret.length) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      let diff = 0;
+      for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ supplied.charCodeAt(i);
+      if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
+        return response({error:"CONTENT_TYPE"},415);
+      const body = await readJson(request);
+      if (!body) return response({error:"BAD_BODY"},400);
+      if (!env.ENROLLMENT?.idFromName) return response({error:"UNAVAILABLE"},503);
+      const id = env.ENROLLMENT.idFromName("global-root-enrollment-v1");
+      return env.ENROLLMENT.get(id).fetch(new Request("https://enrollment.internal/internal/v1/installations/resolve", {
+        method:"POST", headers:{
+          "Content-Type":"application/json",
+          "X-EZERO-Enrollment-Internal":supplied
+        }, body:JSON.stringify(body)
+      }));
+    }
     const androidRoute = u.pathname === "/v1/android/enrollment/challenge" ||
       u.pathname === "/v1/android/enrollment/complete" ||
       u.pathname === "/v1/android/devices/current/push-token";
@@ -154,7 +176,47 @@ export class AndroidEnrollmentRegistry extends DurableObject {
   }
 
   async fetch(request) {
-    const u = new URL(request.url), body = await readJson(request);
+    const u = new URL(request.url);
+    if (u.pathname === "/internal/v1/installations/resolve") {
+      const secret = this.env.ENROLLMENT_INTERNAL_ACCESS_SECRET || "";
+      const supplied = request.headers.get("X-EZERO-Enrollment-Internal") || "";
+      if (request.method !== "POST" || request.headers.has("Origin") || !secret || secret.length < 32 ||
+          supplied.length !== secret.length) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      let diff = 0;
+      for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ supplied.charCodeAt(i);
+      if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      const body = await readJson(request);
+      if (!body || Object.keys(body).sort().join(",") !== "installationFingerprint,installationId,protocol" ||
+          body.protocol !== "EZERO-BINDING-REGISTRY-1" ||
+          !INSTALLATION_ID.test(body.installationId || "") || !FP.test(body.installationFingerprint || "")) {
+        return response({error:"INTERNAL_RESOLVE_REQUEST_INVALID"},400);
+      }
+      const index = await this.ctx.storage.get("installation-id:"+body.installationId);
+      if (!index || !FP.test(index.device_fp || "")) return response({error:"INSTALLATION_NOT_ACTIVE"},404);
+      const devices = (await this.ctx.storage.get("devices")) || {};
+      const device = devices[index.device_fp];
+      if (!device || device.active !== true || device.revoked === true ||
+          device.installation_id !== body.installationId || !FP.test(device.root_fp || "") ||
+          typeof device.device_spki !== "string") return response({error:"INSTALLATION_NOT_ACTIVE"},404);
+      const deviceSpkiBytes = decode64(device.device_spki,512);
+      if (!deviceSpkiBytes || await fingerprint(deviceSpkiBytes) !== body.installationFingerprint ||
+          await fingerprint(deviceSpkiBytes) !== index.device_fp) return response({error:"INSTALLATION_KEY_MISMATCH"},403);
+      const roots = (await this.ctx.storage.get("roots")) || {};
+      const root = roots[device.root_fp];
+      if (!root || root.active !== true) return response({error:"ROOT_NOT_ACTIVE"},403);
+      const rootSpkiBytes = decode64(root.spki,512);
+      if (!rootSpkiBytes || await fingerprint(rootSpkiBytes) !== device.root_fp)
+        return response({error:"ROOT_REGISTRY_CORRUPT"},503);
+      return response({
+        active:true,
+        rootActive:true,
+        rootFingerprint:device.root_fp,
+        installationId:body.installationId,
+        installationFingerprint:body.installationFingerprint,
+        installationSpki:device.device_spki
+      });
+    }
+    const body = await readJson(request);
     if (!body) return response({error:"BAD_BODY"},400);
     const rateAllowed = await this.consumeRateLimit(request, u.pathname);
     if (!rateAllowed) return new Response(JSON.stringify({error:"RATE_LIMITED"}), {
