@@ -75,3 +75,24 @@ test("both signers use deterministic sorted-key canonicalization", () => {
   assert.match(source, /const canonical=stableCanonical\(canonicalValue\)/);
   assert.match(trustSource, /stableCanonical\(statement\)/);
 });
+
+const registrySource = fs.readFileSync(
+  path.join(__dirname, "..", "signaling", "ezero-friendship-registry-v1", "worker.mjs"),
+  "utf8"
+);
+
+test("Registry cross-certification endpoint requires both Legacy and V2 signatures", () => {
+  assert.match(registrySource, /\/v1\/relationships\/cross-certify/);
+  assert.match(registrySource, /validateLegacyCrossCertification/);
+  assert.match(registrySource, /decode\(proof\.legacySignature, 64\)/);
+  assert.match(registrySource, /decode\(proof\.v2Signature, 64\)/);
+  assert.match(registrySource, /CROSS_CERTIFICATION_MAPPING_CONFLICT/);
+  assert.match(registrySource, /record\.legacyBinding/);
+});
+
+test("Registry mapping is bound to an already ACTIVE V2 relationship and matching V2 public keys", () => {
+  assert.match(registrySource, /record\.status !== "ACTIVE"/);
+  assert.match(registrySource, /s\.relationshipId !== record\.relationshipId/);
+  assert.match(registrySource, /await fingerprint\(p\.v2PublicKeySpki\) !== p\.v2Fingerprint/);
+  assert.match(registrySource, /await legacyFingerprint\(proof\.signerLegacyPublicKeySpki\) !== proof\.signerLegacyFingerprint/);
+});
