@@ -11,6 +11,7 @@ function rootFingerprintForIdentity(identityFingerprint) {
 }
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
 const OPAQUE_ID = /^[A-Za-z0-9_-]{22,128}$/;
+const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
 const enc = new TextEncoder();
 
 function exactKeys(value, keys) {
@@ -38,7 +39,7 @@ function validateRequest(value) {
   if (!exactKeys(value, ["relationshipId", "identityFingerprint", "installationId", "installationFingerprint"]) ||
       !RELATIONSHIP_ID.test(value.relationshipId || "") ||
       !IDENTITY_FP.test(value.identityFingerprint || "") ||
-      !OPAQUE_ID.test(value.installationId || "") ||
+      !INSTALLATION_ID.test(value.installationId || "") ||
       !INSTALLATION_FP.test(value.installationFingerprint || "")) {
     throw new Error("BINDING_REQUEST_INVALID");
   }
