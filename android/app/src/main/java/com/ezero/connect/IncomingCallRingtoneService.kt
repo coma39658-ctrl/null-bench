@@ -34,7 +34,7 @@ class IncomingCallRingtoneService : Service() {
         val remaining = IncomingCallRingtonePolicy.remainingDurationMs(
             expiresAt, System.currentTimeMillis()
         )
-        if (callId.isNullOrBlank() || remaining == null) {
+        if (callId.isNullOrBlank() || remaining == null || stoppedCallId == callId) {
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -47,8 +47,8 @@ class IncomingCallRingtoneService : Service() {
         activeCallId = callId
         currentCallId = callId
 
-        ensureServiceChannel()
         try {
+            ensureServiceChannel()
             val notification = buildServiceNotification()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 startForeground(
@@ -174,12 +174,15 @@ class IncomingCallRingtoneService : Service() {
 
         @Volatile
         private var activeCallId: String? = null
+        @Volatile
+        private var stoppedCallId: String? = null
 
         fun start(context: Context, callId: String, expiresAt: Long): Boolean {
             val intent = Intent(context, IncomingCallRingtoneService::class.java).apply {
                 putExtra(EXTRA_CALL_ID, callId)
                 putExtra(EXTRA_EXPIRES_AT, expiresAt)
             }
+            stoppedCallId = null
             activeCallId = callId
             return try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -196,6 +199,7 @@ class IncomingCallRingtoneService : Service() {
 
         fun stop(context: Context, callId: String) {
             if (!IncomingCallRingtonePolicy.matchesActiveCall(activeCallId, callId)) return
+            stoppedCallId = callId
             context.stopService(Intent(context, IncomingCallRingtoneService::class.java))
         }
     }
