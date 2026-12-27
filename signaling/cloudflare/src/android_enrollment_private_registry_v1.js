@@ -29,7 +29,9 @@ async function readJson(request) {
 export default {
   async fetch(request,env) {
     const url=new URL(request.url);
-    if(url.pathname!=="/internal/v1/installations/resolve") return json({error:"NOT_FOUND"},404);
+    const isInstallationResolve=url.pathname==="/internal/v1/installations/resolve";
+    const isPushTokenResolve=url.pathname==="/internal/v1/installations/push-token/resolve";
+    if(!isInstallationResolve&&!isPushTokenResolve) return json({error:"NOT_FOUND"},404);
     const supplied=request.headers.get("X-EZERO-Registry-Internal")||"";
     if(request.method!=="POST" || request.headers.has("Origin") ||
        !secretMatches(supplied,env.ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET||"")) {
@@ -38,8 +40,9 @@ export default {
     if(!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
       return json({error:"CONTENT_TYPE"},415);
     const body=await readJson(request);
+    const expectedProtocol=isPushTokenResolve?"EZERO-ANDROID-PUSH-TOKEN-RESOLVE-1":"EZERO-BINDING-REGISTRY-1";
     if(!exactKeys(body,["protocol","installationId","installationFingerprint"]) ||
-       body.protocol!=="EZERO-BINDING-REGISTRY-1" ||
+       body.protocol!==expectedProtocol ||
        !INSTALLATION_ID.test(body.installationId||"") || !FP.test(body.installationFingerprint||"")) {
       return json({error:"INTERNAL_RESOLVE_REQUEST_INVALID"},400);
     }
@@ -48,7 +51,10 @@ export default {
     const backendSecret=env.ENROLLMENT_INTERNAL_ACCESS_SECRET||"";
     if(backendSecret.length<32) return json({error:"ENROLLMENT_BACKEND_SECRET_UNAVAILABLE"},503);
     const id=env.ENROLLMENT.idFromName("global-root-enrollment-v1");
-    return env.ENROLLMENT.get(id).fetch("https://enrollment.internal/internal/v1/installations/resolve",{
+    const targetPath=isPushTokenResolve
+      ? "/internal/v1/installations/push-token/resolve"
+      : "/internal/v1/installations/resolve";
+    return env.ENROLLMENT.get(id).fetch("https://enrollment.internal"+targetPath,{
       method:"POST",
       headers:{
         "Content-Type":"application/json",
