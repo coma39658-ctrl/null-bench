@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, createPublicKey, verify } from "node:crypto";
+import { generateKeyPairSync, verify } from "node:crypto";
 import { canonicalCallCancel, createSignedCallCancel } from "../signaling/cloudflare/src/fcm_call_wake_sender_v1.js";
 
 const b64url = value => Buffer.from(value).toString("base64url");
@@ -11,7 +11,7 @@ const cancelNonce = "SERVER_CANCEL_NONCE_123456";
 test("server cancellation wake signs exact call ID and original call nonce", async () => {
   const pair = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
   const privateKey = pair.privateKey.export({ format: "der", type: "pkcs8" });
-  const publicKey = createPublicKey(pair.publicKey);
+  const publicKey = pair.publicKey;
   const now = 1_800_000_000_000;
   const cancelledAt = now;
   const env = {
