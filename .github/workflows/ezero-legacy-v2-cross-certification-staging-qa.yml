@@ -7,6 +7,7 @@ on:
       - "js/ezero_connect_trust_v1.js"
       - "js/ezero_connect_identity_v1.js"
       - "signaling/ezero-friendship-registry-v1/worker.mjs"
+      - "signaling/ezero-friendship-registry-v1/wrangler.jsonc"
       - "tests/test_ezero_legacy_v2_cross_certification_signer_contract_20261227.cjs"
       - "tests/test_ezero_legacy_v2_cross_certification_crypto_20261227.cjs"
       - "tests/test_ezero_legacy_call_authorization_contract_20261227.cjs"
@@ -16,6 +17,7 @@ on:
       - "ezero-a05-call-delivery-adapter-contract-staging-20261227"
       - "ezero-legacy-crosscert-call-auth-staging-20261227"
       - "ezero-legacy-crosscert-call-auth-verified-ci-staging-20261227"
+      - "ezero-stable-legacy-block-ledger-staging-20261228"
     paths:
       - "js/ezero_saved_friend_stage_engine_v0_1.js"
       - "js/ezero_connect_trust_v1.js"
