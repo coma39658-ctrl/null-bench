@@ -127,14 +127,13 @@ async function block(fp){
    if(state.list.length>=LIMIT)return false;
    if(!writeBlocklist(store,[fp,...state.list]))return false;
   }
-  // The deny-list is authoritative even if local friend cleanup fails.
-  removeLocalUnlocked(fp);
-  return true;
+  // A durable deny-list write remains authoritative even when local
+  // friend cleanup fails. Report the partial failure without weakening access.
+  const cleanupOk=removeLocalUnlocked(fp);
+  return {durableBlocked:true,cleanupOk};
  });
- if(!result.ok||result.value!==true){
-  // A failed Block attempt denies this peer for the rest of this page session.
-  // The UI is told to revoke any prompt; reload is required to clear this
-  // temporary deny if persistent storage cannot be repaired.
+ if(!result.ok||!result.value||result.value.durableBlocked!==true){
+  // No verified durable Block: deny this peer for the rest of this page session.
   sessionDenied.add(fp);emit(fp,"block-unavailable");return false;
  }
  sessionDenied.delete(fp);
@@ -143,8 +142,9 @@ async function block(fp){
   if(peer?.connected()===true&&peer.peerFingerprint()===fp)
    document.getElementById("hangup")?.click();
  }catch(_){}
- emit(fp,"blocked");
- return true;
+ // Reconcile the UI even when cleanup failed: the durable deny-list is active.
+ emit(fp,result.value.cleanupOk===true?"blocked":"blocked-cleanup-failed");
+ return result.value.cleanupOk===true;
 }
 async function unblock(fp){
  // A failed persistent Block creates a session-only deny. Do not let an
