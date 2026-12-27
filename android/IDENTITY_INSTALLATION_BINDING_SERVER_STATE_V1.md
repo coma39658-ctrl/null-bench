@@ -52,11 +52,12 @@ Request:
 Exact response:
 - `active: true`
 - `rootActive: true`
+- `rootFingerprint`: lowercase SHA-256 fingerprint of the Root key that approved this enrolled installation
 - same `installationId`
 - same `installationFingerprint`
 - `installationSpki`: base64url SPKI read from the active Root-approved enrollment record
 
-The Registry must independently confirm installation ownership, enrolled state, Root status and revocation state. No client-supplied SPKI is accepted.
+The Registry must independently confirm installation ownership, enrolled state, Root status and revocation state. It must return the Root fingerprint from the authoritative enrollment record; it must not accept a caller-supplied Root fingerprint as proof. The state machine requires `rootFingerprint` to equal the saved-friend `identityFingerprint` normalized from uppercase colon-separated hex to lowercase hex. No client-supplied SPKI is accepted.
 
 **These two exact adapter endpoints are requirements, not existing routes.** The current PR #235 call-gate adapter exposes only `/v1/authorize-call`; it does not expose the binding participant lookup. The PR #231 enrollment candidate has no private installation lookup service-binding endpoint. Do not point this state machine at those services until they implement and test the exact contracts.
 
@@ -80,13 +81,21 @@ The current Android enrollment candidate and client use `device_fp` (SHA-256 of 
 
 They do **not** currently issue or persist the separate opaque `installationId` expected by the QR handoff and this state machine, and the candidate has no private lookup endpoint that returns an installation record by that ID. Do not silently substitute `device_fp` for `installationId`: they are different identifiers with different semantics.
 
-There is also no implemented authoritative assertion that the enrollment `root_fp` is the same account identity as the browser's mutual-friend participant fingerprint. A Root-approved Android device and an active browser friendship are two separate trust facts until an explicit, server-verified account-to-Root binding exists.
+### Account-to-Root proof — contract decision
 
-Before the private enrollment adapter can be built, the protocol must decide whether to:
-- introduce a stable random opaque installation ID, stored alongside device_fp and root_fp in the enrollment registry; or
-- formally redesign the handoff to use the existing device_fp as the installation identifier, updating Android QR, browser QR, binding statement, Registry and tests together.
+The current browser code provides a direct, testable key relationship: `js/ezero_connect_identity_v1.js` and `js/ezero_connect_root_signer_v1.js` use the same IndexedDB database (`ezero-connect-device-identity`), object store (`device-keys`) and record (`primary-device`). The Root signer therefore signs with the same non-extractable P-256 identity key used by the Trusted Friends participant. The browser Root signer emits a lowercase, unseparated SHA-256 fingerprint; Trusted Friends displays the same SPKI fingerprint as uppercase colon-separated bytes.
 
-Whichever representation is selected, the private service must resolve the enrolled device SPKI, device_fp, root_fp, revocation status, and the separately verified account-identity-to-root authorization. It must not infer ownership from possession of a QR or from a client-supplied fingerprint.
+**Chosen server invariant:** the Enrollment Registry must return the authoritative `root_fp` as `rootFingerprint`; the binding state machine normalizes the friendship participant fingerprint and requires exact equality. A Root-approved Android installation is accepted for a friendship only when its Root key is exactly the same key as that friendship participant. This is not inferred from QR possession: enrollment already verifies the signature against the pre-provisioned active Root SPKI, while the Friendship Registry supplies the active participant SPKI. The binding state machine now enforces the equality at both challenge issue and completion.
+
+This is a source-contract decision, not proof that the future private adapters or live registries are implemented. The independently pinned Root SPKI on Android remains a separate local safety check; the server-side Root registry must still be provisioned out-of-band and fail closed.
+
+### Installation ID — contract decision
+
+Keep `installationId` distinct from `device_fp`. The chosen representation is a **server-generated opaque installation ID**: 24 cryptographically random bytes encoded as unpadded base64url (32 characters). Generate it only after successful Root-approved enrollment, persist it atomically alongside the enrollment record keyed by `device_fp`, and enforce uniqueness. Return it in the successful enrollment response so Android can persist it in app-private enrollment state and display it in the future device-binding QR. Do not regenerate it during token refresh or app restart. Re-enrollment after revocation must not silently reuse the revoked installation ID.
+
+The existing `device_fp` remains the SHA-256 fingerprint of the Android Keystore SPKI and continues to bind signatures/token registration to the actual key. The opaque ID identifies the app installation record; it is not a substitute for cryptographic device proof.
+
+**Not implemented yet:** PR #231 currently stores only `device_fp`, `root_fp` and `device_spki`; it does not issue or return `installationId`. The Android enrollment client does not persist this ID, and no private lookup endpoint exists. The next implementation must update the isolated enrollment Worker, Android response validation/persistence, QR envelope, private lookup contract and tests together. The private service must resolve the installation ID to the exact device_fp/SPKI/root_fp and revocation state; it must not accept client-chosen IDs or infer ownership from QR possession.
 
 ## Lifecycle
 
