@@ -1,0 +1,43 @@
+name: E-ZERO PR311 Cloudflare Pages isolation preflight
+
+on:
+  push:
+    branches:
+      - ezero-pr311-cloudflare-pages-isolation-20261227
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr311-cloudflare-pages-isolation-preflight
+  cancel-in-progress: false
+
+jobs:
+  static-preflight:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate isolated Worker source and config
+        run: |
+          set -euo pipefail
+          node --check signaling/cloudflare/src/worker_pr311_pages_preview_20261227.js
+          node --check signaling/cloudflare/src/trusted_inbox_pr311_pages_preview_20261227.js
+          node tests/ezero_pr311_signaling_worker_contract_20261227.cjs
+          node tests/ezero_pr311_inbox_worker_contract_20261227.cjs
+          node tests/ezero_pr311_pages_build_contract_20261227.cjs
+      - name: Build Pages bundle and run existing regression contracts
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/build_ezero_pr311_cloudflare_pages_preview_20261227.py
+          python3 scripts/build_ezero_pr311_cloudflare_pages_preview_20261227.py
+          test -s dist_ezero_pr311_cloudflare_pages_preview_20261227/index.html
+          test -s dist_ezero_pr311_cloudflare_pages_preview_20261227/ezero_trusted_friends_staging_20261106.html
+          test -s dist_ezero_pr311_cloudflare_pages_preview_20261227/pages-preview-origin.txt
