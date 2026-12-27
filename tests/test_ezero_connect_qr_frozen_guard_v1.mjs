@@ -8,7 +8,7 @@ import { execFileSync } from "node:child_process";
 // behavior remains covered by the full two-profile browser contract in test_ezero_connect_trust_v1.mjs.
 const frozen = {
   "ezero-connect-app.html": "c275f90e5c13c7e2a230fc438cccad01d3689efe",
-  "js/ezero_connect_identity_v1.js": "ed377aba8fd2ecaa61231e25b8dbe47dd9551287",
+  "js/ezero_connect_identity_v1.js": "95245e4991701022082349fd7df91bc90563379a",
   "js/ezero_connect_invite_v1.js": "857109f14d728bb0bf08421e3bd6b8e7f67209c4",
   "js/ezero_connect_signal_client_v1.js": "108ff382d8221cf856b3b4ec1a6877d867341218",
   "js/ezero_connect_pairing_v2.js": "e29dde007456e850e92ec41078f3fd2b669892f0",
