@@ -267,7 +267,7 @@ async function readJson(request) {
 }
 function errorStatus(error) {
   if (/TOO_LARGE/.test(error.message)) return 413;
-  if (/CONFLICT|ALREADY_REVOKED/.test(error.message)) return 409;
+  if (/CONFLICT|ALREADY_REVOKED|SEQUENCE_REPLAY/.test(error.message)) return 409;
   if (/INVALID|MISMATCH|UNKNOWN|SIGNATURE|HASH/.test(error.message)) return 400;
   return 503;
 }
