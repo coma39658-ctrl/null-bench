@@ -7,10 +7,14 @@ on:
       - ezero-android-native-worker-origin-staging-20261125
       - ezero-android-enrollment-worker-integration-staging-20261125
       - ezero-android-fcm-token-registration-staging-20261127
+      - ezero-identity-installation-qr-handoff-contract-staging-20261227
     paths:
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
       - "signaling/cloudflare/src/identity_installation_binding_v1.mjs"
       - "tests/ezero_identity_installation_binding_v1.test.mjs"
+      - "signaling/cloudflare/src/identity_installation_binding_qr_v1.mjs"
+      - "tests/ezero_identity_installation_binding_qr_v1.test.mjs"
+      - "android/IDENTITY_INSTALLATION_BINDING_QR_HANDOFF_V1.md"
       - "tests/ezero_browser_identity_binding_handoff_v1.test.mjs"
       - "js/ezero_connect_identity_v1.js"
       - "signaling/cloudflare/wrangler.android-enrollment-candidate-v1.jsonc"
@@ -38,6 +42,8 @@ jobs:
         run: node --test tests/ezero_android_fcm_token_registration_contract_v1.test.mjs
       - name: Verify identity-to-installation dual-key binding contract
         run: node --test tests/ezero_identity_installation_binding_v1.test.mjs tests/ezero_browser_identity_binding_handoff_v1.test.mjs
+      - name: Verify identity-installation QR handoff envelopes
+        run: node --test tests/ezero_identity_installation_binding_qr_v1.test.mjs
       - name: Parse browser identity module
         run: node --check js/ezero_connect_identity_v1.js
       - name: Validate isolated Worker bundle without deploying
