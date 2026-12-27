@@ -8,6 +8,9 @@ const config=JSON.parse(readFileSync(
 const source=readFileSync(
   new URL("../signaling/cloudflare/src/identity_installation_binding_private_worker_v1.js",import.meta.url),"utf8"
 );
+const state=readFileSync(
+  new URL("../signaling/cloudflare/src/identity_installation_binding_state_v1.mjs",import.meta.url),"utf8"
+);
 test("binding Worker is private and binds only the two intended Registry services",()=>{
   assert.equal(config.workers_dev,false);
   assert.deepEqual(config.services,[
@@ -32,6 +35,6 @@ test("challenge and completion are the only exposed internal operations",()=>{
   assert.match(source,/\/internal\/v1\/binding\/complete/);
   assert.match(source,/issueIdentityInstallationBindingChallenge/);
   assert.match(source,/completeIdentityInstallationBinding/);
-  assert.match(source,/transactionSync/); // atomic single-use consumption remains in state machine
+  assert.match(state,/transactionSync/); // atomic single-use consumption remains in state machine
 });
 console.log("EZERO_IDENTITY_INSTALLATION_BINDING_PRIVATE_WORKER_CONTRACT_V1_PASS");
