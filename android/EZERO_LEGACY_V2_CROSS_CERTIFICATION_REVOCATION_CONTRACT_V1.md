@@ -1,6 +1,6 @@
 # E-ZERO Legacy-to-V2 Cross-Certification Revocation Contract V1
 
-Status: STAGING DESIGN PROPOSAL ONLY — NOT IMPLEMENTED, NOT DEPLOYED, NOT PHONE-VERIFIED.
+Status: STAGING CONTRACT — unilateral revocation rule approved. Isolated Registry route and executable tests are now a staging candidate; CI verification pending. Not deployed or phone-verified.
 
 Branch: `ezero-a05-call-delivery-adapter-contract-staging-20261227`
 Related: PR #340
@@ -18,7 +18,7 @@ Scope: revoke only the additive Legacy-to-V2 cross-certification mapping. This c
 
 ## 2. Proposed authority and consent semantics
 
-Proposal for review, not a deployed behavior:
+Approved design rule for the staging candidate; not a deployed behavior:
 
 1. Either participant may revoke the cross-certification mapping unilaterally. A participant is withdrawing their own consent to the additive identity link; the other participant cannot veto withdrawal.
 2. The revoker must sign a fresh, canonical, short-lived revocation statement with the V2 identity key already bound to that participant in the ACTIVE Registry transcript.
@@ -85,7 +85,7 @@ Before and after successful revoke, rejected revoke, timeout, retry, and re-link
 - V2 Trusted Contact and Registry relationship remain ACTIVE unless independently revoked by its own authenticated process.
 - Only the separate `legacyBinding` metadata may transition from ACTIVE to REVOKED or be replaced by a newly approved ceremony record.
 
-## 6. Evidence gates
+## 6. Current implementation boundary\n\n- The isolated candidate route is `POST /v1/relationships/cross-certify/revoke`; it verifies the revoker's V2 signature against a participant key in the stored ACTIVE V2 transcript and the participant's ACTIVE/REVOKED cross-certification mapping.\n- Successful revocation writes a `REVOKED` tombstone while retaining the original mapping and relationship record. Exact signed retries are idempotent; a different revocation cannot overwrite the tombstone.\n- This route does not yet gate or authorize any call. The existing `/v1/authorize-call` behavior is intentionally unchanged. The Legacy call-delivery adapter discriminator and its authorization integration remain unimplemented and require separate review.\n- No client UI, client proof orchestration, a05 page module loading, Worker deployment, secret configuration, CORS widening, APK, or phone-data change is included.\n\n## 7. Evidence gates
 
 - This document is a proposal, not an implementation or executable test result.
 - Source implementation and executable crypto tests require a separate reviewed change.
@@ -93,6 +93,6 @@ Before and after successful revoke, rejected revoke, timeout, retry, and re-link
 - FCM provider acceptance is not device delivery proof.
 - Locked-screen audible ringing and Answer-to-a05 two-way media require real Android/two-phone evidence.
 
-## 7. Explicit stop conditions
+## 8. Explicit stop conditions
 
-Do not implement revocation or call-authorization integration until the authority semantics and Legacy-adapter request discriminator are reviewed. Do not change the existing `/v1/authorize-call` behavior globally. Do not merge or deploy this staging proposal as a production feature.
+Do not implement Legacy-adapter call-authorization integration until its authenticated request discriminator is reviewed. Do not change the existing `/v1/authorize-call` behavior globally. The isolated revocation route remains staging-only until CI, code review, and a separate deployment authorization. Do not merge or deploy this staging candidate as a production feature.
