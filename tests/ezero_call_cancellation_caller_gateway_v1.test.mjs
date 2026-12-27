@@ -80,7 +80,8 @@ test("valid caller signature reauthorizes exact saved-friend invite and forwards
   const f = fixture();
   const response = await handleCallerCancellation(f.request(), f.env, { now: f.now });
   assert.equal(response.status, 200);
-  const publicResult = await response.json();\n  assert.deepEqual(publicResult, { status: "CANCELLED", callId, wakeStatus: "SENT" });
+  const publicResult = await response.json();
+  assert.deepEqual(publicResult, { status: "CANCELLED", callId, wakeStatus: "SENT" });
   assert.equal(f.calls.registry.length, 1);
   assert.equal(f.calls.registry[0].url, "https://friendship.internal/v1/authorize-call");
   assert.equal(f.calls.registry[0].init.headers.Origin, origin);
