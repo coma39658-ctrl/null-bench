@@ -380,6 +380,43 @@ test("ordinary V2 call authorization remains available after Legacy mapping is R
 });
 
 
+
+async function makeLegacyAccessUpdate(f, actorIndex, blocked, sequence = 1) {
+  const actor = f.identities[actorIndex];
+  const target = f.identities[1 - actorIndex];
+  const statement = {
+    protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-1",
+    version: 1,
+    origin: f.body.statement.origin,
+    relationshipId: f.body.relationshipId,
+    legacyBindingStatementHash: f.storage.value.legacyBinding.statementHash,
+    actorLegacyFingerprint: actor.legacyFingerprint,
+    targetLegacyFingerprint: target.legacyFingerprint,
+    actorV2Fingerprint: actor.v2Fingerprint,
+    blocked,
+    sequence,
+    nonce: (String(actorIndex + 1) + String(sequence).padStart(31, "0")).slice(0,32),
+    issuedAt: Date.now(),
+    expiresAt: Date.now() + 60_000
+  };
+  return {
+    protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-UPDATE-1",
+    relationshipId: f.body.relationshipId,
+    statement,
+    signature: await sign(actor.v2Pair, statement)
+  };
+}
+async function updateLegacyAccess(f, actorIndex, blocked, sequence = 1) {
+  const payload = await makeLegacyAccessUpdate(f, actorIndex, blocked, sequence);
+  return f.sendPath(payload, "/legacy-access/update");
+}
+async function seedLegacyAccess(f, blockedA = false, blockedB = false) {
+  const a = await updateLegacyAccess(f, 0, blockedA, 1);
+  const b = await updateLegacyAccess(f, 1, blockedB, 1);
+  assert.equal(a.status, 200, await a.clone().text());
+  assert.equal(b.status, 200, await b.clone().text());
+}
+
 async function authorizeLegacyCall(f, suffix = "L") {
   const caller = f.identities[0];
   const recipient = f.identities[1];
