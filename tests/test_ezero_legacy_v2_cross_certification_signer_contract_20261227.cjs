@@ -10,8 +10,7 @@ const source = fs.readFileSync(
 );
 
 test("legacy cross-certification signer is exposed only through the narrow identity control", () => {
-  assert.match(source, /signLegacyCrossCertificationStatement\s*\n?\s*\}/);
-  assert.match(source, /signLegacyCrossCertificationStatement\s*\n?\s*\}\s*\);/);
+  assert.match(source, /signLegacyCrossCertificationStatement\s*\n\s*\}\);/);
   assert.doesNotMatch(source, /window\.EZERO_LEGACY_SIGN_ANYTHING/);
 });
 
@@ -68,7 +67,7 @@ test("V2 signer checks the same saved trusted relationship and exposes only proo
   assert.match(trustSource, /signerLegacyFingerprint: local\.legacyFingerprint/);
   assert.match(trustSource, /signerV2Fingerprint: identity\.fingerprint/);
   assert.match(trustSource, /statementHash,/);
-  assert.match(trustSource, /signature\s*$/m);
+  assert.match(trustSource, /^\s*signature,$/m);
 });
 
 test("both signers use deterministic sorted-key canonicalization", () => {
