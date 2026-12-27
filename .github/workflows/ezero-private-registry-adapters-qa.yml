@@ -9,6 +9,7 @@ on:
       - ezero-android-call-claim-missed-sync-staging-20261227
       - ezero-native-call-lifecycle-cancel-staging-20261227
       - ezero-signed-caller-cancel-wake-staging-20261227
+      - ezero-caller-cancel-gateway-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -34,6 +35,11 @@ on:
       - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"
       - "tests/ezero_fcm_call_cancel_sender_v1.test.mjs"
       - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - "signaling/cloudflare/src/call_cancellation_caller_gateway_v1.js"
+      - "signaling/cloudflare/src/worker.js"
+      - "signaling/cloudflare/wrangler.jsonc"
+      - "tests/ezero_call_cancellation_caller_gateway_v1.test.mjs"
+      - "android/ANDROID_CALLER_CANCELLATION_GATEWAY_V1.md"
       - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
       - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"
       - "android/app/src/main/java/com/ezero/connect/IncomingCallCancelSignatureVerifier.kt"
@@ -73,6 +79,8 @@ jobs:
         run: node --test tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs
       - name: Test private Android FCM token resolver
         run: node --test tests/ezero_android_enrollment_push_token_read_v1.test.mjs
+      - name: Test public signed caller-cancellation gateway
+        run: node --test tests/ezero_call_cancellation_caller_gateway_v1.test.mjs
       - name: Test signed FCM caller-cancel sender
         run: node --test tests/ezero_fcm_call_cancel_sender_v1.test.mjs
       - name: Test private call delivery coordinator and cancellation wake
@@ -93,6 +101,7 @@ jobs:
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-candidate-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.android-enrollment-private-registry-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.identity-installation-binding-private-v1.jsonc
+          npx --yes wrangler@4 deploy --dry-run --config wrangler.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.call-delivery-private-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config wrangler.call-recipient-gateway-v1.jsonc
           npx --yes wrangler@4 deploy --dry-run --config ../ezero-friendship-registry-v1/wrangler.jsonc
