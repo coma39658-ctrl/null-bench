@@ -43,11 +43,7 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
         val ringtoneServiceAccepted = IncomingCallRingtoneService.start(
             this, payload.callId, payload.expiresAt, callNonce
         )
-        if (ringtoneServiceAccepted) {
-            IncomingCallRingtoneEvidence.record(
-                this, payload.callId, "RINGTONE_SERVICE_ACCEPTED", "ANDROID_SERVICE_START_ACCEPTED"
-            )
-        } else {
+        if (!ringtoneServiceAccepted) {
             IncomingCallRingtoneEvidence.record(
                 this, payload.callId, "RINGTONE_FAILED", "ANDROID_SERVICE_START_REJECTED"
             )
