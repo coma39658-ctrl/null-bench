@@ -18,6 +18,9 @@ on:
       - "tests/ezero_android_root_enrollment_contract_v1.test.mjs"
       - "tests/ezero_android_fcm_token_registration_contract_v1.test.mjs"
       - "android/FCM_TOKEN_REGISTRATION_V1.md"
+      - "android/app/src/main/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
+      - "android/app/src/test/java/com/ezero/connect/AndroidEnrollmentWorkerClientV1Test.kt"
       - ".github/workflows/ezero-android-enrollment-worker-candidate-qa.yml"
   workflow_dispatch:
 
