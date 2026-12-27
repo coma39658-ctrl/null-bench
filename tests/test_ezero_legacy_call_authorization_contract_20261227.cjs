@@ -32,7 +32,8 @@ test("The call invite remains V2-signed and is verified against the Registry par
 test("Legacy call authorization uses the shared one-use replay ledger and leaves ordinary V2 authorization separate", () => {
   assert.match(source, /legacyRelationshipId: body\.relationshipId/);
   assert.match(source, /LEGACY_CALL_REPLAY_REJECTED/);
-  assert.match(source, /url\.pathname === "\/authorize"/);
+  assert.match(source, /const AUTH_PATH = "\/v1\/authorize-call"/);
+  assert.match(source, /url\.pathname === AUTH_PATH/);
 });
 
 test("Legacy mapping revocation disables only the additive Legacy call authorization", () => {
