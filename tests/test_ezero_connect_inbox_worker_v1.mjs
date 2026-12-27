@@ -241,4 +241,106 @@ await offlineInbox.webSocketMessage(offlineCaller, JSON.stringify({ type: "call-
 assert.equal(offlineCaller.sent.at(-1).type, "unavailable");
 assert.equal(offlineCaller.sent.some(item => item.type === "invite-routed"), false);
 
+
+// PENDING -> AUTHENTICATED handshake contract tests. These exercise the actual
+// Worker verifier with ephemeral keys; they do not contact a deployed Worker.
+function canonicalHello(value) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number" && Number.isFinite(value)) return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonicalHello).join(",") + "]";
+  if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return "{" + Object.keys(value).sort().map(key => JSON.stringify(key) + ":" + canonicalHello(value[key])).join(",") + "}";
+  }
+  throw new Error("TEST_CANONICAL_INVALID");
+}
+async function signedHello(identityValue, attachment, overrides = {}) {
+  const transcript = {
+    v: 1, protocol: "E-ZERO-INBOX-HELLO-1", origin: attachment.origin,
+    fingerprint: identityValue.fingerprint, inboxFingerprint: attachment.inboxFingerprint,
+    challenge: attachment.challenge, challengeExpiresAt: attachment.challengeExpiresAt
+  };
+  const signatureBytes = await crypto.subtle.sign(
+    { name: "ECDSA", hash: "SHA-256" }, identityValue.pair.privateKey,
+    new TextEncoder().encode(canonicalHello(transcript))
+  );
+  return {
+    type: "hello", fingerprint: identityValue.fingerprint,
+    publicKeySpki: identityValue.spki, signature: toB64url(signatureBytes),
+    ...overrides
+  };
+}
+const helloAttachment = {
+  state: "PENDING", inboxFingerprint: recipient.fingerprint,
+  origin: payload.origin, challenge: "A".repeat(43),
+  challengeExpiresAt: Date.now() + 20_000
+};
+const helloSocket = new FakeSocket(helloAttachment);
+const helloInbox = new EzeroConnectInbox({ getWebSockets: () => [helloSocket] }, env);
+const validHello = await signedHello(caller, helloAttachment);
+await helloInbox.webSocketMessage(helloSocket, JSON.stringify(validHello));
+assert.equal(helloSocket.readyState, 1, "valid signed hello must remain connected");
+assert.equal(helloSocket.attachment.state, "AUTHENTICATED");
+assert.equal(helloSocket.attachment.fingerprint, caller.fingerprint);
+assert.equal(helloSocket.sent.at(-1).type, "inbox-ready");
+assert.equal(helloSocket.sent.at(-1).fingerprint, caller.fingerprint);
+
+const expiredHelloAttachment = { ...helloAttachment, challengeExpiresAt: Date.now() - 1 };
+const expiredHelloSocket = new FakeSocket(expiredHelloAttachment);
+const expiredHelloInbox = new EzeroConnectInbox({ getWebSockets: () => [expiredHelloSocket] }, env);
+await expiredHelloInbox.webSocketMessage(
+  expiredHelloSocket,
+  JSON.stringify(await signedHello(caller, expiredHelloAttachment))
+);
+assert.equal(expiredHelloSocket.readyState, 3, "expired challenge must be rejected");
+assert.equal(expiredHelloSocket.attachment.state, "PENDING");
+
+const extraFieldSocket = new FakeSocket(helloAttachment);
+const extraFieldInbox = new EzeroConnectInbox({ getWebSockets: () => [extraFieldSocket] }, env);
+await extraFieldInbox.webSocketMessage(
+  extraFieldSocket,
+  JSON.stringify(await signedHello(caller, helloAttachment, { role: "recipient" }))
+);
+assert.equal(extraFieldSocket.readyState, 3, "unknown hello fields must be rejected");
+
+const wrongIdentitySocket = new FakeSocket(helloAttachment);
+const wrongIdentityInbox = new EzeroConnectInbox({ getWebSockets: () => [wrongIdentitySocket] }, env);
+const wrongIdentityHello = await signedHello(caller, helloAttachment);
+wrongIdentityHello.fingerprint = recipient.fingerprint;
+await wrongIdentityInbox.webSocketMessage(wrongIdentitySocket, JSON.stringify(wrongIdentityHello));
+assert.equal(wrongIdentitySocket.readyState, 3, "SPKI/fingerprint mismatch must be rejected");
+
+
+// Signature tampering and challenge substitution must fail closed.
+const tamperedHelloSocket = new FakeSocket(helloAttachment);
+const tamperedHelloInbox = new EzeroConnectInbox({ getWebSockets: () => [tamperedHelloSocket] }, env);
+const tamperedHello = await signedHello(caller, helloAttachment);
+tamperedHello.signature = (tamperedHello.signature[0] === "A" ? "B" : "A") + tamperedHello.signature.slice(1);
+await tamperedHelloInbox.webSocketMessage(tamperedHelloSocket, JSON.stringify(tamperedHello));
+assert.equal(tamperedHelloSocket.readyState, 3, "tampered hello signature must be rejected");
+
+const substitutedChallengeAttachment = { ...helloAttachment, challenge: "B".repeat(43) };
+const substitutedChallengeSocket = new FakeSocket(substitutedChallengeAttachment);
+const substitutedChallengeInbox = new EzeroConnectInbox({ getWebSockets: () => [substitutedChallengeSocket] }, env);
+await substitutedChallengeInbox.webSocketMessage(
+  substitutedChallengeSocket,
+  JSON.stringify(await signedHello(caller, helloAttachment))
+);
+assert.equal(substitutedChallengeSocket.readyState, 3, "hello signed for another challenge must be rejected");
+
+// One identity may not establish two concurrent authenticated inbox sockets.
+const duplicateIdentitySocket = new FakeSocket(helloAttachment);
+const existingIdentitySocket = new FakeSocket({
+  state: "AUTHENTICATED", fingerprint: caller.fingerprint,
+  inboxFingerprint: recipient.fingerprint, origin: payload.origin
+});
+const duplicateIdentityInbox = new EzeroConnectInbox(
+  { getWebSockets: () => [duplicateIdentitySocket, existingIdentitySocket] }, env
+);
+await duplicateIdentityInbox.webSocketMessage(
+  duplicateIdentitySocket,
+  JSON.stringify(await signedHello(caller, helloAttachment))
+);
+assert.equal(duplicateIdentitySocket.readyState, 3, "duplicate authenticated identity must be rejected");
+assert.equal(existingIdentitySocket.readyState, 1, "existing authenticated identity must remain connected");
+
 console.log("SAVED_FRIEND_INBOX_SIGNED_ROUTING_ACCEPT_DECLINE_AND_OFFLINE_NO_QUEUE_PASS");
