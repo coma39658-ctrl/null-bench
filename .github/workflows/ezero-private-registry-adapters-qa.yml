@@ -7,7 +7,7 @@ on:
       - ezero-offline-call-fcm-integration-staging-20261227
       - ezero-offline-call-queue-fcm-coordinator-staging-20261227
       - ezero-android-call-claim-missed-sync-staging-20261227
-      - ezero-native-call-lifecycle-cancel-staging-20261227
+      - ezero-native-call-lifecycle-cancel-staging-20261227\n      - ezero-signed-caller-cancel-wake-staging-20261227
     paths:
       - "signaling/ezero-friendship-registry-v1/**"
       - "signaling/cloudflare/src/android_enrollment_candidate_v1.js"
@@ -30,10 +30,10 @@ on:
       - "android/app/src/main/java/com/ezero/connect/IncomingCallWakeSignatureVerifier.kt"
       - "android/app/src/main/AndroidManifest.xml"
       - "android/app/build.gradle.kts"
-      - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"
+      - "signaling/cloudflare/src/fcm_call_wake_sender_v1.js"\n      - "tests/ezero_fcm_call_cancel_sender_v1.test.mjs"
       - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
       - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
-      - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"
+      - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"\n      - "android/app/src/main/java/com/ezero/connect/IncomingCallCancelSignatureVerifier.kt"\n      - "android/app/src/test/java/com/ezero/connect/IncomingCallCancelSignatureVerifierTest.kt"
       - "android/PRIVATE_CALL_DELIVERY_COORDINATOR_V1.md"
       - "tests/ezero_android_enrollment_push_token_read_v1.test.mjs"
       - "signaling/cloudflare/src/identity_installation_binding_state_v1.mjs"
