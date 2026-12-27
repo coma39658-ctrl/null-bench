@@ -5,11 +5,16 @@ on:
     branches:
       - ezero-android-enrollment-qr-ui-staging-20261125
       - ezero-android-enrollment-worker-integration-staging-20261125
+      - ezero-identity-installation-qr-flow-staging-20261227
   pull_request:
     branches:
       - ezero-android-worker-client-staging-20261125
     paths:
       - "android/**"
+      - "android/app/build.gradle.kts"
+      - "js/ezero_identity_installation_binding_client_v1.js"
+      - "ezero-identity-installation-link-staging.html"
+      - ".github/workflows/ezero-android-enrollment-qr-ui-staging-qa.yml"
       - ".github/workflows/ezero-android-enrollment-qr-ui-staging-qa.yml"
 
 permissions:
