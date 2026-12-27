@@ -89,7 +89,7 @@ jobs:
             value="${!name}"
             [[ ${#value} -ge 32 ]] || { echo "Missing or too-short environment secret: $name (minimum 32 characters)"; exit 1; }
           done
-          node -e 'const s=process.env.EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL; const b=Buffer.from(s.replace(/-/g,"+").replace(/_/g,"/"),"base64"); if(b.length!==32) { console.error("EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL must decode to exactly 32 bytes"); process.exit(1); }'
+          node -e 'const s=process.env.EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL; if(!/^[A-Za-z0-9_-]{43}$/.test(s)) { console.error("EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL must be canonical unpadded base64url for 32 bytes"); process.exit(1); } const b=Buffer.from(s.replace(/-/g,"+").replace(/_/g,"/"),"base64"); if(b.length!==32) { console.error("EZERO_TOKEN_ENCRYPTION_KEY_BASE64URL must decode to exactly 32 bytes"); process.exit(1); }'
       - name: Deploy in dependency order and provision Worker secrets
         working-directory: signaling/cloudflare
         shell: bash
@@ -154,6 +154,12 @@ jobs:
             printf '%s' "$json" | jq -e --arg n "$binding" --arg s "$service" '.success == true and any(.result.bindings[]?; .name == $n and .type == "service" and .service == $s)' >/dev/null
             echo "PASS: $worker Service Binding $binding -> $service"
           }
+          verify_secret() {
+            local worker="$1" binding="$2" json
+            json="$(get_settings "$worker")"
+            printf '%s' "$json" | jq -e --arg n "$binding" '.success == true and any(.result.bindings[]?; .name == $n and .type == "secret_text")' >/dev/null
+            echo "PASS: $worker secret binding $binding"
+          }
           verify_do ezero-friendship-registry-staging-20261127 RELATIONSHIPS EzeroFriendshipRelationship
           verify_do ezero-android-enrollment-candidate-v1 ENROLLMENT AndroidEnrollmentRegistry
           verify_do ezero-android-enrollment-private-registry-v1 ENROLLMENT AndroidEnrollmentRegistry ezero-android-enrollment-candidate-v1
@@ -161,6 +167,17 @@ jobs:
           verify_service ezero-identity-installation-binding-private-v1 FRIENDSHIP_REGISTRY ezero-friendship-registry-staging-20261127
           verify_service ezero-identity-installation-binding-private-v1 ENROLLMENT_REGISTRY ezero-android-enrollment-private-registry-v1
           verify_service ezero-identity-installation-binding-public-staging-v1 IDENTITY_INSTALLATION_BINDING ezero-identity-installation-binding-private-v1
+          verify_secret ezero-friendship-registry-staging-20261127 REGISTRY_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-android-enrollment-candidate-v1 ROOT_BOOTSTRAP_SECRET
+          verify_secret ezero-android-enrollment-candidate-v1 TOKEN_ENCRYPTION_KEY_BASE64URL
+          verify_secret ezero-android-enrollment-candidate-v1 ENROLLMENT_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-android-enrollment-private-registry-v1 ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-android-enrollment-private-registry-v1 ENROLLMENT_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-identity-installation-binding-private-v1 BINDING_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-identity-installation-binding-private-v1 BINDING_DO_INTERNAL_SECRET
+          verify_secret ezero-identity-installation-binding-private-v1 FRIENDSHIP_REGISTRY_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-identity-installation-binding-private-v1 ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET
+          verify_secret ezero-identity-installation-binding-public-staging-v1 IDENTITY_BINDING_INTERNAL_ACCESS_SECRET
 
       - name: Verify public Staging edge responds with expected preflight methods
         shell: bash
