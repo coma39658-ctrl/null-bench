@@ -34,6 +34,22 @@ The Registry accepts only when:
 
 An exact retry of the same signed invite is idempotent. A different invite using an already-used call ID or nonce is rejected.
 
+## Per-friend Block/Unblock authority
+
+Public endpoint: `POST /v1/relationships/legacy-access`.
+
+Each participant publishes their own signed state for the exact Legacy friend pair. The V2 identity signature is checked against the Registry-held participant SPKI, and the actor Legacy fingerprint must map to that same V2 participant in the ACTIVE cross-certification.
+
+- The state is per directed actor/target Legacy fingerprint pair.
+- Each update carries a strictly increasing sequence, nonce, issue/expiry bounds, relationship ID and cross-certification statement hash.
+- Exact retry is idempotent; stale sequence is rejected.
+- Both participants must have an explicit signed `blocked:false` state before Legacy call authorization is permitted.
+- A `blocked:true` state from either side denies the call.
+- Unblock requires a newer signed update from the same actor; another participant's state is not overwritten.
+- The ledger is stored separately from the cross-certification record and is not erased by a cross-certification retry or revocation.
+
+This staging implementation retains the ledger in the relationship Durable Object. It does not yet prove retention if the underlying V2 relationship is deleted and recreated under a different relationship ID; that lifecycle requires a stable pair-keyed block authority before production.
+
 ## Compatibility
 
 - Ordinary `/v1/authorize-call` remains unchanged and does not require a Legacy mapping.
