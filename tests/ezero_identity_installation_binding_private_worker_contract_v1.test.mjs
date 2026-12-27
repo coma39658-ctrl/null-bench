@@ -30,7 +30,7 @@ test("private Worker rejects Origin-bearing requests and requires separate inter
   assert.match(source,/BINDING_DO_INTERNAL_SECRET/);
   assert.match(source,/X-EZERO-Binding-DO-Internal/);
 });
-test("challenge and completion are the only exposed internal operations",()=>{
+test("challenge, completion and authenticated installation resolution are the only exposed internal operations",()=>{
   assert.match(source,/\/internal\/v1\/binding\/challenge/);
   assert.match(source,/\/internal\/v1\/binding\/complete/);
   assert.match(source,/issueIdentityInstallationBindingChallenge/);
