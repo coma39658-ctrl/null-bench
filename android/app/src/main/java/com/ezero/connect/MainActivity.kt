@@ -123,6 +123,13 @@ class MainActivity : Activity() {
         }
         requestNotificationPermission()
         AndroidPushTokenRegistrationV1.requestCurrentToken(this)
+        MissedCallSyncScheduler.schedule(this)
+        showPendingCall(intent)
+    }
+
+    override fun onNewIntent(intent: Intent?) {
+        super.onNewIntent(intent)
+        setIntent(intent)
         showPendingCall(intent)
     }
 
@@ -369,9 +376,13 @@ class MainActivity : Activity() {
     private fun showPendingCall(intent: Intent?) {
         val action = intent?.getStringExtra(CallActionReceiver.EXTRA_ACTION) ?: return
         val callId = intent.getStringExtra(CallActionReceiver.EXTRA_CALL_ID) ?: "unknown"
-        val status = when (action) {
-            CallActionReceiver.ACTION_ACCEPT -> "Accept tapped. Secure invite handoff is not integrated yet."
-            CallActionReceiver.ACTION_REJECT -> "Call rejected."
+        val claimedInvite = intent.getStringExtra(CallActionReceiver.EXTRA_CLAIMED_INVITE)
+        val status = when {
+            action == CallActionReceiver.ACTION_ACCEPT && !claimedInvite.isNullOrBlank() ->
+                "The signed invitation was retrieved from the private queue. WebRTC handoff is not enabled in this staging build."
+            action == CallActionReceiver.ACTION_ACCEPT ->
+                "The call invitation could not be handed to the media engine. No call is claimed as connected."
+            action == CallActionReceiver.ACTION_REJECT -> "Call rejection was confirmed by the private queue."
             else -> "Incoming call event received."
         }
         statusView.text = "E-ZERO Connect\n\n$status\nCall reference: $callId"
