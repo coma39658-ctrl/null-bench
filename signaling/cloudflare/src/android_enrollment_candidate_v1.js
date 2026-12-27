@@ -9,6 +9,7 @@ import { DurableObject } from "cloudflare:workers";
 
 const ORIGIN = "https://coma39658-ctrl.github.io";
 const FP = /^[a-f0-9]{64}$/;
+const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
 const ID = /^[A-Za-z0-9_-]{16,128}$/;
 const B64 = /^[A-Za-z0-9_-]+$/;
 const MAX_BODY = 8192;
@@ -366,20 +367,26 @@ export class AndroidEnrollmentRegistry extends DurableObject {
           crypto.subtle.verify({name:"ECDSA",hash:"SHA-256"},rootKey,rootSig,approvalBytes)
         ]);
         if (!deviceOK || !rootOK) return response({error:"PROOF_INVALID"},403);
+        // Server-generated opaque installation identity: 24 random bytes, canonical base64url.
+        // It is distinct from device_fp (the Keystore SPKI fingerprint).
+        const installationId = base64url(crypto.getRandomValues(new Uint8Array(24)));
         const enrollmentResult = this.ctx.storage.transactionSync(tx => {
           const currentRoots = tx.get("roots") || {};
           if (!currentRoots[body.root_fp]?.active) return "ROOT_REVOKED";
           const devices = tx.get("devices") || {};
           if (devices[c.device_fp]) return "DEVICE_ALREADY_SEEN";
+          if (!INSTALLATION_ID.test(installationId) || tx.get("installation-id:"+installationId))
+            return "INSTALLATION_ID_COLLISION";
           devices[c.device_fp] = {root_fp:body.root_fp,device_spki:saved.device_spki,
-            enrolled_at:now,active:true,revoked:false};
+            installation_id:installationId,enrolled_at:now,active:true,revoked:false};
           tx.put("devices",devices);
+          tx.put("installation-id:"+installationId,{device_fp:c.device_fp,created_at:now});
           return "ENROLLED";
         });
         if (enrollmentResult !== "ENROLLED")
           return response({error:enrollmentResult},409);
         await this.ctx.storage.delete(key);
-        return response({ok:true,device_fp:c.device_fp,root_fp:body.root_fp,status:"ENROLLED"});
+        return response({ok:true,device_fp:c.device_fp,root_fp:body.root_fp,installation_id:installationId,status:"ENROLLED"});
       } catch (_) { return response({error:"PROOF_INVALID"},403); }
     }
     return response({error:"NOT_FOUND"},404);
