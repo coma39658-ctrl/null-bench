@@ -45,7 +45,7 @@ test("proof returns only public identifiers, statement hash and signature", () =
   assert.match(source, /signerLegacyPublicKeySpki:local\.spki/);
   assert.match(source, /signerV2Fingerprint:localV2\.fingerprint/);
   assert.match(source, /statementHash:await sha256\(bytes\)/);
-  assert.match(source, /signature:toB64\(signature\)/);
+  assert.match(source, /legacySignature:toB64\(signature\)/);
   assert.doesNotMatch(source, /privateKey\s*:\s*savedIdentity/);
 });
 
@@ -68,7 +68,7 @@ test("V2 signer checks the same saved trusted relationship and exposes only proo
   assert.match(trustSource, /signerLegacyFingerprint: local\.legacyFingerprint/);
   assert.match(trustSource, /signerV2Fingerprint: identity\.fingerprint/);
   assert.match(trustSource, /statementHash,/);
-  assert.match(trustSource, /^\s*signature,$/m);
+  assert.match(trustSource, /^\s*v2Signature: signature$/m);
 });
 
 test("both signers use deterministic sorted-key canonicalization", () => {
