@@ -22,6 +22,7 @@ on:
       - "signaling/ezero-friendship-registry-v1/worker.mjs"
       - "tests/test_ezero_legacy_v2_cross_certification_signer_contract_20261227.cjs"
       - "tests/test_ezero_legacy_v2_cross_certification_crypto_20261227.cjs"
+      - "tests/test_ezero_legacy_call_authorization_contract_20261227.cjs"
       - ".github/workflows/ezero-legacy-v2-cross-certification-staging-qa.yml"
 
 permissions:
