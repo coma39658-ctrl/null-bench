@@ -1,9 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { webcrypto } from "node:crypto";
 import { EzeroOfflineCallQueue } from "../signaling/cloudflare/src/offline_call_queue_do_v1.mjs";
 
-globalThis.crypto = webcrypto;
 const b64url = bytes => Buffer.from(bytes).toString("base64url");
 const canonical = value => {
   if(value===null||typeof value==="string"||typeof value==="boolean")return JSON.stringify(value);
