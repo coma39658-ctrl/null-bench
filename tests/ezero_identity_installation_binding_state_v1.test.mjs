@@ -4,7 +4,8 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { canonicalBindingV1 } from "../signaling/cloudflare/src/identity_installation_binding_v1.mjs";
 import {
   issueIdentityInstallationBindingChallenge,
-  completeIdentityInstallationBinding
+  completeIdentityInstallationBinding,
+  pruneExpiredIdentityInstallationBindingChallenges
 } from "../signaling/cloudflare/src/identity_installation_binding_state_v1.mjs";
 
 const NOW = 1795800000000;
@@ -27,6 +28,10 @@ class MemoryStorage {
   async put(key, value) { this.values.set(key, structuredClone(value)); }
   async get(key) { return structuredClone(this.values.get(key)); }
   async delete(key) { return this.values.delete(key); }
+  async list({ prefix = "", limit = 100 } = {}) {
+    return new Map([...this.values.entries()].filter(([key]) => key.startsWith(prefix)).slice(0, limit)
+      .map(([key, value]) => [key, structuredClone(value)]));
+  }
   transactionSync(callback) {
     const tx = {
       get: key => structuredClone(this.values.get(key)),
@@ -249,4 +254,38 @@ test("saved-friend relationship IDs are lowercase SHA-256 hashes of the canonica
   const digest = createHash("sha256").update(stableCanonical(transcript)).digest("hex");
   assert.match(digest, /^[a-f0-9]{64}$/);
   assert.doesNotMatch(digest, /[^a-f0-9]/);
+});
+
+
+test("bounded cleanup deletes expired uncompleted challenges but preserves live challenges", async () => {
+  const storage = new MemoryStorage();
+  await storage.put("binding-challenge:expired-a", {
+    state: "ISSUED", issuedAt: NOW - 120_000,
+    statement: { expiresAt: String(NOW - 60_000) }
+  });
+  await storage.put("binding-challenge:expired-b", {
+    state: "ISSUED", issuedAt: NOW - 90_000,
+    statement: { expiresAt: String(NOW - 1) }
+  });
+  await storage.put("binding-challenge:live", {
+    state: "ISSUED", issuedAt: NOW - 10_000,
+    statement: { expiresAt: String(NOW + 50_000) }
+  });
+  const result = await pruneExpiredIdentityInstallationBindingChallenges({ storage, now: NOW, limit: 2 });
+  assert.equal(result.scanned, 2);
+  assert.equal(result.deleted, 2);
+  assert.equal(await storage.get("binding-challenge:expired-a"), undefined);
+  assert.equal(await storage.get("binding-challenge:expired-b"), undefined);
+  assert.ok(await storage.get("binding-challenge:live"));
+});
+
+test("cleanup caps each scan at 100 records", async () => {
+  const storage = new MemoryStorage();
+  const result = await pruneExpiredIdentityInstallationBindingChallenges({
+    storage: { ...storage, list: async args => {
+      assert.equal(args.limit, 100);
+      return new Map();
+    }, delete: async () => true }, now: NOW, limit: 1000
+  });
+  assert.equal(result.deleted, 0);
 });
