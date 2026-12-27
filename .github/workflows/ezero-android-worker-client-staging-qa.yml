@@ -75,6 +75,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+      - name: Restore and validate staging Firebase configuration
+        env:
+          STAGING_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.STAGING_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_GOOGLE_SERVICES_JSON_BASE64}" ]; then
+            echo "::error::STAGING_GOOGLE_SERVICES_JSON_BASE64 is not configured; refusing to produce an FCM-unconfigured staging APK."
+            exit 1
+          fi
+          printf '%s' "${STAGING_GOOGLE_SERVICES_JSON_BASE64}" | base64 --decode > android/app/google-services.json
+          node -e 'const fs=require("fs"); const j=JSON.parse(fs.readFileSync("android/app/google-services.json","utf8")); const clients=j.client||[]; if (!j.project_info?.project_id || !clients.some(c=>c.client_info?.android_client_info?.package_name==="com.ezero.connect")) process.exit(1);'
+          echo "Staging Firebase configuration validated for com.ezero.connect without printing credentials."
       - name: Verify Android Worker client unit tests
         run: gradle -p android :app:testDebugUnitTest
       - name: Assemble staging APK without deployment
