@@ -4,7 +4,7 @@ Status: IMPLEMENTED AS AN ISOLATED ANDROID STAGING SLICE — NOT DEPLOYED TO A P
 
 ## Purpose
 
-After the existing FCM wake passes the pinned server-signature verifier and bounded call payload parser, Android starts a dedicated phoneCall foreground service. The service plays the device-selected system ringtone continuously and stops at the signed invite expiry or after the authenticated local Accept/Reject action succeeds.
+After the existing FCM wake passes the pinned server-signature verifier and bounded call payload parser, Android starts a dedicated shortService foreground service. The service plays the device-selected system ringtone continuously and stops at the signed invite expiry or after the authenticated local Accept/Reject action succeeds.
 
 ## Safety boundaries
 
@@ -19,7 +19,7 @@ After the existing FCM wake passes the pinned server-signature verifier and boun
 
 ## Android platform requirements
 
-The manifest declares FOREGROUND_SERVICE, FOREGROUND_SERVICE_PHONE_CALL, and the service's phoneCall foreground-service type. Existing MANAGE_OWN_CALLS satisfies the documented phone-call FGS prerequisite. The sender must use a genuinely high-priority FCM data message; Android may downgrade messages that do not qualify, in which case a background service start can be denied.
+The manifest declares FOREGROUND_SERVICE and the service shortService type. This is a bounded pre-answer alert (maximum 120 seconds), not an ongoing call service. Android 14+ shortService has a system timeout of about three minutes; the service also implements onTimeout and its own earlier signed-expiry stop. The sender must use a genuinely high-priority FCM data message; Android may downgrade messages that do not qualify, in which case a background service start can be denied. The phoneCall type is intentionally not used before an actual call is established; Core-Telecom addCall and its call lifecycle remain a separate integration gate.
 
 ## Explicit limitations
 
