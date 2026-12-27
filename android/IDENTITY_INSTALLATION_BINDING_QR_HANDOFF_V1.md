@@ -106,7 +106,7 @@ The decoded object must contain exactly:
 }
 ```
 
-The QR helpers reject unknown/missing fields, malformed encodings, wrong prefixes, oversized payloads, expired/overlong statements, and installation mismatch when decoding the approval QR on Android. The canonical signature verifier remains `verifyIdentityInstallationBindingV1`; QR parsing is not a substitute for it.
+The QR helpers reject unknown/missing fields, malformed encodings, wrong prefixes, oversized payloads, expired/overlong statements, and installation mismatch when decoding the approval QR on Android. `decodeBindingIdentityApprovalQr` requires both `expectedInstallationId` and `expectedInstallationFingerprint`; omitting either or supplying a malformed expected value is rejected. The canonical signature verifier remains `verifyIdentityInstallationBindingV1`; QR parsing is not a substitute for it.
 
 ## Required endpoint contract (not implemented)
 
