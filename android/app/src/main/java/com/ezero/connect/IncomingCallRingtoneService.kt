@@ -158,7 +158,8 @@ class IncomingCallRingtoneService : Service() {
         stopRunnable?.let(handler::removeCallbacks)
         stopRunnable = null
         stopPlayer()
-        activeCallId = null
+        if (activeCallId == currentCallId) activeCallId = null
+        currentCallId = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
