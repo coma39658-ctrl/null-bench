@@ -12,9 +12,18 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
         // Only data-only, server-signed wake-ups may create an actionable alert.
         // Until a reviewed staging public key is pinned, verification fails closed.
         if (message.notification != null) return
+        if (IncomingCallCancelSignatureVerifier.verify(message.data)) {
+            val callId = message.data["call_id"] ?: return
+            val callNonce = message.data["call_nonce"] ?: return
+            IncomingCallRingtoneService.stop(this, callId, callNonce)
+            IncomingCallNotifications.cancel(this, callId)
+            return
+        }
         if (!IncomingCallWakeSignatureVerifier.verify(message.data)) return
 
         val payload = IncomingCallPayload.parse(message.data) ?: return
+        val callNonce = message.data["nonce"] ?: return
+        if (IncomingCallRingtoneService.isTerminalCall(this, payload.callId, callNonce)) return
         IncomingCallNotifications.show(
             context = this,
             callId = payload.callId,
@@ -23,7 +32,7 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             expiresAt = payload.expiresAt,
             wakeData = message.data
         )
-        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt)
+        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt, callNonce)
         MissedCallSyncScheduler.scheduleImmediate(this)
         MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }
