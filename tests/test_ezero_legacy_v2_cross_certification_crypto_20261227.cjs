@@ -123,7 +123,7 @@ test("Registry rejects a statement bound to a different origin", async () => {
 
 async function sendPublic(f, payload, origin = f.body.statement.origin, method = "POST") {
   const headers = { "Content-Type": "application/json" };
-  if (origin !== undefined) headers.Origin = origin;
+  if (origin !== undefined && origin !== null) headers.Origin = origin;
   const request = new Request("https://registry.example.test/v1/relationships/cross-certify", {
     method, headers, ...(method === "POST" ? { body: JSON.stringify(payload) } : {})
   });
@@ -155,7 +155,7 @@ test("Public Registry route rejects a different Origin before Durable Object acc
 
 test("Public Registry route rejects a missing Origin before Durable Object access", async () => {
   const f = await fixture();
-  const response = await sendPublic(f, f.body, undefined);
+  const response = await sendPublic(f, f.body, null);
   assert.equal(response.status, 403);
   assert.equal(f.storage.value.legacyBinding, undefined);
 });
