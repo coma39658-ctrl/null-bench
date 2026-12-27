@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 const origin = "https://coma39658-ctrl.github.io";
-const workerOrigin = "https://ezero-connect-signal-staging-20261120.coma39658.workers.dev";
+const workerOrigin = "https://ezero-identity-installation-binding-public-staging-v1.coma39658.workers.dev";
 const relationshipId = "a".repeat(64);
 const identityFingerprint = "AA:".repeat(31) + "AA";
 const installationId = "B".repeat(32);
@@ -26,7 +26,7 @@ function setup({ contacts = [{ relationshipId, status: "TRUSTED", displayName: "
   let captured;
   globalThis.isSecureContext = true;
   globalThis.location = { origin };
-  globalThis.EZERO_CONNECT_CONFIG = { signalingUrl: "wss://ezero-connect-signal-staging-20261120.coma39658.workers.dev" };
+  globalThis.EZERO_IDENTITY_INSTALLATION_BINDING_CONFIG = { gatewayUrl: workerOrigin };
   globalThis.EZERO_CONNECT_TRUST = { async listTrustedContacts() { return contacts; } };
   globalThis.EZERO_CONNECT_IDENTITY = {
     async getPublicIdentity() { return { fingerprint: identityFingerprint, publicKeySpki: "public-spki" }; },
@@ -70,6 +70,14 @@ test("requires a locally saved active friend and creates identity approval QR on
   assert.deepEqual(envelope, {
     v: 1, type: "identity-approval", statement, identitySignature: "S".repeat(86)
   });
+});
+
+test("refuses missing dedicated gateway configuration instead of falling back to the signaling Worker", async () => {
+  const f = setup();
+  globalThis.EZERO_IDENTITY_INSTALLATION_BINDING_CONFIG = { gatewayUrl: "" };
+  await assert.rejects(() => f.api.prepareApproval({ deviceQr, relationshipId, explicitConsent: true }),
+    /BINDING_GATEWAY_NOT_CONFIGURED/);
+  assert.equal(f.captured, undefined);
 });
 
 test("refuses missing consent and non-TRUSTED relationship before network access", async () => {
