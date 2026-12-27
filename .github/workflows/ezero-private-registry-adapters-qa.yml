@@ -39,6 +39,8 @@ on:
       - "signaling/cloudflare/src/worker.js"
       - "signaling/cloudflare/wrangler.jsonc"
       - "tests/ezero_call_cancellation_caller_gateway_v1.test.mjs"
+      - "tests/ezero_call_cancellation_client_v1.test.mjs"
+      - "js/ezero_call_cancellation_client_v1.js"
       - "android/ANDROID_CALLER_CANCELLATION_GATEWAY_V1.md"
       - "signaling/cloudflare/wrangler.call-delivery-private-v1.jsonc"
       - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"
@@ -79,6 +81,8 @@ jobs:
         run: node --test tests/ezero_android_enrollment_private_registry_resolve_v1.test.mjs
       - name: Test private Android FCM token resolver
         run: node --test tests/ezero_android_enrollment_push_token_read_v1.test.mjs
+      - name: Test browser signed caller-cancellation helper
+        run: node --test tests/ezero_call_cancellation_client_v1.test.mjs
       - name: Test public signed caller-cancellation gateway
         run: node --test tests/ezero_call_cancellation_caller_gateway_v1.test.mjs
       - name: Test signed FCM caller-cancel sender
