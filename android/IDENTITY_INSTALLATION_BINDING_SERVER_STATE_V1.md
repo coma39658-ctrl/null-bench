@@ -13,9 +13,10 @@ Status: **ISOLATED STAGING STATE MACHINE + CONTRACT TESTS ONLY. Not a deployed W
 - two-key signature verification using registry-returned SPKIs and the existing canonical verifier;
 - atomic unique binding record creation;
 - binding record stores only relationship ID, identity/installation identifiers and fingerprints, statement hash, timestamp and status;
-- no FCM token, signatures, private keys or SPKIs are stored in the binding record.
+- no FCM token, signatures, private keys or SPKIs are stored in the binding record;
+- challenge issuance performs a bounded opportunistic cleanup of expired, never-completed challenges (maximum 100 records per scan).
 
-It has no public HTTP handler and imports no Cloudflare runtime APIs. A future private Durable Object wrapper must provide the documented storage contract and expose it only through a private Worker service binding.
+It has no public HTTP handler and imports no Cloudflare runtime APIs. The storage adapter must provide `get`, `put`, `delete`, `list({ prefix, limit })` and synchronous `transactionSync`; `list` must return the Cloudflare Durable Object storage Map contract. Each issue operation scans at most 100 `binding-challenge:` records and deletes only valid `ISSUED` records whose 13-digit expiry is at or before the supplied current time. This opportunistic cleanup does not replace future TTL alarms or storage monitoring. A future private Durable Object wrapper must provide this contract and expose it only through a private Worker service binding.
 
 ## Required private adapters (not yet implemented)
 
