@@ -483,7 +483,7 @@ test("Public Legacy call authorization route enforces the exact configured Origi
   await activateBinding(f);
   const { body } = await authorizeLegacyCall(f);
   const accepted = await sendPublic(f, body, f.body.statement.origin, "POST", "/v1/authorize-legacy-call");
-  assert.equal(accepted.status, 200);
+  assert.equal(accepted.status, 200, await accepted.clone().text());
   const rejected = await sendPublic(f, body, "https://attacker.example.test", "POST", "/v1/authorize-legacy-call");
   assert.equal(rejected.status, 403);
 });
