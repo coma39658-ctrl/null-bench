@@ -1,0 +1,33 @@
+name: E-ZERO Identity Installation QR Handoff Contract QA
+
+on:
+  pull_request:
+    branches:
+      - ezero-android-fcm-token-registration-staging-20261127
+    paths:
+      - "signaling/cloudflare/src/identity_installation_binding_qr_v1.mjs"
+      - "tests/ezero_identity_installation_binding_qr_v1.test.mjs"
+      - "android/IDENTITY_INSTALLATION_BINDING_QR_HANDOFF_V1.md"
+  push:
+    branches:
+      - ezero-identity-installation-qr-handoff-contract-staging-20261227
+    paths:
+      - "signaling/cloudflare/src/identity_installation_binding_qr_v1.mjs"
+      - "tests/ezero_identity_installation_binding_qr_v1.test.mjs"
+      - "android/IDENTITY_INSTALLATION_BINDING_QR_HANDOFF_V1.md"
+
+permissions:
+  contents: read
+
+jobs:
+  qr-handoff-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run QR handoff envelope tests
+        run: node --test tests/ezero_identity_installation_binding_qr_v1.test.mjs
+      - name: Run existing dual-key signature contract tests
+        run: node --test tests/ezero_identity_installation_binding_v1.test.mjs
