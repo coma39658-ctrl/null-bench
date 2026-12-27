@@ -13,6 +13,6 @@
     { "tag": "v1", "new_sqlite_classes": ["EzeroFriendshipRelationship"] }
   ],
   "vars": {
-    "PUBLIC_ORIGIN": "https://ezero-connect-pairing-v2-preview-20261123.onrender.com"
+    "PUBLIC_ORIGIN": "https://coma39658-ctrl.github.io"
   }
 }
