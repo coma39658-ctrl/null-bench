@@ -1,7 +1,8 @@
 import { DurableObject } from "cloudflare:workers";
 import {
   issueIdentityInstallationBindingChallenge,
-  completeIdentityInstallationBinding
+  completeIdentityInstallationBinding,
+  resolveActiveIdentityInstallationBinding
 } from "./identity_installation_binding_state_v1.mjs";
 
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
@@ -32,19 +33,22 @@ export default {
     const url=new URL(request.url);
     const isChallenge=url.pathname==="/internal/v1/binding/challenge";
     const isComplete=url.pathname==="/internal/v1/binding/complete";
-    if(!isChallenge&&!isComplete) return json({error:"NOT_FOUND"},404);
+    const isResolveForCall=url.pathname==="/internal/v1/binding/resolve-for-call";
+    if(!isChallenge&&!isComplete&&!isResolveForCall) return json({error:"NOT_FOUND"},404);
     if(request.method!=="POST" || request.headers.has("Origin") ||
        !secretMatches(request.headers.get("X-EZERO-Binding-Internal")||"",
          env.BINDING_INTERNAL_ACCESS_SECRET||"")) return json({error:"INTERNAL_ACCESS_REJECTED"},403);
     const body=await readJson(request);
-    const relationshipId=isChallenge?body?.request?.relationshipId:body?.statement?.relationshipId;
+    const relationshipId=isChallenge?body?.request?.relationshipId:
+      isComplete?body?.statement?.relationshipId:body?.relationshipId;
     if(!RELATIONSHIP_ID.test(relationshipId||"")) return json({error:"BINDING_REQUEST_INVALID"},400);
     if(!env.BINDING_STATE?.idFromName || typeof env.BINDING_STATE.get!=="function")
       return json({error:"BINDING_STATE_UNAVAILABLE"},503);
     const doSecret=env.BINDING_DO_INTERNAL_SECRET||"";
     if(doSecret.length<32) return json({error:"BINDING_DO_SECRET_UNAVAILABLE"},503);
     const id=env.BINDING_STATE.idFromName(relationshipId);
-    return env.BINDING_STATE.get(id).fetch("https://binding.internal/"+(isChallenge?"challenge":"complete"),{
+    const targetPath=isChallenge?"challenge":isComplete?"complete":"resolve-for-call";
+    return env.BINDING_STATE.get(id).fetch("https://binding.internal/"+targetPath,{
       method:"POST",
       headers:{"Content-Type":"application/json","X-EZERO-Binding-DO-Internal":doSecret},
       body:JSON.stringify(body)
@@ -55,7 +59,7 @@ export default {
 export class IdentityInstallationBindingState extends DurableObject {
   async fetch(request) {
     const url=new URL(request.url);
-    if(url.pathname!=="/challenge"&&url.pathname!=="/complete") return json({error:"NOT_FOUND"},404);
+    if(url.pathname!=="/challenge"&&url.pathname!=="/complete"&&url.pathname!=="/resolve-for-call") return json({error:"NOT_FOUND"},404);
     const secret=this.env.BINDING_DO_INTERNAL_SECRET||"";
     if(request.method!=="POST" || request.headers.has("Origin") ||
        !secretMatches(request.headers.get("X-EZERO-Binding-DO-Internal")||"",secret))
@@ -70,6 +74,14 @@ export class IdentityInstallationBindingState extends DurableObject {
           env:this.env,storage:this.ctx.storage,request:body.request
         });
         return json(result,201);
+      }
+      if(url.pathname==="/resolve-for-call") {
+        if(!body || Object.keys(body).sort().join(",")!=="identityFingerprint,relationshipId")
+          return json({error:"BINDING_RESOLVE_REQUEST_INVALID"},400);
+        const result=await resolveActiveIdentityInstallationBinding({
+          env:this.env,storage:this.ctx.storage,request:body
+        });
+        return json(result,200);
       }
       if(!body || Object.keys(body).sort().join(",")!=="identitySignature,installationSignature,statement")
         return json({error:"BINDING_COMPLETION_INVALID"},400);
