@@ -374,3 +374,112 @@ test("ordinary V2 call authorization remains available after Legacy mapping is R
   assert.equal(result.relationshipId, f.body.relationshipId);
   assert.equal(f.storage.value.legacyBinding.status, "REVOKED");
 });
+
+
+async function authorizeLegacyCall(f, suffix = "L") {
+  const caller = f.identities[0];
+  const recipient = f.identities[1];
+  const now = Date.now();
+  const invite = {
+    v: 1,
+    protocol: "E-ZERO-SAVED-FRIEND-CALL-1",
+    origin: f.body.statement.origin,
+    callerFingerprint: caller.v2Fingerprint,
+    callerPublicKeySpki: caller.v2Spki,
+    recipientFingerprint: recipient.v2Fingerprint,
+    relationshipId: f.body.relationshipId,
+    callId: suffix.repeat(32),
+    nonce: (suffix === "L" ? "M" : "N").repeat(32),
+    mode: "audio",
+    issuedAt: now,
+    expiresAt: now + 20_000
+  };
+  const signedInvite = { payload: invite, signature: await sign(caller.v2Pair, invite) };
+  const body = {
+    protocol: "E-ZERO-LEGACY-SAVED-FRIEND-CALL-AUTH-1",
+    relationshipId: f.body.relationshipId,
+    callerLegacyFingerprint: caller.legacyFingerprint,
+    recipientLegacyFingerprint: recipient.legacyFingerprint,
+    callerFingerprint: caller.v2Fingerprint,
+    recipientFingerprint: recipient.v2Fingerprint,
+    callId: invite.callId,
+    nonce: invite.nonce,
+    mode: invite.mode,
+    expiresAt: invite.expiresAt,
+    signedInvite,
+    expectedOrigin: f.body.statement.origin
+  };
+  return { body, response: await f.sendPath(body, "/authorize-legacy-call") };
+}
+
+test("Legacy call authorization requires an ACTIVE cross-certification mapping and validates both participant mappings", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const { response } = await authorizeLegacyCall(f);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.authorized, true);
+  assert.equal(result.legacyAuthorized, true);
+  assert.equal(result.relationshipId, f.body.relationshipId);
+});
+
+test("Legacy call authorization fails closed when no cross-certification mapping exists", async () => {
+  const f = await fixture();
+  const { response } = await authorizeLegacyCall(f);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "LEGACY_CROSS_CERTIFICATION_NOT_ACTIVE");
+});
+
+test("Legacy call authorization fails closed after unilateral cross-certification revocation", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f, 1);
+  assert.equal((await f.sendPath(revoke, "/cross-certify/revoke")).status, 200);
+  const { response } = await authorizeLegacyCall(f, "O");
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "LEGACY_CROSS_CERTIFICATION_NOT_ACTIVE");
+});
+
+test("Legacy call authorization rejects a swapped or unknown Legacy fingerprint", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const { body } = await authorizeLegacyCall(f);
+  body.callerLegacyFingerprint = "f".repeat(64);
+  const response = await f.sendPath(body, "/authorize-legacy-call");
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "LEGACY_CALL_PARTICIPANT_BINDING_MISMATCH");
+});
+
+test("Legacy call authorization rejects a modified V2 call signature", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const { body } = await authorizeLegacyCall(f);
+  body.signedInvite.signature = body.signedInvite.signature.replace(/^./,
+    body.signedInvite.signature[0] === "A" ? "B" : "A");
+  const response = await f.sendPath(body, "/authorize-legacy-call");
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).error, "LEGACY_CALL_AUTH_SIGNATURE_INVALID");
+});
+
+test("Legacy call authorization rejects a replay with a different invite digest", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const { body, response } = await authorizeLegacyCall(f);
+  assert.equal(response.status, 200);
+  const changed = structuredClone(body);
+  changed.signedInvite.payload.mode = "video";
+  changed.mode = "video";
+  changed.signedInvite.signature = await sign(f.identities[0].v2Pair, changed.signedInvite.payload);
+  const replay = await f.sendPath(changed, "/authorize-legacy-call");
+  assert.equal(replay.status, 409);
+});
+
+test("Public Legacy call authorization route enforces the exact configured Origin", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const { body } = await authorizeLegacyCall(f);
+  const accepted = await sendPublic(f, body, f.body.statement.origin, "POST", "/v1/authorize-legacy-call");
+  assert.equal(accepted.status, 200);
+  const rejected = await sendPublic(f, body, "https://attacker.example.test", "POST", "/v1/authorize-legacy-call");
+  assert.equal(rejected.status, 403);
+});
