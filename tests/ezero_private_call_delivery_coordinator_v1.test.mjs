@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createPendingCall } from "../signaling/cloudflare/src/call_delivery_private_worker_v1.js";
+import { createPendingCall, cancelPendingCall } from "../signaling/cloudflare/src/call_delivery_private_worker_v1.js";
 
 const callerFp="AA".repeat(32).match(/../g).join(":");
 const recipientFp="BB".repeat(32).match(/../g).join(":");
@@ -123,5 +123,34 @@ test("private coordinator rejects Origin, wrong secret, and unexpected request f
   assert.equal((await createPendingCall(make({"X-EZERO-Call-Delivery-Internal":"wrong-secret-which-is-longer-than-32-characters"}),f.env)).status,403);
   assert.equal((await createPendingCall(make({"X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
     {...f.body,authorized:true}),f.env)).status,400);
+});
+test("private coordinator forwards caller cancellation only with internal authentication and exact bindings",async()=>{
+  const f=await fixture();
+  const forwarded=[];
+  f.env.CALL_QUEUE={
+    idFromName(name){assert.equal(name,installationId);return "recipient-queue";},
+    get(id){return {async fetch(url,init){
+      forwarded.push({id,url,headers:init.headers,body:JSON.parse(init.body)});
+      return new Response(JSON.stringify({status:"CANCELLED",callId}),{status:200});
+    }};}
+  };
+  const body={protocol:"EZERO-OFFLINE-CALL-CANCEL-1",callId,nonce,
+    callerFingerprint:callerFp,relationshipId,installationId};
+  const request=new Request("https://private.internal/internal/v1/calls/cancel",{
+    method:"POST",headers:{"Content-Type":"application/json",
+      "X-EZERO-Call-Delivery-Internal":f.env.CALL_DELIVERY_INTERNAL_ACCESS_SECRET},
+    body:JSON.stringify(body)
+  });
+  const response=await cancelPendingCall(request,f.env);
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{status:"CANCELLED",callId});
+  assert.equal(forwarded.length,1);
+  assert.equal(forwarded[0].url,"https://queue.internal/internal/v1/cancel");
+  assert.deepEqual(forwarded[0].body,{callId,nonce,callerFingerprint:callerFp,relationshipId});
+  const unauthorized=new Request(request.url,{method:"POST",
+    headers:{"Content-Type":"application/json","X-EZERO-Call-Delivery-Internal":"wrong-secret-longer-than-32-characters"},
+    body:JSON.stringify(body)});
+  assert.equal((await cancelPendingCall(unauthorized,f.env)).status,403);
+  assert.equal(forwarded.length,1);
 });
 console.log("EZERO_PRIVATE_CALL_DELIVERY_COORDINATOR_V1_PASS");

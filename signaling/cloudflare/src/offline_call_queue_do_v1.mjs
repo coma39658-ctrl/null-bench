@@ -86,7 +86,7 @@ export class EzeroOfflineCallQueue {
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
-    if (!["/internal/v1/create", "/v1/challenge", "/v1/claim", "/v1/reject", "/v1/missed-calls/challenge", "/v1/missed-calls"].includes(url.pathname)) {
+    if (!["/internal/v1/create", "/internal/v1/cancel", "/v1/challenge", "/v1/claim", "/v1/reject", "/v1/missed-calls/challenge", "/v1/missed-calls"].includes(url.pathname)) {
       return json({ error: "NOT_FOUND" }, 404);
     }
     return this.ctx.blockConcurrencyWhile(async () => {
@@ -100,6 +100,46 @@ export class EzeroOfflineCallQueue {
               request.headers.get("X-EZERO-Queue-Internal") !== secret) {
             return json({ error: "INTERNAL_UNAUTHORIZED" }, 403);
           }
+        }
+
+        if (url.pathname === "/internal/v1/cancel") {
+          if (!exactKeys(body, ["callId","nonce","callerFingerprint","relationshipId"]) ||
+              !CALL_ID.test(body.callId || "") || !NONCE.test(body.nonce || "") ||
+              !FINGERPRINT.test(body.callerFingerprint || "") ||
+              !/^[a-f0-9]{64}$/.test(body.relationshipId || "")) {
+            return json({ error: "QUEUE_CANCEL_INVALID" }, 400);
+          }
+          const pending = await this.ctx.storage.get("pending");
+          if (!pending || pending.callId !== body.callId) return json({ error: "CALL_NOT_FOUND" }, 404);
+          if (pending.nonce !== body.nonce ||
+              pending.callerFingerprint !== body.callerFingerprint ||
+              pending.relationshipId !== body.relationshipId) {
+            return json({ error: "CALL_CANCEL_BINDING_MISMATCH" }, 403);
+          }
+          if (pending.status !== "PENDING") {
+            return json({ error: "CALL_NOT_CANCELLABLE", status: pending.status }, 409);
+          }
+          if (pending.expiresAt <= now) {
+            pending.status = "MISSED";
+            pending.missedAt = now;
+            await this.ctx.storage.put("pending", pending);
+            const history = (await this.ctx.storage.get("missedCalls") || []);
+            const item = history.find(x => x.callId === pending.callId);
+            if (item) { item.status = "MISSED"; item.missedAt = now; }
+            await this.ctx.storage.put("missedCalls", history);
+            await this.ctx.storage.deleteAlarm();
+            return json({ error: "CALL_ALREADY_EXPIRED", status: "MISSED" }, 409);
+          }
+          pending.status = "CANCELLED";
+          pending.cancelledAt = now;
+          await this.ctx.storage.put("pending", pending);
+          await this.ctx.storage.delete("callClaimChallenge");
+          const history = (await this.ctx.storage.get("missedCalls") || []);
+          const item = history.find(x => x.callId === pending.callId);
+          if (item) { item.status = "CANCELLED"; item.cancelledAt = now; }
+          await this.ctx.storage.put("missedCalls", history);
+          await this.ctx.storage.deleteAlarm();
+          return json({ status: "CANCELLED", callId: pending.callId });
         }
 
         if (url.pathname === "/internal/v1/create") {

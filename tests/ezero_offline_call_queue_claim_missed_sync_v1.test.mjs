@@ -120,4 +120,42 @@ test("wrong installation, stale challenge and forged device signature fail close
   }));
   assert.equal(forged.status,403);
 });
+test("caller cancellation is private, bound to the original caller and clears missed-call state",async()=>{
+  const f=await fixture();
+  const headers={"Content-Type":"application/json","X-EZERO-Queue-Internal":"queue-secret-value-with-at-least-32-characters"};
+  const body={callId:f.callId,nonce:f.record.nonce,callerFingerprint:f.record.callerFingerprint,
+    relationshipId:f.record.relationshipId};
+  const mismatch=await f.queue.fetch(new Request("https://queue.internal/internal/v1/cancel",{
+    method:"POST",headers,body:JSON.stringify({...body,callerFingerprint:"CC:".repeat(31)+"CC"})
+  }));
+  assert.equal(mismatch.status,403);
+  const response=await f.queue.fetch(new Request("https://queue.internal/internal/v1/cancel",{
+    method:"POST",headers,body:JSON.stringify(body)
+  }));
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{status:"CANCELLED",callId:f.callId});
+  assert.equal((await f.ctx.storage.get("pending")).status,"CANCELLED");
+  assert.equal((await f.ctx.storage.get("missedCalls"))[0].status,"CANCELLED");
+  assert.equal(f.ctx.storage.alarmAt,null);
+  const retry=await f.queue.fetch(new Request("https://queue.internal/internal/v1/cancel",{
+    method:"POST",headers,body:JSON.stringify(body)
+  }));
+  assert.equal(retry.status,409);
+});
+test("caller cancellation after expiry records MISSED instead of hiding the missed call",async()=>{
+  const f=await fixture({ttl:25_000});
+  const originalNow=Date.now;
+  try{
+    Date.now=()=>f.expiresAt+1;
+    const response=await f.queue.fetch(new Request("https://queue.internal/internal/v1/cancel",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","X-EZERO-Queue-Internal":"queue-secret-value-with-at-least-32-characters"},
+      body:JSON.stringify({callId:f.callId,nonce:f.record.nonce,
+        callerFingerprint:f.record.callerFingerprint,relationshipId:f.record.relationshipId})
+    }));
+    assert.equal(response.status,409);
+    assert.equal((await f.ctx.storage.get("pending")).status,"MISSED");
+    assert.equal((await f.ctx.storage.get("missedCalls"))[0].status,"MISSED");
+  }finally{Date.now=originalNow;}
+});
 console.log("EZERO_OFFLINE_CALL_QUEUE_CLAIM_MISSED_SYNC_V1_PASS");
