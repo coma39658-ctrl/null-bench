@@ -27,6 +27,7 @@ test("browser handoff requires the 32-character server installation ID format", 
   assert.ok(source.includes('!/^[A-Za-z0-9_-]{32}$/.test(statement.installationId)'));
 });
 
+test("handoff signs canonical bytes and returns signature only", () => {
   assert.match(source, /crypto\.subtle\.sign\([\s\S]*record\.privateKey/);
   assert.match(source, /encoding: "P1363_BASE64URL"/);
   assert.match(source, /privateKeyExported: false/);
