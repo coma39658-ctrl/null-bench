@@ -92,6 +92,14 @@ class MainActivity : Activity() {
         layout.addView(completeEnrollmentButton, LinearLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
         ))
+        val linkIdentityButton = Button(this).apply {
+            text = "Link this phone to a saved friend"
+            isEnabled = BuildConfig.ANDROID_IDENTITY_BINDING_ENDPOINT.isNotBlank()
+            setOnClickListener { createIdentityBindingDeviceQr() }
+        }
+        layout.addView(linkIdentityButton, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+        ))
         val rootPinButton = Button(this).apply {
             text = "Verify and save E-ZERO Root fingerprint"
             setOnClickListener { showRootPinDialog() }
@@ -215,6 +223,9 @@ class MainActivity : Activity() {
             AndroidQrPayloadRouter.Kind.INVALID_ENROLLMENT -> {
                 statusView.text = "Unrecognized Android enrollment QR version. No trust was created."
             }
+            AndroidQrPayloadRouter.Kind.IDENTITY_BINDING_APPROVAL -> {
+                completeIdentityInstallationBinding(raw)
+            }
             AndroidQrPayloadRouter.Kind.PERMANENT_QR_CANDIDATE -> {
                 try {
                     val verified = BrowserPermanentIdentityVerifier.verify(raw)
@@ -231,6 +242,81 @@ class MainActivity : Activity() {
         }
     }
 
+
+    private fun createIdentityBindingDeviceQr() {
+        val endpoint = BuildConfig.ANDROID_IDENTITY_BINDING_ENDPOINT
+        if (endpoint.isBlank()) {
+            statusView.text = "Identity-binding gateway is not configured. No network request was sent."
+            return
+        }
+        val prefs = getSharedPreferences(ENROLLMENT_STATE_PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_SERVER_ENROLLED, false)) {
+            statusView.text = "This phone must first have Worker-confirmed Android enrollment. No binding QR was created."
+            return
+        }
+        val installationId = prefs.getString(KEY_SERVER_INSTALLATION_ID, null)
+        if (installationId == null ||
+            !AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId(installationId)) {
+            statusView.text = "The server-confirmed installation ID is missing or invalid. No binding QR was created."
+            return
+        }
+        try {
+            val identity = AndroidEnrollmentKeyStore.getOrCreatePublicIdentity()
+            val raw = AndroidIdentityInstallationBindingQrV1.encodeDeviceQr(
+                installationId, identity.fingerprint
+            )
+            enrollmentQrView.setImageBitmap(renderEnrollmentQr(raw))
+            enrollmentQrView.visibility = android.view.View.VISIBLE
+            statusView.text = "Android Device QR تیار ہے۔ اسے براؤزر کے الگ Staging لنک صفحے سے اسکین کریں۔ یہ QR صرف Installation ID اور public-key fingerprint رکھتا ہے؛ کوئی نجی key یا FCM token نہیں۔"
+        } catch (error: Exception) {
+            statusView.text = "Device QR نہیں بنا: ${error.message ?: "BINDING_QR_FAILED"}"
+        }
+    }
+
+    private fun completeIdentityInstallationBinding(raw: String) {
+        val endpoint = BuildConfig.ANDROID_IDENTITY_BINDING_ENDPOINT
+        if (endpoint.isBlank()) {
+            statusView.text = "Identity-binding gateway configured نہیں۔ کوئی network request نہیں بھیجی گئی۔"
+            return
+        }
+        val prefs = getSharedPreferences(ENROLLMENT_STATE_PREFS, MODE_PRIVATE)
+        if (!prefs.getBoolean(KEY_SERVER_ENROLLED, false)) {
+            statusView.text = "Android server enrollment پہلے مکمل ہونا ضروری ہے۔ Binding نہیں بنائی گئی۔"
+            return
+        }
+        val installationId = prefs.getString(KEY_SERVER_INSTALLATION_ID, null)
+        if (installationId == null ||
+            !AndroidEnrollmentWorkerClientV1.isCanonicalInstallationId(installationId)) {
+            statusView.text = "Server installation ID دستیاب نہیں۔ Binding روک دی گئی۔"
+            return
+        }
+        val approval = try {
+            val identity = AndroidEnrollmentKeyStore.getOrCreatePublicIdentity()
+            AndroidIdentityInstallationBindingQrV1.decodeApprovalQr(
+                raw, installationId, identity.fingerprint
+            )
+        } catch (error: Exception) {
+            statusView.text = "Approval QR مسترد: ${error.message ?: "INVALID_APPROVAL"}"
+            return
+        }
+        statusView.text = "دونوں signatures کے ساتھ محفوظ binding مکمل کی جا رہی ہے…"
+        Thread {
+            try {
+                val result = AndroidIdentityInstallationBindingClientV1(endpoint).complete(approval)
+                require(prefs.edit()
+                    .putString(KEY_IDENTITY_BINDING_ID, result.getString("bindingId"))
+                    .putString(KEY_IDENTITY_BINDING_STATUS, "ACTIVE")
+                    .commit()) { "BINDING_RECEIPT_PERSISTENCE_FAILED" }
+                runOnUiThread {
+                    statusView.text = "محفوظ دوست اور اس Android installation کا server binding تصدیق شدہ ہے۔\\nStatus: ACTIVE\\nBinding ID: ${result.getString("bindingId")}\\n\\nیہ FCM ringing یا WebRTC call connection کا ثبوت نہیں۔"
+                }
+            } catch (error: Exception) {
+                runOnUiThread {
+                    statusView.text = "Server نے binding مکمل نہیں کی: ${error.message ?: "BINDING_FAILED"}۔ کوئی ACTIVE کامیابی ظاہر نہیں کی گئی۔"
+                }
+            }
+        }.start()
+    }
 
     private fun createEnrollmentRequestQr() {
         val endpoint = BuildConfig.ANDROID_ENROLLMENT_WORKER_ENDPOINT
@@ -400,5 +486,7 @@ class MainActivity : Activity() {
         private const val KEY_SERVER_INSTALLATION_ID = "server_installation_id"
         private const val KEY_LAST_APPROVAL_AT = "last_approval_at"
         private const val KEY_SERVER_ENROLLED = "server_enrolled"
+        private const val KEY_IDENTITY_BINDING_ID = "identity_installation_binding_id"
+        private const val KEY_IDENTITY_BINDING_STATUS = "identity_installation_binding_status"
     }
 }
