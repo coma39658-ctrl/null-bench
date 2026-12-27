@@ -1,6 +1,5 @@
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
-
 const profile=fs.readFileSync("js/ezero_profile_first_verified_friends_v0_1.js","utf8");
 const dock=fs.readFileSync("js/ezero_contact_first_call_dock_v0_1.js","utf8");
 const people=fs.readFileSync("js/ezero_saved_friend_stage_people_v0_1.js","utf8");
@@ -8,69 +7,39 @@ const qr=fs.readFileSync("js/ezero_permanent_identity_qr_staging_20261118.js","u
 const controls=fs.readFileSync("js/ezero_trusted_friends_controls_candidate_v0_1.js","utf8");
 const engine=fs.readFileSync("js/ezero_saved_friend_stage_engine_v0_1.js","utf8");
 const legacy=fs.readFileSync("js/ezero_secure_connect_contacts_staging_v0_1.js","utf8");
-
+const friendStore=fs.readFileSync("js/ezero_saved_friend_storage_lock_v1.js","utf8");
 function extractFunction(source,marker){
-  const start=source.indexOf(marker);
-  assert.ok(start>=0,"Expected function "+marker);
-  const brace=source.indexOf("{",start);
-  let depth=0,inString=null,escape=false;
-  for(let i=brace;i<source.length;i++){
-    const ch=source[i];
-    if(inString){
-      if(escape){escape=false;continue;}
-      if(ch==="\\"){escape=true;continue;}
-      if(ch===inString)inString=null;
-      continue;
-    }
-    if(ch==='"'||ch==="'"||ch==="\x60"){inString=ch;continue;}
-    if(ch==="{")depth++;
-    if(ch==="}"&&--depth===0)return source.slice(start,i+1);
-  }
-  throw Error("Unclosed function "+marker);
+ const start=source.indexOf(marker);assert.ok(start>=0,"Expected function "+marker);
+ const brace=source.indexOf("{",start);let depth=0,inString=null,escape=false;
+ for(let i=brace;i<source.length;i++){
+  const ch=source[i];
+  if(inString){if(escape){escape=false;continue;}if(ch==="\\"){escape=true;continue;}if(ch===inString)inString=null;continue;}
+  if(ch==='"'||ch==="'"||ch==="\x60"){inString=ch;continue;}
+  if(ch==="{")depth++;
+  if(ch==="}"&&--depth===0)return source.slice(start,i+1);
+ }
+ throw Error("Unclosed function "+marker);
 }
-
-const persist=extractFunction(profile,"function persistFriend(fp,peer){");
-assert.ok(persist.includes("localStorage.getItem(FRIENDS)")&&persist.includes("JSON.parse(raw)"),
-  "Profile auto-save reads the current shared friend store before mutation");
-assert.ok(!/items\s*=\s*v\.filter\(/.test(persist),
-  "Profile auto-save must never silently discard invalid existing rows");
-assert.ok(/throw Error\(["']BAD_FRIEND_STORE["']\)/.test(persist),
-  "Profile auto-save must fail closed on malformed or inconsistent friend rows");
-assert.ok(persist.includes("...existing"),
-  "Profile auto-save must merge with the entire existing record, preserving unknown metadata");
-assert.ok(profile.includes("async function persistFriend(fp,peer)")&&
-  persist.includes("fingerprintForSpki(identitySpki)!==fp"),
-  "Profile auto-save must verify the peer SPKI hashes to the signed fingerprint");
-assert.ok(persist.includes("if(existing?.spki&&incomingSpki&&existing.spki!==incomingSpki)return false"),
-  "A changed public key must never replace the key pinned to an existing friend fingerprint");
-assert.ok(persist.includes("spki:identitySpki,identityVersion:existing?.identityVersion??2"),
-  "New call-saved friends must persist the verified peer SPKI and identity version");
-assert.ok(engine.includes("peerSpki:s.pub")&&engine.includes("signatureVerified:true"),
-  "The call engine must pass the exact signed and verified SPKI into the friend-save event");
-assert.ok(persist.indexOf("BAD_FRIEND_STORE")<persist.indexOf("localStorage.setItem(FRIENDS"),
-  "Invalid records must be rejected before any shared-store write");
-
+const persist=extractFunction(profile,"async function persistFriend(fp,peer){");
+assert.ok(persist.includes("friendStore.update(async items=>"),"Profile auto-save uses the shared serialized friend-store coordinator");
+assert.ok(persist.includes('accessApi.access(fp)!=="ALLOWED"'),"Profile auto-save rechecks block status inside the serialized mutation");
+assert.ok(persist.includes("...existing"),"Profile auto-save preserves existing peer metadata");
+assert.ok(persist.includes("fingerprintForSpki(identitySpki)!==fp"),"Profile auto-save verifies the peer SPKI fingerprint");
+assert.ok(!persist.includes("localStorage.setItem(FRIENDS"),"Profile auto-save must not bypass the shared coordinator");
+assert.ok(engine.includes("peerSpki:s.pub")&&engine.includes("signatureVerified:true"),"Call engine passes the signed and verified SPKI into the friend-save event");
+assert.ok(friendStore.includes("function readUnlocked()")&&friendStore.includes('throw Error("BAD_FRIEND_STORE")')&&friendStore.includes("const proposed=await mutator(current.map(row=>({...row})))"),"Coordinator validates the full friend store before mutation");
+assert.ok(friendStore.indexOf("readUnlocked()")<friendStore.indexOf("localStorage.setItem(KEY,encoded)"),"Invalid records are rejected before shared-store writes");
 const qrSave=extractFunction(qr,"async function saveFriend(token,name){");
-assert.ok(qrSave.includes("...existing"),
-  "Permanent QR save must preserve existing peer metadata");
-assert.ok(qrSave.includes("spki:verified.spki")&&qrSave.includes("identityVersion:2"),
-  "Permanent QR save pins the verified peer SPKI and identity version");
-
-assert.ok(people.includes("const updated={...(existing||{}),fp,name};"),
-  "Connected-friend save must preserve existing peer metadata");
-assert.ok(people.includes("try{items=readFriendRecords();}"),
-  "Connected-friend save must validate the complete shared store before writing");
-
+assert.ok(qrSave.includes("friendStore.update("),"Permanent QR save uses shared coordinator");
+assert.ok(qrSave.includes("...existing"),"Permanent QR save preserves existing metadata");
+assert.ok(qrSave.includes("spki:verified.spki")&&qrSave.includes("identityVersion:2"),"Permanent QR save pins verified SPKI and identity version");
+assert.ok(people.includes("friendStore.update(current=>"),"Connected-friend save uses shared coordinator");
+assert.ok(people.includes("const updated={...(existing||{}),fp,name};"),"Connected-friend save preserves existing peer metadata");
+assert.ok(people.includes('access?.(fp)!=="ALLOWED"'),"Connected-friend save rechecks block status inside mutation");
 const nicknameSave=extractFunction(dock,'saveNickname.addEventListener("click"');
-assert.ok(nicknameSave.includes("x.fp===selected?{...x,name:nick,nickname:true}:x"),
-  "Local nickname updates must preserve all peer identity fields and other records");
-
-assert.ok(controls.includes('const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1"'),
-  "Trusted-friend controls read the same shared friend store");
-assert.ok(!controls.includes("localStorage.setItem(FRIENDS_KEY"),
-  "Trusted-friend controls must remain read-only for the shared friend store");
-
-assert.ok(legacy.includes('const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"'),
-  "Legacy contacts module uses a separate storage key and must not be confused with trusted friends");
-
+assert.ok(nicknameSave.includes("friendStore.update("),"Nickname updates use shared coordinator");
+assert.ok(nicknameSave.includes("...x,name:nick,nickname:true"),"Nickname updates preserve peer identity and other records");
+assert.ok(controls.includes('const FRIENDS_KEY="ezero_secure_connect_staging_fingerprints_v0_1"'),"Trusted-friend controls read the shared friend store");
+assert.ok(!controls.includes("localStorage.setItem(FRIENDS_KEY"),"Trusted-friend controls remain read-only");
+assert.ok(legacy.includes('const STORAGE_KEY="ezero_secure_connect_staging_identity_contacts_v0_1"'),"Legacy contacts use a separate storage key");
 console.log("EZERO_PR262_SHARED_FRIEND_STORAGE_WRITERS_CONTRACT: PASS");

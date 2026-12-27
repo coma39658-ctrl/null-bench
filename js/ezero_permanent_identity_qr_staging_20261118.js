@@ -8,6 +8,7 @@ const root=$("ezeroUnifiedCard");
 const home=root?.querySelector(".ezero-simple-home");
 const store=window.EZERO_DEVICE_IDENTITY_STORE;
 const control=window.EZERO_DEVICE_IDENTITY_CONTROL;
+const friendStore=window.EZERO_FRIEND_STORE;
 if(!root||!home)return;
 const words={
  ur:{title:"میرا مستقل QR",help:"یہ آپ کی مستقل ڈیجیٹل شناخت ہے۔ پہلی بار محفوظ کرنے پر نجی کلید اسی براؤزر کے محفوظ اسٹوریج میں رہے گی؛ QR میں صرف عوامی شناخت ہوگی۔",create:"میرا مستقل QR بنائیں",copy:"SHA-256 فنگرپرنٹ کاپی کریں",copyId:"مستقل شناختی کوڈ کاپی کریں",scan:"دوست کا مستقل QR اسکین کریں",gallery:"گیلری سے QR پڑھیں",cameraDenied:"کیمرے کی اجازت نہیں ملی؛ براؤزر کی Site settings میں Camera کی اجازت دیں۔",cameraError:"کیمرہ شروع نہیں ہو سکا؛ دوسری ایپ کا کیمرہ بند کرکے دوبارہ کوشش کریں۔",cameraMissing:"اس فون پر کیمرہ دستیاب نہیں۔",cameraActive:"کیمرہ کھل گیا ہے؛ دوست کا مستقل QR سامنے رکھیں۔",cameraStop:"اسکین بند کریں",galleryWorking:"تصویر میں QR تلاش ہو رہا ہے…",galleryError:"اس تصویر میں درست مستقل E-ZERO QR نہیں ملا۔",invalidQr:"یہ QR درست یا قابلِ تصدیق E-ZERO شناخت نہیں ہے۔",ready:"مستقل QR تیار ہے؛ اسی شناخت کو دوبارہ استعمال کریں۔",working:"محفوظ شناخت بن رہی ہے…",missing:"مستقل شناخت ابھی محفوظ نہیں۔ بٹن دبانے سے اسی موبائل کے براؤزر میں شناخت محفوظ ہوگی۔",error:"مستقل QR تیار نہیں ہوا۔ محفوظ اسٹوریج یا براؤزر سپورٹ چیک کریں۔",copied:"فنگرپرنٹ کاپی ہوگیا۔",copyFail:"فنگرپرنٹ کاپی نہیں ہوسکا۔",friendName:"دوست کا نام (اس فون پر)",friendNamePlaceholder:"مثلاً احمد — ہر فون پر دوست کا نام خود درج کریں",saveFriend:"✓ دوست محفوظ کریں",allowCalls:"🔔 اس دوست سے کال وصول کرنے کی اجازت دیں",pairCode:"اب دوسرے فون سے بھی اپنا QR اسکین کروائیں۔ دونوں فونوں پر پانچ علامتیں ایک جیسی ہونی چاہئیں۔ پھر ہر فون پر دوست کا نام درج کرکے الگ محفوظ کریں۔ یہ اضافی موازنہ ہے، ڈیجیٹل دستخط کا متبادل نہیں۔",permissionSent:"دوست محفوظ ہے اور سرور نے کال کی اجازت کی تصدیق کردی ہے۔",permissionUnavailable:"دوست محفوظ ہے، مگر کال کی اجازت کی درخواست نہیں بھیجی جاسکی۔",verified:"✓ مستقل QR درست ہے۔ اب دوست کا نام لکھ کر محفوظ کریں۔",saved:"دوست اس فون میں محفوظ ہوگیا۔",trustRequested:"دوست محفوظ؛ آنے والی کال کی اجازت کی درخواست بھیج دی گئی۔ دونوں صفحات کھلے رکھیں۔",savedCallsOff:"دوست محفوظ ہے، مگر آنے والی کال کی اجازت فعال نہیں ہوئی۔ دوستوں میں دوبارہ فعال کریں۔",self:"اپنے ہی QR کو دوست کے طور پر شامل نہیں کیا جاسکتا۔",saveError:"دوست محفوظ نہیں ہوا۔ براؤزر اسٹوریج چیک کریں۔"},
@@ -271,44 +272,30 @@ async function saveFriend(token,name){
  const local=await store.read();
  if(!local)throw Error("LOCAL_IDENTITY_NOT_SAVED");
  if(local.fingerprint===verified.fingerprint)throw Error("SELF_ID");
- if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.fingerprint)===true)throw Error("FRIEND_BLOCKED");
+ const accessApi=window.EZERO_FRIEND_ACCESS;
+ if(!accessApi?.ready||await accessApi.ready()!==true)
+  throw Error("BLOCKLIST_UNAVAILABLE");
+ if(accessApi.access(verified.fingerprint)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
  const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
- const contactKey="ezero_secure_connect_staging_fingerprints_v0_1";
- let raw;
- try{raw=localStorage.getItem(contactKey);}
- catch(_){throw Error("FRIEND_STORE_UNAVAILABLE");}
- let items=[];
- if(raw!==null){
-   try{items=JSON.parse(raw);}catch(_){throw Error("BAD_FRIEND_STORE");}
-   if(!Array.isArray(items)||items.length>50)throw Error("BAD_FRIEND_STORE");
-   const seen=new Set();
-   for(const item of items){
-     if(!item||typeof item!=="object"||Array.isArray(item)||
-        !/^[a-f0-9]{64}$/.test(item.fp)||typeof item.name!=="string"||
-        !item.name.trim()||item.name.length>40||seen.has(item.fp))
-       throw Error("BAD_FRIEND_STORE");
-     if(item.spki!==undefined&&
-        (typeof item.spki!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(item.spki)))
-       throw Error("BAD_FRIEND_STORE");
-     seen.add(item.fp);
-   }
- }
- const existing=items.find(x=>x.fp===verified.fingerprint);
- if(existing?.spki&&existing.spki!==verified.spki)throw Error("FRIEND_KEY_CHANGED");
- const next=items.filter(x=>x.fp!==verified.fingerprint);
- next.unshift({...existing,fp:verified.fingerprint,spki:verified.spki,identityVersion:2,
+ if(!friendStore?.update)throw Error("FRIEND_STORE_LOCK_UNAVAILABLE");
+ const result=await friendStore.update(items=>{
+  if(accessApi.access(verified.fingerprint)!=="ALLOWED")throw Error("FRIEND_BLOCKED");
+  const existing=items.find(x=>x.fp===verified.fingerprint);
+  if(existing?.spki&&existing.spki!==verified.spki)throw Error("FRIEND_KEY_CHANGED");
+  if(!existing&&items.length>=50)throw Error("FRIEND_LIST_FULL");
+  const next=items.filter(x=>x.fp!==verified.fingerprint);
+  next.unshift({...existing,fp:verified.fingerprint,spki:verified.spki,identityVersion:2,
    name:clean,profileName:existing?.profileName||"",
    nickname:existing?.profileName?clean!==existing.profileName:true});
- if(next.length>50)next.length=50;
- try{
-   localStorage.setItem(contactKey,JSON.stringify(next));
-   const check=JSON.parse(localStorage.getItem(contactKey)||"[]");
-   const saved=Array.isArray(check)?check.find(x=>x&&x.fp===verified.fingerprint):null;
-   if(!saved||saved.spki!==verified.spki||saved.name!==clean)throw Error("FRIEND_SAVE_READBACK_FAILED");
- }catch(error){if(error?.message==="FRIEND_SAVE_READBACK_FAILED")throw error;throw Error("FRIEND_STORE_UNAVAILABLE");}
+  return next;
+ });
+ if(!result.ok)throw Error(result.error||"FRIEND_STORE_WRITE_FAILED");
+ const saved=result.records?.find(x=>x.fp===verified.fingerprint);
+ if(!saved||saved.spki!==verified.spki||saved.name!==clean)
+  throw Error("FRIEND_SAVE_READBACK_FAILED");
  document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{
-   detail:{fp:verified.fingerprint,permanentQr:true}
+  detail:{fp:verified.fingerprint,permanentQr:true}
  }));
  return {saved:true,fingerprint:verified.fingerprint};
 }

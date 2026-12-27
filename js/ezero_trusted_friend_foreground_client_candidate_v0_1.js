@@ -39,8 +39,9 @@
     try{
       const arr=JSON.parse(localStorage.getItem(CONTACTS)||"[]");
       if(!Array.isArray(arr))return [];
+      // Missing or unavailable blocklist API is NOT permission to call.
       return arr.slice(0,50).filter(x=>x&&FP.test(x.fp)&&
-        window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)!==true&&
+        window.EZERO_FRIEND_ACCESS?.access?.(x.fp)==="ALLOWED"&&
         typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40);
     }catch(_){return [];}
   }

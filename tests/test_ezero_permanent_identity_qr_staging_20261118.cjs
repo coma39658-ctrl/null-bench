@@ -46,6 +46,17 @@ function boot(origin="https://ezero-test.example"){
  document.dispatchEvent=event=>{for(const fn of listeners[event.type]||[]){const result=fn(event);if(result?.then)pendingEvents.push(result);}return true;};
  const local={};
  const localStorage={getItem:k=>local[k]??null,setItem:(k,v)=>{local[k]=String(v);}};
+ window.EZERO_FRIEND_ACCESS={ready:async()=>true,access:()=> "ALLOWED"};
+ window.EZERO_FRIEND_STORE={async update(mutator){
+   try{
+     const key="ezero_secure_connect_staging_fingerprints_v0_1";
+     const raw=localStorage.getItem(key);
+     const current=raw===null?[]:JSON.parse(raw);
+     const proposed=await mutator(current);
+     localStorage.setItem(key,JSON.stringify(proposed));
+     return {ok:true,records:JSON.parse(localStorage.getItem(key))};
+   }catch(error){return {ok:false,error:error?.message||"TEST_STORE_FAILED"};}
+ }};
  const lab={enabled:()=>true,async openOwnerInbox(){trustCalls.push("open");return true;},
    async setFriendTrust(fp,allowed){trustCalls.push({fp,allowed});return true;}};
  window.EZERO_TRUSTED_FRIEND_LAB=lab;

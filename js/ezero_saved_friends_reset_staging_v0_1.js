@@ -1,13 +1,14 @@
 /* E-ZERO: narrowly scoped, device-local saved-friend reset.
  * Clears only the two verified saved-friend stores. It never clears the
  * device identity, profile, call history/consent, block list, or call state.
+ * Reset participates in the same exclusive Web Lock as every friend writer.
  */
 (()=>{"use strict";
 const FRIEND_KEYS=Object.freeze([
   "ezero_secure_connect_staging_fingerprints_v0_1",
   "ezero_secure_connect_staging_identity_contacts_v0_1"
 ]);
-function resetFriendStores(storage){
+function resetUnlocked(storage){
   let before;
   try{
     before=FRIEND_KEYS.map(key=>[key,storage.getItem(key)]);
@@ -31,6 +32,15 @@ function resetFriendStores(storage){
     }
     return {ok:false,rollbackOk,reason:"remove-or-verify-failed"};
   }
+}
+async function resetFriendStores(storage){
+  const coordinator=window.EZERO_FRIEND_STORE;
+  if(!coordinator||typeof coordinator.withLock!=="function")
+    return {ok:false,rollbackOk:true,reason:"lock-unavailable"};
+  const locked=await coordinator.withLock(()=>resetUnlocked(storage));
+  if(!locked||locked.ok!==true)
+    return {ok:false,rollbackOk:true,reason:locked?.error||"lock-unavailable"};
+  return locked.value;
 }
 const api=Object.freeze({reset:resetFriendStores,keys:FRIEND_KEYS});
 window.EZERO_SAVED_FRIENDS_RESET=api;
@@ -62,11 +72,11 @@ if(button&&status){
   };
   const wordsFor=()=>words[document.documentElement.lang]||words.ur;
   const localize=()=>{button.textContent=wordsFor().label;};
-  button.addEventListener("click",()=>{
+  button.addEventListener("click",async()=>{
     const w=wordsFor();
     if(!window.confirm(w.confirm)){status.textContent=w.cancelled;return;}
     button.disabled=true;
-    const result=resetFriendStores(window.localStorage);
+    const result=await resetFriendStores(window.localStorage);
     if(!result.ok){
       button.disabled=false;
       status.textContent=w.failed+(result.rollbackOk?"":" Rollback could not be fully verified.");
