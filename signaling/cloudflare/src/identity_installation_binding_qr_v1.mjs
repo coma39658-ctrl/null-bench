@@ -103,6 +103,10 @@ export function encodeBindingIdentityApprovalQr({ statement, identitySignature, 
   });
 }
 export function decodeBindingIdentityApprovalQr(raw, { expectedInstallationId, expectedInstallationFingerprint, now = Date.now() } = {}) {
+  if (!DEVICE_ID.test(expectedInstallationId || "") ||
+      !INSTALLATION_FP.test(expectedInstallationFingerprint || "")) {
+    throw new TypeError("BINDING_QR_EXPECTED_INSTALLATION_INVALID");
+  }
   const value = decode(raw, IDENTITY_PREFIX);
   if (!exactKeys(value, ["v", "type", "statement", "identitySignature"]) ||
       value.v !== 1 || value.type !== "identity-approval") {
@@ -110,11 +114,10 @@ export function decodeBindingIdentityApprovalQr(raw, { expectedInstallationId, e
   }
   validateStatement(value.statement, now);
   validateSignature(value.identitySignature);
-  if (expectedInstallationId !== undefined && value.statement.installationId !== expectedInstallationId) {
+  if (value.statement.installationId !== expectedInstallationId) {
     throw new TypeError("BINDING_QR_WRONG_INSTALLATION");
   }
-  if (expectedInstallationFingerprint !== undefined &&
-      value.statement.installationFingerprint !== expectedInstallationFingerprint) {
+  if (value.statement.installationFingerprint !== expectedInstallationFingerprint) {
     throw new TypeError("BINDING_QR_WRONG_INSTALLATION");
   }
   return Object.freeze({
