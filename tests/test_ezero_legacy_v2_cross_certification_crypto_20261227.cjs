@@ -76,7 +76,7 @@ async function fixture() {
   const send = payload => worker.fetch(new Request("https://relationship.internal/cross-certify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   }));
-  return { worker, storage, body, send };
+  return { worker, storage, body, identities, send, sendPath: (payload, path) => worker.fetch(new Request("https://relationship.internal" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })) };
 }
 
 test("Registry accepts two valid Legacy and V2 signatures and stores the binding", async () => {
