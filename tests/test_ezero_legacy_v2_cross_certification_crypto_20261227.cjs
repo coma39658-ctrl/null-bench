@@ -72,15 +72,34 @@ async function fixture() {
     }
   };
   const ctx = { storage, blockConcurrencyWhile: fn => fn() };
+  const pairObjects = new Map();
+  const pairNamespace = {
+    idFromName: name => name,
+    get: id => {
+      if (!pairObjects.has(id)) {
+        const pairStorage = new Map();
+        const pairCtx = {
+          storage: {
+            async get(key) { return pairStorage.get(key); },
+            async put(key, value) { pairStorage.set(key, value); }
+          },
+          blockConcurrencyWhile: fn => fn()
+        };
+        pairObjects.set(id, new RegistryModule.EzeroLegacyFriendPair(pairCtx));
+      }
+      return pairObjects.get(id);
+    }
+  };
+  const env = { LEGACY_FRIEND_PAIRS: pairNamespace };
   const body = {
     protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REGISTER-1",
     relationshipId, statement, proofs
   };
-  const worker = new EzeroFriendshipRelationship(ctx);
+  const worker = new EzeroFriendshipRelationship(ctx, env);
   const send = payload => worker.fetch(new Request("https://relationship.internal/cross-certify", {
     method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
   }));
-  return { worker, storage, body, identities, send, sendPath: (payload, path) => worker.fetch(new Request("https://relationship.internal" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })) };
+  return { worker, storage, body, identities, pairNamespace, send, sendPath: (payload, path) => worker.fetch(new Request("https://relationship.internal" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) })) };
 }
 
 test("Registry accepts two valid Legacy and V2 signatures and stores the binding", async () => {
@@ -136,7 +155,8 @@ async function sendPublic(f, payload, origin = f.body.statement.origin, method =
     RELATIONSHIPS: {
       idFromName: relationshipId => relationshipId,
       get: () => ({ fetch: (url, init) => f.worker.fetch(new Request(url, init)) })
-    }
+    },
+    LEGACY_FRIEND_PAIRS: f.pairNamespace
   };
   return RegistryWorker.fetch(request, env);
 }
