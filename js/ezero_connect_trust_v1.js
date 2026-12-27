@@ -452,7 +452,7 @@
       signerLegacyFingerprint: local.legacyFingerprint,
       signerV2Fingerprint: identity.fingerprint,
       statementHash,
-      signature
+      v2Signature: signature
     });
   }
 
