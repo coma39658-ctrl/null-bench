@@ -4,11 +4,11 @@ plugins {
 }
 
 val configuredEnrollmentWorkerEndpoint = providers.gradleProperty("ezeroAndroidEnrollmentWorkerEndpoint")
-    .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
+    .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
 val configuredCallGatewayEndpoint = providers.gradleProperty("ezeroAndroidCallGatewayEndpoint")
     .orNull?.trim()?.takeIf { Regex("^https://[a-z0-9-]+\\.workers\\.dev$").matches(it) } ?: ""
 val configuredCallWakePublicKey = providers.gradleProperty("ezeroCallWakePublicKeySpkiBase64")
-    .orNull?.trim()?.takeIf { it.matches(Regex("^[A-Za-z0-9_+/=-]{80,512}$")) } ?: ""
+    .orNull?.trim()?.takeIf { it.matches(Regex("^[A-Za-z0-9_-]{80,256}$")) } ?: ""
 
 
 if (file("google-services.json").exists()) {
