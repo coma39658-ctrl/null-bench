@@ -14,16 +14,19 @@ const canonical = value => {
   return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
 };
 async function makeIdentity() {
-  const pair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-  const spki = b64u(await subtle.exportKey("spki", pair.publicKey));
-  const fpBytes = new Uint8Array(await subtle.digest("SHA-256", Buffer.from(spki, "base64url")));
-  const legacyFingerprint = hex(fpBytes);
-  const v2Fingerprint = Array.from(fpBytes, b => b.toString(16).padStart(2, "0").toUpperCase()).join(":");
-  return { pair, spki, legacyFingerprint, v2Fingerprint };
+  const legacyPair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const v2Pair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const legacySpki = b64u(await subtle.exportKey("spki", legacyPair.publicKey));
+  const v2Spki = b64u(await subtle.exportKey("spki", v2Pair.publicKey));
+  const legacyBytes = new Uint8Array(await subtle.digest("SHA-256", Buffer.from(legacySpki, "base64url")));
+  const v2Bytes = new Uint8Array(await subtle.digest("SHA-256", Buffer.from(v2Spki, "base64url")));
+  const legacyFingerprint = hex(legacyBytes);
+  const v2Fingerprint = Array.from(v2Bytes, b => b.toString(16).padStart(2, "0").toUpperCase()).join(":");
+  return { legacyPair, v2Pair, legacySpki, v2Spki, legacyFingerprint, v2Fingerprint };
 }
-async function sign(identity, statement) {
+async function sign(pair, statement) {
   return b64u(await subtle.sign({ name: "ECDSA", hash: "SHA-256" },
-    identity.pair.privateKey, new TextEncoder().encode(canonical(statement))));
+    pair.privateKey, new TextEncoder().encode(canonical(statement))));
 }
 async function fixture() {
   const identities = await Promise.all([makeIdentity(), makeIdentity()]);
@@ -31,7 +34,7 @@ async function fixture() {
   const now = Date.now();
   const relationshipId = "a".repeat(64);
   const origin = "https://staging.example.test";
-  const transcriptParticipants = identities.map(x => ({ fingerprint: x.v2Fingerprint, publicKeySpki: x.spki }))
+  const transcriptParticipants = identities.map(x => ({ fingerprint: x.v2Fingerprint, publicKeySpki: x.v2Spki }))
     .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
   const statement = {
     protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1",
@@ -40,18 +43,18 @@ async function fixture() {
     participants: identities.map(x => ({
       legacyFingerprint: x.legacyFingerprint,
       v2Fingerprint: x.v2Fingerprint,
-      v2PublicKeySpki: x.spki
+      v2PublicKeySpki: x.v2Spki
     }))
   };
   const statementHash = hex(await subtle.digest("SHA-256", new TextEncoder().encode(canonical(statement))));
   const proofs = await Promise.all(identities.map(async identity => ({
     protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1",
     signerLegacyFingerprint: identity.legacyFingerprint,
-    signerLegacyPublicKeySpki: identity.spki,
+    signerLegacyPublicKeySpki: identity.legacySpki,
     signerV2Fingerprint: identity.v2Fingerprint,
     statementHash,
-    legacySignature: await sign(identity, statement),
-    v2Signature: await sign(identity, statement)
+    legacySignature: await sign(identity.legacyPair, statement),
+    v2Signature: await sign(identity.v2Pair, statement)
   })));
   const record = {
     relationshipId, status: "ACTIVE",
