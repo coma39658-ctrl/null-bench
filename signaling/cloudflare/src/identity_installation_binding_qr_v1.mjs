@@ -1,7 +1,7 @@
 const DEVICE_PREFIX = "EZERO-BIND-DEVICE1.";
 const IDENTITY_PREFIX = "EZERO-BIND-IDENTITY1.";
 const ORIGIN = "https://coma39658-ctrl.github.io";
-const DEVICE_ID = /^[A-Za-z0-9_-]{22,128}$/;
+const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
 const INSTALLATION_FP = /^[a-f0-9]{64}$/;
 const IDENTITY_FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
@@ -75,7 +75,7 @@ function validateSignature(signature) {
 }
 
 export function encodeBindingDeviceQr({ installationId, installationFingerprint }) {
-  if (!DEVICE_ID.test(installationId || "") || !INSTALLATION_FP.test(installationFingerprint || "")) {
+  if (!INSTALLATION_ID.test(installationId || "") || !INSTALLATION_FP.test(installationFingerprint || "")) {
     throw new TypeError("BINDING_QR_DEVICE_INVALID");
   }
   return encode(DEVICE_PREFIX, {
@@ -86,7 +86,7 @@ export function decodeBindingDeviceQr(raw) {
   const value = decode(raw, DEVICE_PREFIX);
   if (!exactKeys(value, ["v", "type", "installationId", "installationFingerprint"]) ||
       value.v !== 1 || value.type !== "device" ||
-      !DEVICE_ID.test(value.installationId || "") ||
+      !INSTALLATION_ID.test(value.installationId || "") ||
       !INSTALLATION_FP.test(value.installationFingerprint || "")) {
     throw new TypeError("BINDING_QR_DEVICE_INVALID");
   }
@@ -103,7 +103,7 @@ export function encodeBindingIdentityApprovalQr({ statement, identitySignature, 
   });
 }
 export function decodeBindingIdentityApprovalQr(raw, { expectedInstallationId, expectedInstallationFingerprint, now = Date.now() } = {}) {
-  if (!DEVICE_ID.test(expectedInstallationId || "") ||
+  if (!INSTALLATION_ID.test(expectedInstallationId || "") ||
       !INSTALLATION_FP.test(expectedInstallationFingerprint || "")) {
     throw new TypeError("BINDING_QR_EXPECTED_INSTALLATION_INVALID");
   }
