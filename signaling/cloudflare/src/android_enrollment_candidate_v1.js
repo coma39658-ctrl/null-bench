@@ -103,28 +103,6 @@ export default {
       }});
     }
     const origin = request.headers.get("Origin");
-    const internalResolveRoute = u.pathname === "/internal/v1/installations/resolve";
-    if (internalResolveRoute) {
-      const secret = env.ENROLLMENT_INTERNAL_ACCESS_SECRET || "";
-      const supplied = request.headers.get("X-EZERO-Enrollment-Internal") || "";
-      if (request.method !== "POST" || origin !== null || !secret || secret.length < 32 ||
-          supplied.length !== secret.length) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
-      let diff = 0;
-      for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ supplied.charCodeAt(i);
-      if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
-      if (!request.headers.get("Content-Type")?.toLowerCase().startsWith("application/json"))
-        return response({error:"CONTENT_TYPE"},415);
-      const body = await readJson(request);
-      if (!body) return response({error:"BAD_BODY"},400);
-      if (!env.ENROLLMENT?.idFromName) return response({error:"UNAVAILABLE"},503);
-      const id = env.ENROLLMENT.idFromName("global-root-enrollment-v1");
-      return env.ENROLLMENT.get(id).fetch(new Request("https://enrollment.internal/internal/v1/installations/resolve", {
-        method:"POST", headers:{
-          "Content-Type":"application/json",
-          "X-EZERO-Enrollment-Internal":supplied
-        }, body:JSON.stringify(body)
-      }));
-    }
     const androidRoute = u.pathname === "/v1/android/enrollment/challenge" ||
       u.pathname === "/v1/android/enrollment/complete" ||
       u.pathname === "/v1/android/devices/current/push-token";
