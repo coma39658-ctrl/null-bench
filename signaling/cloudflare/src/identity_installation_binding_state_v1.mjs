@@ -62,11 +62,15 @@ function validateStatement(value, now) {
     throw new Error("BINDING_STATEMENT_INVALID");
   }
 }
-async function postPrivate(binding, url, body, unavailableCode) {
+async function postPrivate(binding, url, body, unavailableCode, internalSecret) {
   if (!binding || typeof binding.fetch !== "function") throw new Error(unavailableCode);
   const response = await binding.fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
+    headers: {
+      "Content-Type": "application/json",
+      "Cache-Control": "no-store",
+      "X-EZERO-Registry-Internal": typeof internalSecret === "string" ? internalSecret : ""
+    },
     body: JSON.stringify(body)
   });
   if (!response || response.status !== 200) throw new Error(unavailableCode);
@@ -80,7 +84,8 @@ async function resolveAuthorities(env, fields) {
     "https://friendship-registry.internal/v1/bindings/resolve-participant",
     { protocol: "EZERO-BINDING-REGISTRY-1", relationshipId: fields.relationshipId,
       identityFingerprint: fields.identityFingerprint },
-    "BINDING_FRIENDSHIP_REGISTRY_UNAVAILABLE"
+    "BINDING_FRIENDSHIP_REGISTRY_UNAVAILABLE",
+    env?.FRIENDSHIP_REGISTRY_INTERNAL_ACCESS_SECRET
   );
   if (!exactKeys(friendship, ["active","relationshipId","identityFingerprint","identitySpki"]) ||
       friendship.active !== true || friendship.relationshipId !== fields.relationshipId ||
@@ -92,7 +97,8 @@ async function resolveAuthorities(env, fields) {
     "https://enrollment-registry.internal/internal/v1/installations/resolve",
     { protocol: "EZERO-BINDING-REGISTRY-1", installationId: fields.installationId,
       installationFingerprint: fields.installationFingerprint },
-    "BINDING_ENROLLMENT_REGISTRY_UNAVAILABLE"
+    "BINDING_ENROLLMENT_REGISTRY_UNAVAILABLE",
+    env?.ENROLLMENT_REGISTRY_INTERNAL_ACCESS_SECRET
   );
   if (!exactKeys(enrollment, ["active","rootActive","rootFingerprint","installationId","installationFingerprint","installationSpki"]) ||
       enrollment.active !== true || enrollment.rootActive !== true ||
@@ -102,10 +108,16 @@ async function resolveAuthorities(env, fields) {
       enrollment.installationFingerprint !== fields.installationFingerprint) {
     throw new Error("BINDING_INSTALLATION_NOT_ACTIVE");
   }
-  return {
-    identitySpki: decodeSpki(friendship.identitySpki),
-    installationSpki: decodeSpki(enrollment.installationSpki)
-  };
+  const identitySpki = decodeSpki(friendship.identitySpki);
+  const installationSpki = decodeSpki(enrollment.installationSpki);
+  const identityHash = await sha256Hex(identitySpki);
+  const identityFingerprint = identityHash.match(/.{2}/g).join(":").toUpperCase();
+  const installationFingerprint = await sha256Hex(installationSpki);
+  if (identityFingerprint !== fields.identityFingerprint ||
+      installationFingerprint !== fields.installationFingerprint) {
+    throw new Error("BINDING_REGISTRY_KEY_FINGERPRINT_MISMATCH");
+  }
+  return { identitySpki, installationSpki };
 }
 function storageKey(prefix, id) { return prefix + ":" + id; }
 

@@ -6,6 +6,7 @@
  * Includes authenticated encrypted FCM-token registration; no FCM sender exists here.
  */
 import { DurableObject } from "cloudflare:workers";
+import { resolveAndroidInstallationV1 } from "./android_enrollment_registry_read_v1.mjs";
 
 const ORIGIN = "https://coma39658-ctrl.github.io";
 const FP = /^[a-f0-9]{64}$/;
@@ -154,7 +155,29 @@ export class AndroidEnrollmentRegistry extends DurableObject {
   }
 
   async fetch(request) {
-    const u = new URL(request.url), body = await readJson(request);
+    const u = new URL(request.url);
+    if (u.pathname === "/internal/v1/installations/resolve") {
+      const secret = this.env.ENROLLMENT_INTERNAL_ACCESS_SECRET || "";
+      const supplied = request.headers.get("X-EZERO-Enrollment-Internal") || "";
+      if (request.method !== "POST" || request.headers.has("Origin") || !secret || secret.length < 32 ||
+          supplied.length !== secret.length) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      let diff = 0;
+      for (let i = 0; i < secret.length; i++) diff |= secret.charCodeAt(i) ^ supplied.charCodeAt(i);
+      if (diff !== 0) return response({error:"INTERNAL_ACCESS_REJECTED"},403);
+      const body = await readJson(request);
+      try {
+        const result = await resolveAndroidInstallationV1({storage:this.ctx.storage,body});
+        return response(result);
+      } catch (error) {
+        const code = error?.message || "INTERNAL_RESOLVE_FAILED";
+        const status = code === "INSTALLATION_NOT_ACTIVE" ? 404 :
+          code === "ROOT_NOT_ACTIVE" ? 403 :
+          code === "INSTALLATION_KEY_MISMATCH" ? 403 :
+          code === "ROOT_REGISTRY_CORRUPT" ? 503 : 400;
+        return response({error:code},status);
+      }
+    }
+    const body = await readJson(request);
     if (!body) return response({error:"BAD_BODY"},400);
     const rateAllowed = await this.consumeRateLimit(request, u.pathname);
     if (!rateAllowed) return new Response(JSON.stringify({error:"RATE_LIMITED"}), {
