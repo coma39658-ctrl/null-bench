@@ -16,10 +16,11 @@ test("legacy cross-certification signer is exposed only through the narrow ident
 });
 
 test("signing requires explicit consent and a strict short-lived statement", () => {
-  assert.match(source, /consentGranted!==true/);
+  assert.match(source, /consentGranted!==true\|\|!navigator\.userActivation\?\.isActive/);
   assert.match(source, /E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1/);
   assert.match(source, /statement\.origin!==location\.origin/);
   assert.match(source, /Math\.abs\(Date\.now\(\)-statement\.issuedAt\)>30000/);
+  assert.match(source, /statement\.expiresAt<=statement\.issuedAt/);
   assert.match(source, /statement\.expiresAt>Date\.now\(\)\+120000/);
   assert.match(source, /CROSS_CERTIFICATION_PARTICIPANT_ORDER_INVALID/);
 });
