@@ -142,6 +142,24 @@ test("fails closed when either authoritative registry is missing or rejects the 
   }), /BINDING_INSTALLATION_NOT_ACTIVE/);
 });
 
+test("unverified requests cannot consume a saved identity's challenge rate limit", async () => {
+  const storage = new MemoryStorage();
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env: makeEnv({ friendshipActive: false }), storage, request: input, now: NOW
+  }), /BINDING_FRIENDSHIP_NOT_ACTIVE/);
+  assert.equal(storage.values.has("binding-challenge-rate:" + identityFingerprint), false);
+
+  const env = makeEnv();
+  for (let i = 0; i < 5; i++) {
+    await issueIdentityInstallationBindingChallenge({
+      env, storage, request: input, now: NOW + i
+    });
+  }
+  await assert.rejects(() => issueIdentityInstallationBindingChallenge({
+    env, storage, request: input, now: NOW + 5
+  }), /BINDING_CHALLENGE_RATE_LIMITED/);
+});
+
 test("requires exact request schema and rejects IDs that are not the saved-friend SHA-256 format", async () => {
   await assert.rejects(() => issueIdentityInstallationBindingChallenge({
     env: makeEnv(), storage: new MemoryStorage(),
