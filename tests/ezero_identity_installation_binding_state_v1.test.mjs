@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { generateKeyPairSync, sign } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { canonicalBindingV1 } from "../signaling/cloudflare/src/identity_installation_binding_v1.mjs";
 import {
   issueIdentityInstallationBindingChallenge,
@@ -8,18 +8,19 @@ import {
 } from "../signaling/cloudflare/src/identity_installation_binding_state_v1.mjs";
 
 const NOW = 1795800000000;
-const identityFingerprint = "AA:".repeat(31) + "01";
 const installationId = "install_12345678901234567890";
-const installationFingerprint = "a".repeat(64);
 const relationshipId = "b".repeat(64);
 const b64 = value => Buffer.from(value).toString("base64url");
-const spki = pair => b64(pair.publicKey.export({ type: "spki", format: "der" }));
+const spkiBytes = pair => pair.publicKey.export({ type: "spki", format: "der" });
+const spki = pair => b64(spkiBytes(pair));
+const identity = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+const installation = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
+const identityFingerprint = createHash("sha256").update(spkiBytes(identity)).digest("hex")
+  .toUpperCase().match(/.{2}/g).join(":");
+const installationFingerprint = createHash("sha256").update(spkiBytes(installation)).digest("hex");
 const signP1363 = (pair, bytes) => b64(sign("sha256", Buffer.from(bytes), {
   key: pair.privateKey, dsaEncoding: "ieee-p1363"
 }));
-const identity = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-const installation = generateKeyPairSync("ec", { namedCurve: "prime256v1" });
-
 class MemoryStorage {
   values = new Map();
   async put(key, value) { this.values.set(key, structuredClone(value)); }
