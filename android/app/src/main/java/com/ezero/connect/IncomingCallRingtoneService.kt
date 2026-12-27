@@ -27,6 +27,7 @@ class IncomingCallRingtoneService : Service() {
     private var player: MediaPlayer? = null
     private var stopRunnable: Runnable? = null
     private var currentCallId: String? = null
+    private var terminalOnDestroy = false
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val callId = intent?.getStringExtra(EXTRA_CALL_ID)
@@ -67,7 +68,10 @@ class IncomingCallRingtoneService : Service() {
         startNativeRingtone()
         stopRunnable?.let(handler::removeCallbacks)
         val expiryStop = Runnable {
-            if (activeCallId == callId) stopSelf()
+            if (activeCallId == callId) {
+                terminalOnDestroy = true
+                stopSelf()
+            }
         }
         stopRunnable = expiryStop
         handler.postDelayed(expiryStop, remaining)
@@ -159,13 +163,14 @@ class IncomingCallRingtoneService : Service() {
         stopRunnable = null
         stopPlayer()
         if (activeCallId == currentCallId) activeCallId = null
-        currentCallId?.let { markTerminalCall(this, it) }
+        if (terminalOnDestroy) currentCallId?.let { markTerminalCall(this, it) }
         currentCallId = null
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 
     override fun onTimeout(startId: Int) {
+        terminalOnDestroy = true
         stopSelf(startId)
     }
 
