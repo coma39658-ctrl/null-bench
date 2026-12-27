@@ -23,6 +23,7 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             expiresAt = payload.expiresAt,
             wakeData = message.data
         )
+        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt)
         MissedCallSyncScheduler.scheduleImmediate(this)
         MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }
