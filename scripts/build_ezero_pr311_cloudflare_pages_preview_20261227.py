@@ -105,6 +105,13 @@ def put(path: Path) -> None:
             raise RuntimeError("Unexpected trusted-inbox configuration: fail closed")
         cfg = cfg.replace(old_inbox_config, "wss://ezero-pr311-inbox-preview-20261227.coma39658.workers.dev", 1)
         data = cfg.encode("utf-8")
+    if relative == "js/ezero_auto_signaling_config_pr261_staging_20261129.js":
+        cfg = data.decode("utf-8")
+        old_signaling = "wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev"
+        if cfg.count(old_signaling) != 1 or cfg.count("enabled:true") != 1:
+            raise RuntimeError("Unexpected PR266 signaling browser config: fail closed")
+        cfg = cfg.replace(old_signaling, "wss://ezero-pr311-signaling-preview-20261227.coma39658.workers.dev", 1)
+        data = cfg.encode("utf-8")
     if relative == "js/ezero_auto_signaling_lab_config_20261106.js":
         # This preview uses a DIFFERENT Cloudflare Worker whose one allowed
         # WebSocket Origin is the Cloudflare Pages HTTPS test hostname.
