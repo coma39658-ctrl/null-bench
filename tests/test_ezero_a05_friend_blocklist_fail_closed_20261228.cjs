@@ -79,7 +79,8 @@ test("block/unblock/delete synchronizes server trust with durable retry and fail
   const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
   const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
   assert.match(controls,/PENDING_REVOKE_KEY/);
-  assert.match(controls,/async function drainPendingRevocations\(\)/);
+  assert.match(controls,/let revocations=readPendingRevocations\(\)/);
+  assert.match(controls,/if\(readPendingRevocations\(\)\.length\)return/);
   assert.match(controls,/await api\.setFriendTrust\(fp,false\)/);
   assert.match(controls,/ezero:friend-access-updated/);
   assert.match(controls,/packet\.action==="blocked"\|\|packet\.action==="removed"/);
