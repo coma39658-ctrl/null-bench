@@ -158,4 +158,29 @@
     },
     async forget(){return transaction("readwrite","delete");}
   });
+  // Called only from the user's explicit "Create permanent QR" action.
+  // Existing device identities are immutable; this function never rotates or
+  // deletes a key. The non-exportable private CryptoKey remains in IndexedDB.
+  async function saveAfterConsent(){
+    const store=window.EZERO_DEVICE_IDENTITY_STORE;
+    if(!store?.read||!store?.save)throw Error("DEVICE_IDENTITY_STORE_NOT_LOADED");
+    const existing=await store.read();
+    if(existing)return true;
+    if(!crypto?.subtle?.generateKey)throw Error("CRYPTO_UNAVAILABLE");
+    const keys=await crypto.subtle.generateKey(
+      {name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
+    const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",keys.publicKey));
+    let binary="";
+    for(const byte of publicBytes)binary+=String.fromCharCode(byte);
+    const spki=btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",publicBytes));
+    const fingerprint=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
+    await store.save(keys,spki,fingerprint);
+    const saved=await store.read();
+    if(!saved||saved.spki!==spki||saved.fingerprint!==fingerprint||
+       saved.keys.privateKey.extractable!==false)
+      throw Error("DEVICE_IDENTITY_READBACK_FAILED");
+    return true;
+  }
+  window.EZERO_DEVICE_IDENTITY_CONTROL=Object.freeze({saveAfterConsent});
 })();
