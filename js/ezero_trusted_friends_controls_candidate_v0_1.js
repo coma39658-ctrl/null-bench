@@ -169,7 +169,6 @@ function startRingtone(){
     const title=document.getElementById("ezeroTrustedTitle");
     if(title)title.textContent=t("head");
     document.getElementById("ezeroTrustedHelp").textContent=t("note");
-    document.getElementById("ezeroTrustedEnable").textContent=t("start");
     const box=document.getElementById("ezeroTrustedList");
     box.replaceChildren();
     const items=contacts();
@@ -177,7 +176,7 @@ function startRingtone(){
     for(const item of items){
       const line=$("div");line.className="ezero-trusted-friend-row";
       const name=$("strong");name.textContent=item.name;
-      function call(kind){      function call(kind){
+      function call(kind){
         return ()=>{
           const feature=document.querySelector('[data-modern-select="'+kind+'"]');
           if(!feature)return status("failed",true);
@@ -344,7 +343,7 @@ function startRingtone(){
   });
   // The first connected call can save a friend without reloading the page.
   document.getElementById("language")?.addEventListener("change",()=>{
-    paint();paintIncoming();
+    paint();
   });
   document.addEventListener("ezero:call-status",e=>{
     if(!pending)return;
