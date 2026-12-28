@@ -261,8 +261,9 @@ function startRingtone(){
           forgetTrustedAcknowledgement(fp);
           revocations=revocations.filter(x=>x!==fp);
           if(!writePendingRevocations(revocations))break;
-        }catch(_){status("offline",true);break;}
+        }catch(_){status("offline",true);return;}
       }
+      if(readPendingRevocations().length)return;
       let queue=readPendingTrust();
       for(const fp of [...queue]){
         const access=window.EZERO_FRIEND_ACCESS;
