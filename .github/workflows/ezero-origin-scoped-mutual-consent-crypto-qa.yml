@@ -1,6 +1,13 @@
 name: E-ZERO Origin-Scoped Mutual Consent Crypto QA
 
 on:
+  push:
+    branches:
+      - ezero-origin-scoped-mutual-consent-staging-20261228
+    paths:
+      - "tests/test_ezero_origin_scoped_mutual_consent_crypto_v1.test.cjs"
+      - "docs/EZERO_ORIGIN_SCOPED_MUTUAL_CONSENT_*.md"
+      - ".github/workflows/ezero-origin-scoped-mutual-consent-crypto-qa.yml"
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
