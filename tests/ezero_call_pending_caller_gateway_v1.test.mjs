@@ -16,7 +16,7 @@ const signedInvite = {
     v: 1, protocol: "E-ZERO-SAVED-FRIEND-CALL-1", origin,
     callerFingerprint, callerPublicKeySpki: "A".repeat(100),
     recipientFingerprint, relationshipId, callId, nonce,
-    mode: "audio", issuedAt: now - 1000, expiresAt: now + 20_000
+    mode: "audio", issuedAt: now, expiresAt: now + 120_000
   },
   signature: "S".repeat(86)
 };
@@ -66,7 +66,7 @@ test("authorizes exact saved friend then resolves recipient installation before 
   assert.equal("FCM_TOKEN" in calls[2].body, false);
 });
 
-test("rejects wrong Origin before touching any private service", async () => {
+test("accepts the exact 120-second signed invitation window", async () => {\n  const { env, calls } = envFixture();\n  const response = await handleCallerPendingCall(request({\n    protocol: "EZERO-CALL-PENDING-REQUEST-1", signedInvite\n  }), env, { now });\n  assert.equal(response.status, 201);\n  assert.equal(calls.length, 3);\n});\n\ntest("rejects wrong Origin before touching any private service", async () => {
   const { env, calls } = envFixture();
   const response = await handleCallerPendingCall(request({
     protocol: "EZERO-CALL-PENDING-REQUEST-1", signedInvite
