@@ -239,10 +239,12 @@ function startRingtone(){
           // setFriendTrust resolves only after the Worker confirms persistence.
           await api.setFriendTrust(fp,true);
           if(!rememberTrustedAcknowledgement(fp))break;
+          document.dispatchEvent(new CustomEvent("ezero:friend-inbox-trust-status",{detail:{fp,ok:true}}));
           queue=queue.filter(x=>x!==fp);
           if(!writePendingTrust(queue))break;
           status("trusted");
         }catch(_){
+          document.dispatchEvent(new CustomEvent("ezero:friend-inbox-trust-status",{detail:{fp,ok:false}}));
           status("offline",true);
           break;
         }
@@ -257,6 +259,7 @@ function startRingtone(){
         active=false;
         const code=String(error?.message||"");
         status(/DEVICE_IDENTITY|IDENTITY|LAB_DISABLED/.test(code)?"missingIdentity":"offline",true);
+        for(const fp of readPendingTrust())document.dispatchEvent(new CustomEvent("ezero:friend-inbox-trust-status",{detail:{fp,ok:false}}));
         return;
       }
     }
