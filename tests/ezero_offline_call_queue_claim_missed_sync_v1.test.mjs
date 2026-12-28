@@ -47,7 +47,13 @@ async function challenge(f,path="/v1/challenge"){
   assert.equal(response.status,200);
   return response.json();
 }
-test("120-second pending window is accepted and anything longer is rejected",async()=>{\n  const accepted=await fixture({ttl:120_000});\n  assert.equal(accepted.ctx.storage.alarmAt,accepted.expiresAt);\n  const rejected=await fixture({ttl:120_001,expectedCreateStatus:400});\n  assert.equal(await rejected.ctx.storage.get("pending"),undefined);\n});\ntest("claim requires a one-use server challenge and installation-key signature",async()=>{
+test("120-second pending window is accepted and anything longer is rejected",async()=>{
+  const accepted=await fixture({ttl:120_000});
+  assert.equal(accepted.ctx.storage.alarmAt,accepted.expiresAt);
+  const rejected=await fixture({ttl:120_001,expectedCreateStatus:400});
+  assert.equal(await rejected.ctx.storage.get("pending"),undefined);
+});
+test("claim requires a one-use server challenge and installation-key signature",async()=>{
   const f=await fixture(), ch=await challenge(f);
   const proof={protocol:"E-ZERO-OFFLINE-CALL-CLAIM-1",method:"POST",path:"/v1/claim",
     callId:f.callId,installationId:f.installationId,
