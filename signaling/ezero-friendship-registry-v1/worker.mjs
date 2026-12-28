@@ -143,16 +143,18 @@ async function validateLegacyCrossCertification(record, body, now = Date.now()) 
       !Array.isArray(s.participants) || s.participants.length !== 2) {
     throw new Error("CROSS_CERTIFICATION_STATEMENT_INVALID");
   }
-  const participantKeys = ["legacyFingerprint","v2Fingerprint","v2PublicKeySpki"];
   const legacySeen = new Set();
+  const v2Seen = new Set();
+  const participantKeys = ["legacyFingerprint","v2Fingerprint","v2PublicKeySpki"];
   for (const p of s.participants) {
     if (!exactKeys(p, participantKeys) || !/^[a-f0-9]{64}$/.test(p.legacyFingerprint || "") ||
         !FINGERPRINT_RE.test(p.v2Fingerprint || "") ||
         typeof p.v2PublicKeySpki !== "string" || !/^[A-Za-z0-9_-]{50,240}$/.test(p.v2PublicKeySpki) ||
-        legacySeen.has(p.legacyFingerprint)) {
+        legacySeen.has(p.legacyFingerprint) || v2Seen.has(p.v2Fingerprint)) {
       throw new Error("CROSS_CERTIFICATION_PARTICIPANT_INVALID");
     }
     legacySeen.add(p.legacyFingerprint);
+    v2Seen.add(p.v2Fingerprint);
     const v2 = record.transcript?.participants?.find(x => x.fingerprint === p.v2Fingerprint);
     if (!v2 || v2.publicKeySpki !== p.v2PublicKeySpki || await fingerprint(p.v2PublicKeySpki) !== p.v2Fingerprint) {
       throw new Error("CROSS_CERTIFICATION_V2_PARTICIPANT_MISMATCH");
@@ -404,7 +406,9 @@ export class EzeroFriendshipRelationship {
             protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-RESULT-1",
             relationshipId: record.relationshipId,
             statementHash: validated.statementHash,
-            status: "ACTIVE",
+            // An exact retry must report the persisted state. Never tell a client
+            // that a previously revoked binding is ACTIVE.
+            status: record.legacyBinding.status,
             idempotent: !!prior
           });
         }
