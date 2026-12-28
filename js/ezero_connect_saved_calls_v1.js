@@ -2,7 +2,7 @@
   "use strict";
 
   const CALL_PREFIX = "EZERO-CALL1.";
-  const CALL_TTL_MS = 30_000;
+  const CALL_TTL_MS = 120_000;
   const MAX_CALL_CHARS = 8192;
   const FINGERPRINT_RE = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
   const seenIncoming = new Set();
