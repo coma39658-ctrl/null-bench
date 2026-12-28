@@ -308,44 +308,7 @@ function startRingtone(){
     if(!hasReceiveConsent()||!contacts().length||document.hidden||active)return;
     await openConsentedInbox();
   }
-  status("idle");paint();  // The permanent-QR Save Friend action can open the owner inbox itself
-  // after the user explicitly taps "Save friend & allow calls". Keep this
-  // page's foreground gate in sync with that authenticated, consented event;
-  // otherwise packets arrive at the socket but the UI silently drops them.
-  const RECEIVE_CONSENT_KEY="ezero_trusted_inbox_receive_consent_v1";
-  function hasReceiveConsent(){
-    try{return localStorage.getItem(RECEIVE_CONSENT_KEY)==="1";}catch(_){return false;}
-  }
-  async function restoreConsentedInbox(){
-    if(!hasReceiveConsent()||!contacts().length||document.hidden||active)return;
-    try{await api.openOwnerInbox();}
-    catch(_){active=false;status("offline",true);}
-  }
-  api.on("inbox-online",()=>{
-    // Persist only the explicit prior "Save friend & allow calls" / enable action.
-    try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}catch(_){}
-    active=true;
-    status("ownerOn");
-  });
-  api.on("incoming",e=>{
-    const packet=e.detail;
-    // A hidden/background tab must not claim the user saw a call prompt.
-    if(document.hidden||!active||!packet||
-       !contacts().some(x=>x.fp===packet.from)||
-       !api.safeInvite(packet.invite,packet.kind))return;
-    incoming=packet;paintIncoming();
-    // Ring only after a verified saved-friend packet has passed the visible,
-    // active-tab and safe-invite checks above.
-    startRingtone();
-    const visible=document.getElementById("ezeroTrustedIncoming");
-    if(!visible||visible.hidden||incoming?.callId!==packet.callId)return;
-    try{
-      api.confirmIncomingVisible(packet.from,packet.callId);
-    }catch(_){
-      incoming=null;paintIncoming();status("failed",true);
-    }
-  });
-  api.on("outgoing-delivered",()=>{
+  status("idle");paint();  api.on("outgoing-delivered",()=>{
     if(!outgoingInFlight)return;
     outgoingResult="delivered";outgoingInFlight=false;status("delivered");
   });
