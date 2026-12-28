@@ -192,6 +192,7 @@ function startRingtone(){
   // Verified friend-save is the consent point for foreground call delivery.
   const RECEIVE_CONSENT_KEY="ezero_trusted_inbox_receive_consent_v1";
   const PENDING_TRUST_KEY="ezero_trusted_inbox_pending_auto_trust_v1";
+  const TRUSTED_ACK_KEY="ezero_trusted_inbox_trust_ack_fingerprints_v1";
   function hasReceiveConsent(){
     try{return localStorage.getItem(RECEIVE_CONSENT_KEY)==="1";}catch(_){return false;}
   }
@@ -204,6 +205,20 @@ function startRingtone(){
   function writePendingTrust(values){
     try{localStorage.setItem(PENDING_TRUST_KEY,JSON.stringify(values));return true;}
     catch(_){status("offline",true);return false;}
+  }
+  function readTrustedAcknowledgements(){
+    try{
+      const value=JSON.parse(localStorage.getItem(TRUSTED_ACK_KEY)||"[]");
+      return new Set(Array.isArray(value)?value.filter(fp=>FP.test(fp)).slice(0,50):[]);
+    }catch(_){return new Set();}
+  }
+  function rememberTrustedAcknowledgement(fp){
+    try{
+      const saved=readTrustedAcknowledgements();
+      saved.add(fp);
+      localStorage.setItem(TRUSTED_ACK_KEY,JSON.stringify([...saved].slice(-50)));
+      return true;
+    }catch(_){status("offline",true);return false;}
   }
   let trustDrainPending=false;
   async function drainPendingTrust(){
@@ -223,6 +238,7 @@ function startRingtone(){
         try{
           // setFriendTrust resolves only after the Worker confirms persistence.
           await api.setFriendTrust(fp,true);
+          if(!rememberTrustedAcknowledgement(fp))break;
           queue=queue.filter(x=>x!==fp);
           if(!writePendingTrust(queue))break;
           status("trusted");
@@ -250,6 +266,12 @@ function startRingtone(){
     if(!FP.test(fp)||!contacts().some(x=>x.fp===fp))return;
     const access=window.EZERO_FRIEND_ACCESS;
     if(!access||typeof access.isBlocked!=="function"||access.isBlocked(fp)!==false)return;
+    const acknowledged=readTrustedAcknowledgements();
+    if(acknowledged.has(fp)){
+      try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}catch(_){status("offline",true);return;}
+      if(!document.hidden)void openConsentedInbox();
+      return;
+    }
     const queue=readPendingTrust();
     if(!queue.includes(fp))queue.push(fp);
     if(!writePendingTrust(queue))return;
@@ -260,8 +282,9 @@ function startRingtone(){
   function queueExistingSavedFriends(){
     const existing=contacts();
     if(!existing.length)return;
-    const queue=readPendingTrust().filter(fp=>existing.some(item=>item.fp===fp));
-    for(const item of existing)if(!queue.includes(item.fp))queue.push(item.fp);
+    const acknowledged=readTrustedAcknowledgements();
+    const queue=readPendingTrust().filter(fp=>existing.some(item=>item.fp===fp)&&!acknowledged.has(fp));
+    for(const item of existing)if(!acknowledged.has(item.fp)&&!queue.includes(item.fp))queue.push(item.fp);
     if(!writePendingTrust(queue))return;
     try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}
     catch(_){status("offline",true);}
