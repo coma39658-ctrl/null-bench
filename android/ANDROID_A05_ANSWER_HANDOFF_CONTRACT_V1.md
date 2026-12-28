@@ -13,7 +13,7 @@ Preserve the a05 baseline and foreground calling behavior. No STUN/TURN changes,
 - Android `CallActionReceiver` obtains a one-use invite from `AndroidCallQueueClientV1.actOnIncomingCall(..., accept=true)`.
 - It currently writes the returned invite into `SharedPreferences` under `claimed_invite_<callId>`, then starts `MainActivity` with the invite as an extra.
 - `MainActivity.showPendingCall()` currently reports that WebRTC handoff is not enabled. It does not call the browser media API.
-- The existing a05 browser API documented by the current staging design is `window.EZERO_AUTO_CALL.openInvite(link)`, followed by the existing user-consented `.accept()` path. The a05 media engine remains authoritative for saved-friend identity, block state, signed call challenge, and media permissions.
+- The exact a05 baseline HTML loads `js/ezero_trusted_stage_signaling_v0_1.js`; that script exports `window.EZERO_AUTO_CALL.openInvite(link)`, `.accept()`, and `.decline()`. Its startup parser also validates an incoming URL from `location.href`, reveals the existing incoming-call panel, and strips the room fragment from browser history. The existing `ezeroAutoAccept` button is the user action that invokes `.accept()`. The a05 media engine remains authoritative for saved-friend identity, block state, signed call challenge, and media permissions.
 - The Android wake verifier uses `BuildConfig.CALL_WAKE_PUBLIC_KEY_SPKI_BASE64`; an empty pin must fail closed.
 - The Android call gateway endpoint is independently configured. Firebase client configuration alone does not configure the gateway or wake-signing public key.
 
@@ -24,8 +24,8 @@ Preserve the a05 baseline and foreground calling behavior. No STUN/TURN changes,
 3. **Answer action:** Re-check the wake signature and expiry at the action boundary. Submit the authenticated one-use claim to the private queue. Require the server-confirmed `CLAIMED` result and matching call ID.
 4. **Transient handoff:** Do not write the claimed invite, room capability, guest token, or reusable invite URL to SharedPreferences, files, logs, analytics, clipboard, or notification extras. Keep it only in the immediate in-process handoff/Intent data required to open the exact a05 HTTPS page. Never place it in FCM.
 5. **Exact a05 destination:** Accept only the explicitly configured staging origin and exact existing a05 page path. Reject any other scheme, host, port, path, user-info, redirect, or unexpected URL form. Do not reconstruct or rewrite the signed invitation. Do not broaden CORS.
-6. **Existing browser API:** Open the original short-lived invite through the system browser using the exact validated HTTPS invitation URL. The a05 page must validate the invitation and call `EZERO_AUTO_CALL.openInvite(link)`. No WebView JavaScript bridge and no second peer engine.
-7. **User consent:** Opening the invite is not permission to activate microphone/camera. The existing a05 UI must obtain the user's explicit consent and invoke its existing `.accept()` path only after that action and required Android media permissions. Do not auto-accept merely because Android Answer was tapped.
+6. **Existing browser path:** Open the original invite URL through Android `ACTION_VIEW` in the system browser, without reconstructing or modifying it. The existing a05 startup parser validates `location.href` against the current page's exact origin and path, accepts only the `#room=<32-character-room>.<43-character-guest-token>` fragment and `mode=audio|video`, then removes the fragment from browser history and displays the existing incoming-call panel. `window.EZERO_AUTO_CALL.openInvite(link)` remains available to browser-side callers, but Android must not try to invoke page JavaScript. No WebView JavaScript bridge and no second peer engine.
+7. **User consent:** Opening the invite is not permission to activate microphone/camera. The existing a05 incoming panel's explicit Accept button invokes `.accept()`; preserve that user action and the existing browser/OS media permission flow. Do not auto-accept merely because Android Answer was tapped.
 8. **Terminal states:** Reject, caller cancel, claim failure, expired invite, or expiry must stop ringtone and invalidate/consume the one-use claim. A failed handoff must show a truthful failure state; never display “connected” without the existing WebRTC engine confirming it.
 9. **Replay and cleanup:** A claim can be consumed once only. Repeated Answer intents, duplicate FCM messages, process recreation, and stale intents must not reopen or reuse the invite. Clear transient data after browser handoff or failure.
 10. **Offline recipient:** Offline missed-call delivery remains a separate authenticated sync path. Do not treat a queued record or FCM provider acceptance as proof of device delivery or ringing.
@@ -37,7 +37,7 @@ Preserve the a05 baseline and foreground calling behavior. No STUN/TURN changes,
 - Do not persist the claimed invite in Android preferences. The current `claimed_invite_<callId>` persistence must be removed before integration.
 - Do not trust caller-supplied relationship IDs or installation IDs.
 - Do not accept arbitrary external URLs or redirect destinations from the queue response.
-- The browser saved-friend engine remains responsible for verifying the existing signed invitation, peer identity, block state, and media consent.
+- The browser saved-friend engine remains responsible for verifying the existing invitation, peer identity, block state, signed signaling challenge, and media consent.
 - Do not export, replace, or merge Android Keystore or browser IndexedDB identity keys.
 
 ## Required tests before implementation can be considered
