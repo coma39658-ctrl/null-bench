@@ -91,3 +91,22 @@ The following are source/config findings from the staging candidate branch, not 
 **UNKNOWN_NOT_PROVEN — live deployed Worker variables, secret values, endpoint URLs, signing-key fingerprint match, and currently stored relationship transcript origins.**
 
 Do not change the shared `PUBLIC_ORIGIN`, broaden CORS, alter existing saved-friend records, or pin any guessed public key. A safe implementation needs an explicitly designed, isolated origin/relationship migration or a separately approved exact-origin staging path, with tests proving the existing foreground WebSocket and friendship behavior remain intact. This must be designed before Android handoff code is changed.
+
+
+## Android implementation audit (2026-12-28)
+
+Read-only inspection of the Android source on this branch confirms the handoff is not implemented:
+
+- `CallActionReceiver.onReceive()` validates the wake-data key set and call ID, then calls `AndroidCallQueueClientV1.actOnIncomingCall(..., accepted=true)`. On success it writes the returned invite to `SharedPreferences` as `claimed_invite_<callId>`, and starts the app's own `MainActivity` with an internal ACCEPT action and the invite extra.
+- This is not an Android `ACTION_VIEW` launch. The invite is persisted beyond the immediate handoff, contrary to the transient-capability rule above.
+- `MainActivity.showPendingCall()` only displays the message that WebRTC handoff is not enabled. It does not open a browser URL or hand off to the a05 page.
+- `AndroidManifest.xml` declares only the launcher intent filter for `MainActivity`; there is no HTTPS `VIEW` + `BROWSABLE` filter for the exact a05 host/path.
+- The current receiver therefore proves queue claim + internal app navigation only. It does not prove browser navigation, a05 invite parsing, Answer-to-WebRTC, or a live call.
+
+### Safe next implementation gate
+
+Do not add an exported URL handler, change the receiver, or remove the existing persistence until the exact approved live a05 origin and page path are established. The known Render origin is incompatible with the current Registry and gateway `PUBLIC_ORIGIN` configuration; the GitHub Pages publication and exact served assets remain unverified. Adding a guessed host/path filter could expose the one-use invite capability to an unintended app or send it to a page that cannot authenticate the relationship.
+
+Once the live destination is independently verified, implement only a strict allowlisted HTTPS handoff: validate scheme/host/port/path/query/fragment and expiry before dispatch; keep the one-use invite only in transient in-process handoff state; open the original URL with `ACTION_VIEW`; require the existing browser Accept gesture; and clear transient state on success, failure, expiry, or cancellation. Do not persist the invite, place it in FCM, log it, reconstruct it, broaden CORS, or introduce a WebView bridge/second WebRTC engine.
+
+**Current result:** FAIL — Android source handoff absent. **Blocked dependency:** exact live a05 origin/path and same-origin authorization compatibility are not yet proven. No Android code, manifest, deployment, or baseline behavior was changed by this audit.
