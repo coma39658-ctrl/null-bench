@@ -54,3 +54,23 @@ test("automatic inbox remains bound to its dedicated staging Origin",()=>{
   assert.match(config,/"PUBLIC_ORIGIN": "https:\/\/ezero-saved-friend-inbox-pr261-staging\.onrender\.com"/);
   assert.doesNotMatch(config,/ezero-connect-clean-preview-20261120\.onrender\.com/);
 });
+
+test("permanent QR friend save automatically receives server trust result without Allow button",()=>{
+  const html=read("ezero_trusted_friends_staging_20261106.html");
+  const qr=read("js/ezero_permanent_identity_qr_staging_20261118.js");
+  assert.doesNotMatch(qr,/ezeroAllowFriendCalls|allowCallsButton/);
+  assert.match(qr,/ezero:friend-local-saved/);
+  assert.match(qr,/ezero:friend-inbox-trust-status/);
+  assert.match(qr,/trustPending/);
+  assert.ok(html.indexOf("ezero_secure_connect_device_identity_v0_1.js")<
+    html.indexOf("ezero_permanent_identity_qr_staging_20261118.js"));
+});
+test("permanent device identity control creates only once and preserves existing key",()=>{
+  const identity=read("js/ezero_secure_connect_device_identity_v0_1.js");
+  assert.match(identity,/async function saveAfterConsent\(\)/);
+  assert.match(identity,/const existing=await store\.read\(\);\s*if\(existing\)return true/);
+  assert.match(identity,/generateKey\([\s\S]*false,\["sign","verify"\]\)/);
+  assert.match(identity,/await store\.save\(keys,spki,fingerprint\)/);
+  assert.match(identity,/saved\.keys\.privateKey\.extractable!==false/);
+  assert.match(identity,/EZERO_DEVICE_IDENTITY_CONTROL=Object\.freeze\(\{saveAfterConsent\}\)/);
+});
