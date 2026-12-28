@@ -277,6 +277,8 @@ function startRingtone(){
     if(active){
       if(trustDrainPending)revocationDrainRequested=true;
       else void drainPendingTrust();
+    }else if(hasReceiveConsent()&&!document.hidden){
+      void openConsentedInbox();
     }
   }
   let trustDrainPending=false,revocationDrainRequested=false;
@@ -332,8 +334,9 @@ function startRingtone(){
     }
   }
   async function openConsentedInbox(){
+    if(!hasReceiveConsent()||document.hidden)return;
     const eligible=await Promise.all(contacts().map(x=>verifiedInboxFriend(x.fp)));
-    if(!hasReceiveConsent()||(!eligible.some(Boolean)&&!readPendingRevocations().length)||document.hidden)return;
+    if(!eligible.some(Boolean)&&!readPendingRevocations().length)return;
     if(!active){
       try{await api.openOwnerInbox();}
       catch(error){
