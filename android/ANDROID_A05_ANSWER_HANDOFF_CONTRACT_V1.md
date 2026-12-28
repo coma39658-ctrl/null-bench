@@ -110,3 +110,24 @@ Do not add an exported URL handler, change the receiver, or remove the existing 
 Once the live destination is independently verified, implement only a strict allowlisted HTTPS handoff: validate scheme/host/port/path/query/fragment and expiry before dispatch; keep the one-use invite only in transient in-process handoff state; open the original URL with `ACTION_VIEW`; require the existing browser Accept gesture; and clear transient state on success, failure, expiry, or cancellation. Do not persist the invite, place it in FCM, log it, reconstruct it, broaden CORS, or introduce a WebView bridge/second WebRTC engine.
 
 **Current result:** FAIL — Android source handoff absent. **Blocked dependency:** exact live a05 origin/path and same-origin authorization compatibility are not yet proven. No Android code, manifest, deployment, or baseline behavior was changed by this audit.
+
+
+## GitHub Pages release-pipeline audit (2026-12-28)
+
+Read-only inspection of the current `main` tree and this PR branch found:
+
+- The repository contains `.github/workflows/ezero-public-pages-only-deploy-20261217.yml`. It is **manual-only** (`workflow_dispatch`); it is not an automatic push/merge deployment.
+- The workflow's build and preflight steps invoke `scripts/build_ezero_public_pages_release_20261217.py`.
+- That exact builder path is absent from the recursive Git tree of both the inspected `main` commit (`24c609c1e92e844e3ef76e8bc0913bb24b8108fb`) and this PR branch at `7252c557976bfccc5df329607c817ffc5a6fcd48`.
+- The workflow's final verification step would fetch the deployed page and require markers for the two named public-pages Workers. This is a useful deployment-time check, but no successful run/deployment result or deployment URL was available in this read-only audit.
+- The repository HTML and JS source being present in GitHub does not prove that the public Pages host currently serves those bytes. External live fetch attempts were inaccessible from the available read-only inspection paths; this is not evidence that the website is down.
+
+### Gate result
+
+**FAIL — reproducible Pages deployment from the inspected current source:** the manual workflow references a builder file absent from both inspected trees. Do not trigger this workflow or attempt a deployment as a workaround.
+
+**UNKNOWN_NOT_PROVEN — current published Pages HTML/JS hashes, redirect/effective URL, active Pages deployment commit, and live Worker endpoints.**
+
+### Safe resolution
+
+First recover or identify the exact reviewed builder script and verify its output manifest against the a05 baseline and required assets. Then validate the workflow on a non-deploying/preflight path. Only after source/artifact review and explicit approval should a Pages deployment be considered. Do not create a substitute builder, change Pages settings, publish, or modify the a05 page during this audit.
