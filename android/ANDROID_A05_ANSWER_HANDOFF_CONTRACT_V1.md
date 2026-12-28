@@ -70,3 +70,23 @@ Preserve the a05 baseline and foreground calling behavior. No STUN/TURN changes,
 ## Implementation boundary
 
 This document is an acceptance contract only. It does not change Kotlin, Gradle, Firebase, Worker routes, secrets, Render, Cloudflare, a05 HTML, QR, STUN, or production settings. Implementation requires a separate reviewed change after the contract is approved.
+
+## Read-only origin and configuration audit (2026-12-28)
+
+The following are source/config findings from the staging candidate branch, not live Cloudflare dashboard observations:
+
+- The preserved a05 HTML uses a relative invitation URL and the browser's current `location.origin`. If that HTML is opened at the known Render preview URL, the invitation origin is the Render origin.
+- `signaling/cloudflare/wrangler.jsonc` sets the browser signaling Worker's `PUBLIC_ORIGIN` to `https://coma39658-ctrl.github.io`. The same variable protects both the existing WebSocket path and the new `/v1/calls/pending` route in `src/worker.js`.
+- `call_pending_caller_gateway_v1.js` compares the browser request's exact Origin to `env.PUBLIC_ORIGIN`, and validates the signed invite's `payload.origin` against that same value.
+- The Friendship Registry `wrangler.jsonc` also sets `PUBLIC_ORIGIN` to `https://coma39658-ctrl.github.io`. Its public `/v1/authorize-call` route rejects a request unless its Origin matches that value, overwrites `expectedOrigin` with that configured value, and the relationship authorization code requires the stored relationship transcript origin and signed invite origin to match it.
+- Therefore changing only the browser gateway's allow-origin value to Render would not solve the full chain: the Registry and existing relationship transcript/invite origin checks would still reject a Render-origin call. Changing the shared `PUBLIC_ORIGIN` in-place could also affect existing GitHub Pages WebSocket and saved-friend behavior.
+- The Android QA workflow requires the enrollment and recipient call gateway endpoints to be HTTPS `.workers.dev` origins and checks the public-key pin's syntax/curve. Those CI checks do not prove that the endpoint is the correct live Worker, that the public pin matches the private signing key, or that the required Worker secrets and service bindings are configured.
+- The recipient gateway's Wrangler config declares an empty public wake-key variable by default. The Android wake verifier also fails closed when its BuildConfig pin is empty. Actual matching configured values remain unverified from source alone.
+
+### Gate result
+
+**FAIL — source configuration compatibility is not established for the known Render-hosted a05 origin.**
+
+**UNKNOWN_NOT_PROVEN — live deployed Worker variables, secret values, endpoint URLs, signing-key fingerprint match, and currently stored relationship transcript origins.**
+
+Do not change the shared `PUBLIC_ORIGIN`, broaden CORS, alter existing saved-friend records, or pin any guessed public key. A safe implementation needs an explicitly designed, isolated origin/relationship migration or a separately approved exact-origin staging path, with tests proving the existing foreground WebSocket and friendship behavior remain intact. This must be designed before Android handoff code is changed.
