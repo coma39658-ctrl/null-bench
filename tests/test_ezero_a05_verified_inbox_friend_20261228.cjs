@@ -17,8 +17,13 @@ test("automatic Trusted Inbox trust accepts only V2 permanent QR identities with
   }
   assert.match(controls,/await verifiedInboxFriend\(fp\)/);
   assert.match(controls,/const known=await verifiedInboxFriend\(packet\.from\)/);
+  assert.match(controls,/if\(!latest\|\|latest\.spki!==item\.spki\|\|access\.isBlocked\(fp\)!==false\)return null/);
+  assert.match(controls,/if\(revocationDrainRequested\)\{revocationDrainRequested=false;void drainPendingTrust\(\);\}/);
+  assert.match(controls,/accessAfterAck\.isBlocked\(fp\)!==false/);
+  assert.match(controls,/if\(!document\.hidden\)void openConsentedInbox\(\)/);
   assert.match(inbox,/const known=await friend\(m\.from\)/);
   assert.match(inbox,/allowed&&!await friend\(fp\)/);
+  assert.match(inbox,/latest\.spki!==item\.spki\|\|!access\|\|access\.isBlocked\(fp\)!==false/);
 });
 
 test("permanent QR friend save fails closed if Blocklist API is missing or unavailable",()=>{
