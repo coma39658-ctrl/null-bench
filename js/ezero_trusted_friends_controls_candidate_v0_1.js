@@ -131,6 +131,8 @@ function startRingtone(){
         {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
       if(key.type!=="public"||key.algorithm?.name!=="ECDSA"||
          key.algorithm?.namedCurve!=="P-256"||!key.usages.includes("verify"))return null;
+      const latest=contacts().find(x=>x.fp===fp);
+      if(!latest||latest.spki!==item.spki||access.isBlocked(fp)!==false)return null;
       return item;
     }catch(_){return null;}
   }
@@ -272,11 +274,15 @@ function startRingtone(){
     if(!writePendingRevocations(revocations))return;
     writePendingTrust(readPendingTrust().filter(x=>x!==fp));
     forgetTrustedAcknowledgement(fp);
-    if(active)void drainPendingTrust();
+    if(active){
+      if(trustDrainPending)revocationDrainRequested=true;
+      else void drainPendingTrust();
+    }
   }
-  let trustDrainPending=false;
+  let trustDrainPending=false,revocationDrainRequested=false;
   async function drainPendingTrust(){
-    if(!active||trustDrainPending)return;
+    if(!active)return;
+    if(trustDrainPending){if(readPendingRevocations().length)revocationDrainRequested=true;return;}
     trustDrainPending=true;
     try{
       let revocations=readPendingRevocations();
@@ -303,6 +309,12 @@ function startRingtone(){
         try{
           // setFriendTrust resolves only after the Worker confirms persistence.
           await api.setFriendTrust(fp,true);
+          const accessAfterAck=window.EZERO_FRIEND_ACCESS;
+          if(!accessAfterAck||accessAfterAck.isBlocked(fp)!==false){
+            queue=queue.filter(x=>x!==fp);
+            if(!writePendingTrust(queue))break;
+            continue;
+          }
           if(!rememberTrustedAcknowledgement(fp))break;
           document.dispatchEvent(new CustomEvent("ezero:friend-inbox-trust-status",{detail:{fp,ok:true}}));
           queue=queue.filter(x=>x!==fp);
@@ -314,7 +326,10 @@ function startRingtone(){
           break;
         }
       }
-    }finally{trustDrainPending=false;}
+    }finally{
+      trustDrainPending=false;
+      if(revocationDrainRequested){revocationDrainRequested=false;void drainPendingTrust();}
+    }
   }
   async function openConsentedInbox(){
     const eligible=await Promise.all(contacts().map(x=>verifiedInboxFriend(x.fp)));
@@ -359,7 +374,8 @@ function startRingtone(){
     for(const item of verified)if(!acknowledged.has(item.fp)&&!queue.includes(item.fp))queue.push(item.fp);
     if(!writePendingTrust(queue))return;
     try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}
-    catch(_){status("offline",true);}
+    catch(_){status("offline",true);return;}
+    if(!document.hidden)void openConsentedInbox();
   }
   document.addEventListener("ezero:friend-access-updated",event=>{
     const packet=event.detail||{},fp=packet.fp;
