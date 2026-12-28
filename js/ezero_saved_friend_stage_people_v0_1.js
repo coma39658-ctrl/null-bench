@@ -61,7 +61,7 @@
       error:"دوست محفوظ نہیں ہوسکا؛ اس براؤزر میں محفوظ شناخت کی اجازت/اسٹوریج چیک کریں۔",
       disconnected:"دوست محفوظ کرنے کے لیے حقیقی فعال WebRTC کال ضروری ہے۔",
       needName:"دوست کا نام درج کریں۔",full:"50 دوست محفوظ ہیں؛ پہلے کوئی نام ہٹائیں۔",
-      remove:"ہٹائیں",confirmRemove:"کیا یہ دوست اسی فون سے ہٹانا چاہتے ہیں؟"},
+      remove:"حذف",confirmRemove:"کیا یہ دوست اسی فون سے ہٹانا چاہتے ہیں؟",block:"بلاک",unblock:"ان بلاک",blocked:"بلاک",accessUnavailable:"حفاظتی فہرست دستیاب نہیں",confirmBlock:"اس دوست کو بلاک کریں؟",confirmUnblock:"اس دوست کو ان بلاک کریں؟"},
     en:{label:"👤 Save a friend after a successful call",button:"✓ Save this friend",placeholder:"Friend name",
       help:"Only after a real call and your consent, a nickname, call-verified fingerprint and a non-extractable private device key are saved locally in this browser. No real-world identity guarantee.",
       idle:"First make a successful signed QR call and save your friend. For experimental redial, enable incoming calls while both browser pages stay open.",
@@ -69,7 +69,7 @@
       error:"Could not save. Check this browser's local storage permissions.",
       disconnected:"A genuinely connected WebRTC call is needed to save this friend.",
       needName:"Enter a friend name.",full:"50 friends saved; remove an old one first.",
-      remove:"Remove",confirmRemove:"Remove this friend from this phone?"},
+      remove:"Delete",confirmRemove:"Remove this friend from this phone?",block:"Block",unblock:"Unblock",blocked:"Blocked",accessUnavailable:"Blocklist unavailable",confirmBlock:"Block this friend on this phone?",confirmUnblock:"Unblock this friend on this phone?"},
     ar:{label:"👤 احفظ صديقاً بعد مكالمة ناجحة",button:"✓ حفظ هذا الصديق",placeholder:"اسم الصديق",
       help:"فقط بعد الاتصال الحقيقي وبموافقتك، يُحفظ الاسم وبصمة المكالمة ومفتاح الجهاز الخاص غير القابل للتصدير محلياً في هذا المتصفح. لا ضمان للهوية الواقعية.",
       idle:"أجرِ أولاً مكالمة QR ناجحة واحفظ الصديق. لإعادة الاتصال التجريبية فعّل استقبال المكالمات والصفحتان مفتوحتان.",
@@ -77,7 +77,7 @@
       error:"تعذّر الحفظ؛ تحقق من أذونات التخزين المحلي.",
       disconnected:"يلزم اتصال WebRTC حقيقي لحفظ هذا الصديق.",
       needName:"أدخل اسم الصديق.",full:"تم حفظ 50 صديقاً؛ احذف أحدهم أولاً.",
-      remove:"إزالة",confirmRemove:"هل تريد إزالة هذا الصديق من هذا الهاتف؟"}
+      remove:"حذف",confirmRemove:"هل تريد إزالة هذا الصديق من هذا الهاتف؟",block:"حظر",unblock:"إلغاء الحظر",blocked:"محظور",accessUnavailable:"قائمة الحظر غير متاحة",confirmBlock:"حظر هذا الصديق على هذا الهاتف؟",confirmUnblock:"إلغاء حظر هذا الصديق على هذا الهاتف؟"}
   };
   const sw=k=>(saveWords[document.documentElement.lang]||saveWords.ur)[k];
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);
@@ -186,7 +186,24 @@
     if(tab==="friends"){
       entries=friends().filter(x=>x.name.toLocaleLowerCase().includes(search)||
         x.fp.includes(search)).map(x=>{
-        const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",t("friends"),"");
+        const access=window.EZERO_FRIEND_ACCESS;
+        const accessReady=!!access&&typeof access.isBlocked==="function"&&typeof access.block==="function"&&typeof access.unblock==="function";
+        const blocked=!accessReady||access.isBlocked(x.fp)!==false;
+        const item=card(x.name,t("saved")+" · "+x.fp.slice(0,10)+"…",!accessReady?sw("accessUnavailable"):blocked?sw("blocked"):t("friends"),"");
+        const accessButton=el("button","ezero-friend-remove",blocked?sw("unblock"):sw("block"));
+        accessButton.type="button";accessButton.disabled=!accessReady;
+        accessButton.addEventListener("click",()=>{
+          if(!accessReady)return;
+          const currentlyBlocked=access.isBlocked(x.fp)!==false;
+          if(currentlyBlocked){
+            if(!window.confirm(sw("confirmUnblock")))return;
+            if(access.unblock(x.fp)!==true||access.isBlocked(x.fp)!==false){saveNotice="error";render();return;}
+          }else{
+            if(!window.confirm(sw("confirmBlock")))return;
+            if(access.block(x.fp)!==true||access.isBlocked(x.fp)!==true){saveNotice="error";render();return;}
+          }
+          render();
+        });
         const remove=el("button","ezero-friend-remove",sw("remove"));
         remove.type="button";
         remove.addEventListener("click",()=>{
@@ -204,7 +221,7 @@
           }));
           render();
         });
-        item.append(remove);
+        item.append(accessButton,remove);
         return item;
       });
       if(active&&!friends().some(x=>x.fp===active.fp)&&

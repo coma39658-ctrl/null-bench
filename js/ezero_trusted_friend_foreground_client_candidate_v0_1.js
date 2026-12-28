@@ -36,11 +36,13 @@
       !!crypto?.subtle;
   }
   function contacts(){
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!access||typeof access.isBlocked!=="function")return [];
     try{
       const arr=JSON.parse(localStorage.getItem(CONTACTS)||"[]");
       if(!Array.isArray(arr))return [];
       return arr.slice(0,50).filter(x=>x&&FP.test(x.fp)&&
-        window.EZERO_FRIEND_ACCESS?.isBlocked?.(x.fp)!==true&&
+        access.isBlocked(x.fp)===false&&
         typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40);
     }catch(_){return [];}
   }
