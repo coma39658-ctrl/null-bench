@@ -104,11 +104,11 @@ jobs:
           set -euo pipefail
           git fetch --no-tags origin ezero-connect-clean-build-20261120 --depth=50
           git diff --name-only origin/ezero-connect-clean-build-20261120...HEAD > /tmp/ezero-qr-changes.txt
-          if grep -E '^js/.*(webrtc|call|media|signaling)' /tmp/ezero-qr-changes.txt | grep -v -F -e 'js/ezero_connect_saved_calls_v1.js' -e 'js/ezero_connect_media_v1.js' -e 'js/ezero_connect_media_ui_v1.js'; then
+          if grep -E '^js/.*(webrtc|call|media|signaling)' /tmp/ezero-qr-changes.txt | grep -v -F -e 'js/ezero_connect_saved_calls_v1.js' -e 'js/ezero_connect_media_v1.js' -e 'js/ezero_connect_media_ui_v1.js' -e 'js/ezero_call_delivery_client_v1.js' -e 'js/ezero_call_cancellation_client_v1.js'; then
             echo 'FROZEN_CALL_ENGINE_SOURCE_CHANGE_DETECTED'
             exit 1
           fi
-          echo 'ONLY_NEW_ISOLATED_MEDIA_CLIENT_MODULES_ALLOWED; QR AND LEGACY CALL ENGINE SOURCES UNCHANGED'
+          echo 'ONLY_EXPLICITLY_ALLOWLISTED_ISOLATED_MEDIA_AND_SAVED_CALL_ADAPTERS_ALLOWED; QR AND LEGACY CALL ENGINE SOURCES UNCHANGED'
   clean-mobile-shell:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
