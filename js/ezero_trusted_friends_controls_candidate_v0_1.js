@@ -108,6 +108,32 @@ function startRingtone(){
       });
     }catch(_){return[];}
   };
+  function decodeFriendSpki(value){
+    if(typeof value!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(value))return null;
+    try{
+      const raw=atob(value.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-value.length%4)%4));
+      return Uint8Array.from(raw,c=>c.charCodeAt(0));
+    }catch(_){return null;}
+  }
+  async function verifiedInboxFriend(fp){
+    const access=window.EZERO_FRIEND_ACCESS;
+    if(!FP.test(fp)||!access||typeof access.isBlocked!=="function"||
+       access.isBlocked(fp)!==false)return null;
+    const item=contacts().find(x=>x.fp===fp);
+    if(!item||item.identityVersion!==2)return null;
+    const bytes=decodeFriendSpki(item.spki);
+    if(!bytes)return null;
+    try{
+      const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+      const actual=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
+      if(actual!==fp)return null;
+      const key=await crypto.subtle.importKey("spki",bytes,
+        {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+      if(key.type!=="public"||key.algorithm?.name!=="ECDSA"||
+         key.algorithm?.namedCurve!=="P-256"||!key.usages.includes("verify"))return null;
+      return item;
+    }catch(_){return null;}
+  }
   function status(key,err=false){
     const node=document.getElementById("ezeroTrustedStatus");
     if(node){node.textContent=t(key);node.dataset.status=err?"error":"info";}
@@ -267,7 +293,7 @@ function startRingtone(){
       let queue=readPendingTrust();
       for(const fp of [...queue]){
         const access=window.EZERO_FRIEND_ACCESS;
-        const stillSaved=contacts().some(x=>x.fp===fp);
+        const stillSaved=await verifiedInboxFriend(fp);
         if(!stillSaved||!access||typeof access.isBlocked!=="function"||
            access.isBlocked(fp)!==false){
           queue=queue.filter(x=>x!==fp);
@@ -291,7 +317,8 @@ function startRingtone(){
     }finally{trustDrainPending=false;}
   }
   async function openConsentedInbox(){
-    if(!hasReceiveConsent()||(!contacts().length&&!readPendingRevocations().length)||document.hidden)return;
+    const eligible=await Promise.all(contacts().map(x=>verifiedInboxFriend(x.fp)));
+    if(!hasReceiveConsent()||(!eligible.some(Boolean)&&!readPendingRevocations().length)||document.hidden)return;
     if(!active){
       try{await api.openOwnerInbox();}
       catch(error){
@@ -304,8 +331,8 @@ function startRingtone(){
     }
     await drainPendingTrust();
   }
-  function queueSavedFriendTrust(fp){
-    if(!FP.test(fp)||!contacts().some(x=>x.fp===fp))return;
+  async function queueSavedFriendTrust(fp){
+    if(!FP.test(fp)||!await verifiedInboxFriend(fp))return;
     const access=window.EZERO_FRIEND_ACCESS;
     if(!access||typeof access.isBlocked!=="function"||access.isBlocked(fp)!==false)return;
     const acknowledged=readTrustedAcknowledgements();
@@ -321,12 +348,15 @@ function startRingtone(){
     catch(_){status("offline",true);return;}
     if(!document.hidden)void openConsentedInbox();
   }
-  function queueExistingSavedFriends(){
+  async function queueExistingSavedFriends(){
     const existing=contacts();
     if(!existing.length)return;
+    const verified=[];
+    for(const item of existing)if(await verifiedInboxFriend(item.fp))verified.push(item);
+    if(!verified.length)return;
     const acknowledged=readTrustedAcknowledgements();
-    const queue=readPendingTrust().filter(fp=>existing.some(item=>item.fp===fp)&&!acknowledged.has(fp));
-    for(const item of existing)if(!acknowledged.has(item.fp)&&!queue.includes(item.fp))queue.push(item.fp);
+    const queue=readPendingTrust().filter(fp=>verified.some(item=>item.fp===fp)&&!acknowledged.has(fp));
+    for(const item of verified)if(!acknowledged.has(item.fp)&&!queue.includes(item.fp))queue.push(item.fp);
     if(!writePendingTrust(queue))return;
     try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}
     catch(_){status("offline",true);}
@@ -344,7 +374,7 @@ function startRingtone(){
       paint();
     }else if(packet.action==="unblocked"){
       paint();
-      queueSavedFriendTrust(fp);
+      void queueSavedFriendTrust(fp);
     }
   });
   api.on("inbox-online",()=>{
@@ -354,15 +384,15 @@ function startRingtone(){
   });
   document.addEventListener("ezero:friend-local-saved",e=>{
     paint();
-    queueSavedFriendTrust(e.detail?.fp);
+    void queueSavedFriendTrust(e.detail?.fp);
   });
-  api.on("incoming",e=>{
+  api.on("incoming",async e=>{
     const packet=e.detail;
     // Never ring or acknowledge an unseen/hidden or unrecognized invitation.
-    if(document.hidden||!active||!packet||
-       !contacts().some(x=>x.fp===packet.from)||
-       window.EZERO_FRIEND_ACCESS?.isBlocked?.(packet.from)!==false||
-       !api.safeInvite(packet.invite,packet.kind))return;
+    if(document.hidden||!active||!packet||!api.safeInvite(packet.invite,packet.kind))return;
+    const known=await verifiedInboxFriend(packet.from);
+    if(!known||document.hidden||!active||
+       window.EZERO_FRIEND_ACCESS?.isBlocked?.(packet.from)!==false)return;
     document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{
       detail:{fingerprint:packet.from}
     }));
@@ -379,7 +409,7 @@ function startRingtone(){
     catch(_){stopRingtone();activeIncomingFp=null;status("failed",true);}
   });
   async function restoreConsentedInbox(){
-    if(!hasReceiveConsent()||(!contacts().length&&!readPendingRevocations().length)||document.hidden||active)return;
+    if(!hasReceiveConsent()||document.hidden||active)return;
     await openConsentedInbox();
   }
   status("idle");paint();  api.on("outgoing-delivered",()=>{
@@ -427,7 +457,7 @@ function startRingtone(){
   });
   // A previously consented, visible foreground tab restores its inbox after
   // reload. This is not background delivery: the browser page must remain open.
-  queueExistingSavedFriends();
+  void queueExistingSavedFriends();
   void restoreConsentedInbox();
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)stopRingtone();
