@@ -35,3 +35,10 @@ test("legacy records without verified V2 identity remain saved but are excluded 
   assert.match(controls,/async function queueExistingSavedFriends\(\)/);
   assert.match(inbox,/item\.identityVersion!==2/);
 });
+
+test("HTML refreshes cache keys for all changed inbox and permanent QR scripts",()=>{
+  const html=read("ezero_trusted_friends_staging_20261106.html");
+  assert.match(html,/ezero_trusted_friend_foreground_client_candidate_v0_1\.js\?v=20261228verifiedinbox1/);
+  assert.match(html,/ezero_trusted_friends_controls_candidate_v0_1\.js\?v=20261228verifiedcontrols1/);
+  assert.match(html,/ezero_permanent_identity_qr_staging_20261118\.js\?v=20261228verifiedqr1/);
+});
