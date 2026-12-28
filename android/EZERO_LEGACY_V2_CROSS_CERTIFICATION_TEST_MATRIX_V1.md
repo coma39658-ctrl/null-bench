@@ -1,6 +1,6 @@
 # E-ZERO Legacy a05 ↔ V2 Cross-Certification Test Matrix V1
 
-Status: STAGING TEST SPECIFICATION ONLY — NOT EXECUTABLE TESTS, NOT IMPLEMENTED, NOT DEPLOYED, NOT PHONE-VERIFIED.
+Status: PARTIAL IMPLEMENTATION — Registry verifier and Legacy signing primitive exist in staging source with CI contracts; end-to-end client ceremony/UI is NOT IMPLEMENTED, NOT DEPLOYED, NOT PHONE-VERIFIED.
 
 Scope:
 - Preserve the legacy a05 saved-friend records, legacy non-extractable identity key, QR identity, block state, and existing WebRTC engine.
@@ -9,30 +9,36 @@ Scope:
 
 ## 1. Current implementation boundary
 
-The current a05 legacy identity module stores a non-extractable P-256 key in IndexedDB database `ezero_secure_connect_device_identity_staging_v0_1`, object store `device`, key `current`. The legacy saved-friend records are stored separately in localStorage key `ezero_secure_connect_staging_fingerprints_v0_1`.
+The current a05 Legacy identity module stores a non-extractable P-256 key in IndexedDB database `ezero_secure_connect_device_identity_staging_v0_1`, object store `device`, key `current`. Legacy saved-friend records remain separately stored in localStorage key `ezero_secure_connect_staging_fingerprints_v0_1`.
 
-The V2 identity module uses a different IndexedDB database/object store/key. V2 Trusted Contacts can derive a server-compatible relationship ID from a V2 transcript, but local save does not itself register the relationship with the server.
+The Legacy saved-friend engine already contains an internal `signLegacyCrossCertificationStatement(statement, consentGranted)` primitive. It requires an explicit consent flag plus an active user gesture, validates the connected peer against the saved-friend fingerprint, verifies the persisted Legacy key pair, and checks the local and remote V2 identities against the V2 Trusted Contacts API. It returns the Legacy signature proof. This function is currently internal to the engine and is not exposed through a completed ceremony UI.
 
-The current Friendship Registry `register-v2` route validates V2 transcript and host/guest V2 handshake proofs. It does not validate a legacy a05 signature, does not establish a legacy-to-V2 key mapping, and does not implement unlink/revoke semantics for such a mapping.
+The V2 Trusted Contacts module already contains `signLegacyCrossCertificationStatement`, which independently requires explicit user gesture/consent, checks the local V2 identity and the exact trusted remote V2 peer/relationship, and returns the V2 signature portion. The two signing primitives are not by themselves a complete ceremony: the current a05 page does not load the V2 Identity or V2 Trusted Contacts modules, and no a05 UI/DataChannel flow currently gathers both proofs and submits them.
 
-Therefore the tests below cannot honestly be run against current production code. They become executable only after a versioned canonical cross-certification payload, dual-signature API, server persistence schema, mapping lookup/revocation endpoints, and error contract are implemented in an isolated staging candidate.
+The Friendship Registry staging Worker already implements:
+- `POST /v1/relationships/cross-certify` with exact configured Origin enforcement;
+- relationship-DO `/cross-certify` validation of the canonical statement, active V2 relationship, participant V2 keys, both Legacy fingerprints, and two proof records;
+- verification of each participant's Legacy signature and V2 signature over the same canonical statement;
+- additive ACTIVE mapping persistence and exact-statement idempotency; and
+- unilateral signed revocation at `POST /v1/relationships/cross-certify/revoke`.
 
-## 2. Required protocol object (proposal; not an API contract yet)
+The staging crypto test file exercises valid dual-signature registration, tampered Legacy/V2 signatures, missing proof, wrong/missing Origin, revocation by either participant, and preservation of ordinary V2 authorization. These are source/CI contract tests, not deployment or phone evidence.
 
-A future versioned statement must bind, at minimum:
-- protocol and version;
-- unique ceremony ID and cryptographically random nonce;
-- issued-at and short expiry;
-- exact allowed origin and intended peer identity;
-- both participants' legacy fingerprints and V2 fingerprints;
-- both participants' legacy public keys and V2 public keys (or exact references whose key ownership is independently verified);
-- the V2 transcript digest and server-derived V2 relationship ID;
-- explicit per-side consent/approval;
-- purpose limited to additive legacy-to-V2 call-delivery linking.
+Therefore, the cross-certification backend and signing primitives are partially implemented. The missing work is the integrated, two-device consent ceremony, secure exchange of the exact statement and both proof records, a05 page module loading under a reviewed compatibility plan, and end-to-end non-mutation/UI tests. No client should call the Registry with guessed or locally fabricated relationship data.
 
-Both devices must sign the exact same canonical byte representation with both their legacy key and V2 key. Server must verify all four signatures (two keys × two participants) against independently bound public keys. Client-supplied relationship IDs or key mappings must never be trusted as authoritative.
+## 2. Implemented protocol contract (staging source; not an end-to-end client API)
 
-Do not place private keys, room IDs, guest tokens, SDP, FCM tokens, or reusable invitation URLs in this statement.
+The canonical statement is versioned as `E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1` and binds:
+- protocol/version, exact origin, server-registered V2 relationship ID;
+- a cryptographically random nonce and short issued/expiry interval;
+- both participants' Legacy fingerprints;
+- both participants' V2 fingerprints and exact V2 public SPKI values.
+
+Each participant supplies one proof record binding their Legacy fingerprint and V2 fingerprint to the same statement hash, with both a Legacy signature and a V2 signature. The Registry independently checks the Legacy public-key fingerprint, V2 key against the ACTIVE V2 transcript, and both signatures over identical canonical bytes.
+
+The Registry does not accept a client-supplied relationship ID as authority by itself: the relationship Durable Object must already hold the matching ACTIVE V2 relationship and its transcript. The exact public Origin is checked before forwarding. The mapping is additive and revocable; it does not rewrite Legacy friend or key records.
+
+The contract is not yet an end-to-end UI/API flow. The client must use the existing signing functions and the server's exact registered relationship data, with each participant explicitly approving on their own device. Do not invent an alternate protocol or weaken the verifier.
 
 ## 3. Positive-path contract tests (must pass)
 
@@ -93,6 +99,12 @@ Unlink/revoke must remove eligibility, not delete the legacy friend, legacy key,
 - Locked-screen audible ringtone: real Android device evidence required.
 - Answer handoff and two-way audio: real two-phone evidence required.
 
-## 8. Stop conditions
+## 8. Remaining stop conditions
 
-Do not write executable tests against a guessed API or a test-only duplicate implementation. First implement and review the versioned canonical payload, dual-key proof verifier, server-derived mapping persistence, and revocation semantics in a separate staging-only unit. Until then this file is a test specification, not a test result.
+- Do not connect the a05 UI until both signing modules, the exact Registry relationship lookup, and the two-device consent/exchange sequence are integrated and reviewed.
+- Do not load the V2 modules into the a05 page as an isolated script-tag change: first verify script dependencies, initialization order, same-origin assumptions, CSP, and that no existing a05 control or WebRTC path is changed.
+- Do not fabricate or accept a client-only relationship ID. The V2 relationship must already be ACTIVE in the Registry and its server-held transcript must match both devices.
+- Do not call the Registry until both devices have independently approved and supplied valid Legacy+V2 proofs for the same canonical statement.
+- Keep all integration tests additive and prove exact before/after equality for Legacy friend records, Legacy identity, QR material, block state, and a05 call state.
+- Keep merge, deployment, secrets, Render changes, APK installation, and real-device testing as separate approval/evidence gates.
+- Until the full ceremony is integrated, this document records a partial implementation and a remaining client integration task; it is not evidence of a completed ceremony or phone verification.
