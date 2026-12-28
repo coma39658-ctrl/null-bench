@@ -48,7 +48,7 @@ function validateInvite(body, now, origin) {
     /^[A-Za-z0-9_-]{80,256}$/.test(p.callerPublicKeySpki) &&
     Number.isSafeInteger(p.issuedAt) && Number.isSafeInteger(p.expiresAt) &&
     p.issuedAt <= now + 5_000 && p.expiresAt > now &&
-    p.expiresAt > p.issuedAt && p.expiresAt - p.issuedAt <= 30_000;
+    p.expiresAt > p.issuedAt && p.expiresAt - p.issuedAt <= 120_000;
 }
 async function postBinding(env, payload) {
   if (!env.IDENTITY_INSTALLATION_BINDING?.fetch ||
