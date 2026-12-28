@@ -60,57 +60,40 @@ function startRingtone(){
   return true;
 }
   const copy={
-    ur:{head:"🔐 محفوظ دوست — تجرباتی رابطہ",start:"✓ کال وصول کرنا فعال کریں",
-      note:"دونوں طرف تصدیق شدہ دوست محفوظ ہونے پر کال کی اجازت خودکار فعال ہوگی۔ آنے والی کال کے لیے صفحہ کھلا رکھیں۔",
+    ur:{head:"🔐 محفوظ دوست — تجرباتی رابطہ",note:"دونوں طرف تصدیق شدہ دوست محفوظ ہونے پر کال کی اجازت خودکار فعال ہوگی۔ آنے والی کال کے لیے صفحہ کھلا رکھیں۔",
       empty:"ابھی کوئی تصدیق شدہ دوست محفوظ نہیں۔",
-      allow:"✓ اجازت دیں",deny:"✕ اجازت ہٹائیں",audio:"📞 کال",video:"📹 ویڈیو",
+      audio:"📞 کال",video:"📹 ویڈیو",
       idle:"براہِ راست رابطہ سرور ابھی آزمائشی ہے؛ کال بننے کی تصدیق کے بغیر کامیابی ظاہر نہیں ہوگی۔",
       offline:"رابطہ سرور سے رابطہ نہیں ہوا؛ انٹرنیٹ چیک کریں یا موجودہ QR دعوت استعمال کریں۔",
-       firstQr:"پہلے دو موبائلوں پر QR سے ایک کامیاب کال کریں اور دونوں طرف دوست محفوظ کریں؛ پھر یہ بٹن دبائیں۔",
-       missingIdentity:"اس فون کی محفوظ شناخت دستیاب نہیں۔ QR سے دوبارہ تصدیق کرکے دوست محفوظ کریں۔",
+        missingIdentity:"اس فون کی محفوظ شناخت دستیاب نہیں۔ QR سے دوبارہ تصدیق کرکے دوست محفوظ کریں۔",
       ownerOn:"✓ صفحہ کھلا ہے؛ محفوظ دوستوں کی کال اور گھنٹی کے لیے تیار ہے۔ پس منظر میں کال وصولی ابھی دستیاب نہیں۔",
-      soundUnavailable:"گھنٹی فعال نہ ہوسکی؛ فون کی آواز اور براؤزر کی اجازت چیک کریں۔",
       trusted:"✓ سرور نے دوست کی کال کی اجازت محفوظ کردی۔",
-      untrusted:"دوست کی کال کی اجازت واپس لینے کی درخواست بھیجی گئی۔",
       preparing:"نئی محفوظ دعوت تیار کی جارہی ہے۔",
       sent:"درخواست سرور کو بھیجی؛ دوست کے فون پر پہنچنے کی تصدیق باقی ہے۔",
       delivered:"✓ دوست کے کھلے ہوئے صفحے تک دعوت پہنچی؛ کال ابھی قبول نہیں ہوئی۔",
       failed:"کال نہیں پہنچی۔ QR کوڈ یا شیئر لنک موجود ہے؛ اسی سے رابطہ کریں۔",
-      callIncoming:"📞 محفوظ دوست کی نئی کال",review:"دعوت کھولیں اور کال قبول کریں",
-      dismiss:"✕ ابھی نہیں",notConnected:"صفحہ پہلے کال وصول کرنے کے لیے فعال کریں۔"},
-    en:{head:"🔐 Trusted Friends — testing only",start:"✓ Enable incoming calls",
-      note:"After verified mutual friend saving, foreground call permission is enabled automatically. Keep this page open for incoming calls.",
-      empty:"No verified saved friends yet.",allow:"✓ Allow",deny:"✕ Revoke",
-      audio:"📞 Call",video:"📹 Video",
+      },
+    en:{head:"🔐 Trusted Friends — testing only",note:"After verified mutual friend saving, foreground call permission is enabled automatically. Keep this page open for incoming calls.",
+      empty:"No verified saved friends yet.",audio:"📞 Call",video:"📹 Video",
       idle:"This addressable calling service is experimental; no success without evidence.",
       offline:"Unable to reach the calling server. Check internet or use the QR invitation.",
-       firstQr:"First complete one QR call on both phones and save each other as friends; then enable incoming calls.",
        missingIdentity:"Saved device identity unavailable. Verify again with QR and save the friend.",
       ownerOn:"✓ Page is open and ready for trusted calls with ringtone. Background delivery is not available yet.",
-      soundUnavailable:"Ringtone could not be enabled; check device volume and browser audio permissions.",
-      trusted:"✓ Server confirmed call permission.",untrusted:"Revocation request sent.",
-      preparing:"Preparing a fresh signed invitation.",
+      trusted:"✓ Server confirmed call permission.",preparing:"Preparing a fresh signed invitation.",
       sent:"Request sent; delivery to recipient not confirmed.",
       delivered:"✓ Delivered to recipient's open page, not accepted or connected.",
       failed:"Call not delivered. Use the existing QR or share link.",
-      callIncoming:"📞 New call from a trusted friend",review:"Open invitation and accept",
-      dismiss:"✕ Not now",notConnected:"Enable incoming calls first."},
-    ar:{head:"🔐 الأصدقاء الموثوقون — تجريبي",start:"✓ تفعيل استقبال المكالمات",
-      note:"بعد حفظ الصديق والتحقق المتبادل تُفعّل صلاحية استقبال المكالمات تلقائياً. يجب إبقاء الصفحة مفتوحة.",
-      empty:"لا يوجد أصدقاء محفوظون متحقق منهم.",allow:"✓ السماح",deny:"✕ إلغاء السماح",
+      },
+    ar:{head:"🔐 الأصدقاء الموثوقون — تجريبي",note:"بعد حفظ الصديق والتحقق المتبادل تُفعّل صلاحية استقبال المكالمات تلقائياً. يجب إبقاء الصفحة مفتوحة.",
+      empty:"لا يوجد أصدقاء محفوظون متحقق منهم.",
       audio:"📞 اتصال",video:"📹 فيديو",idle:"خدمة الاتصال التجريبية لا تعرض نجاحاً وهمياً.",
       offline:"تعذر الاتصال بالخادم؛ تحقق من الإنترنت أو استخدم QR.",
-       firstQr:"أجرِ مكالمة QR ناجحة أولاً واحفظ الصديق على الجهازين، ثم فعّل استقبال المكالمات.",
        missingIdentity:"هوية الجهاز المحفوظة غير متاحة؛ أعد التحقق عبر QR واحفظ الصديق.",
        ownerOn:"✓ الصفحة مفتوحة وجاهزة للمكالمات الموثوقة مع نغمة الرنين. الاستقبال في الخلفية غير متاح بعد.",
-       soundUnavailable:"تعذر تفعيل نغمة الرنين؛ تحقق من مستوى الصوت وأذونات المتصفح.",
-      trusted:"✓ أكد الخادم حفظ إذن الاتصال.",untrusted:"أُرسل طلب الإلغاء.",
-      preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
+       trusted:"✓ أكد الخادم حفظ إذن الاتصال.",preparing:"تجهيز دعوة آمنة جديدة.",sent:"أُرسل الطلب دون إثبات الاستلام.",
       delivered:"✓ وصلت الدعوة للصفحة المفتوحة، ولم يتم قبولها بعد.",
       failed:"لم تصل الدعوة. استخدم QR أو رابط المشاركة.",
-      callIncoming:"📞 مكالمة جديدة من صديق موثوق",
-      review:"افتح الدعوة ثم اقبل",dismiss:"✕ ليس الآن",
-      notConnected:"فعّل استقبال المكالمات أولاً."}
+      }
   };
   const t=k=>(copy[document.documentElement.lang]||copy.ur)[k];
   const contacts=()=>{
@@ -274,6 +257,15 @@ function startRingtone(){
     catch(_){status("offline",true);return;}
     if(!document.hidden)void openConsentedInbox();
   }
+  function queueExistingSavedFriends(){
+    const existing=contacts();
+    if(!existing.length)return;
+    const queue=readPendingTrust().filter(fp=>existing.some(item=>item.fp===fp));
+    for(const item of existing)if(!queue.includes(item.fp))queue.push(item.fp);
+    if(!writePendingTrust(queue))return;
+    try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}
+    catch(_){status("offline",true);}
+  }
   api.on("inbox-online",()=>{
     active=true;
     status("ownerOn");
@@ -352,6 +344,7 @@ function startRingtone(){
   });
   // A previously consented, visible foreground tab restores its inbox after
   // reload. This is not background delivery: the browser page must remain open.
+  queueExistingSavedFriends();
   void restoreConsentedInbox();
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)stopRingtone();
