@@ -27,7 +27,7 @@ function fixture(now = 1_800_000_000_000) {
     v: 1, protocol: "E-ZERO-SAVED-FRIEND-CALL-1", origin,
     callerFingerprint, callerPublicKeySpki: b64url(spki),
     recipientFingerprint, relationshipId, callId, nonce, mode: "audio",
-    issuedAt: now - 5_000, expiresAt: now + 25_000
+    issuedAt: now - 5_000, expiresAt: now + 115_000
   };
   const inviteSignature = sign("sha256", Buffer.from(canonical(invitePayload)), {
     key: pair.privateKey, dsaEncoding: "ieee-p1363"
