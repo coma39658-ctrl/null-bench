@@ -46,7 +46,31 @@
         typeof x.name==="string"&&x.name.trim().length>0&&x.name.length<=40);
     }catch(_){return [];}
   }
-  function friend(fp){return contacts().find(x=>x.fp===fp)||null;}
+  function decodeFriendSpki(value){
+    if(typeof value!=="string"||!/^[A-Za-z0-9_-]{50,240}$/.test(value))return null;
+    try{
+      const raw=atob(value.replace(/-/g,"+").replace(/_/g,"/")+"=".repeat((4-value.length%4)%4));
+      return Uint8Array.from(raw,c=>c.charCodeAt(0));
+    }catch(_){return null;}
+  }
+  async function friend(fp){
+    const item=contacts().find(x=>x.fp===fp)||null;
+    if(!item||item.identityVersion!==2)return null;
+    const bytes=decodeFriendSpki(item.spki);
+    if(!bytes)return null;
+    try{
+      const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",bytes));
+      if(hex(digest)!==fp)return null;
+      const key=await crypto.subtle.importKey("spki",bytes,
+        {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
+      if(key.type!=="public"||key.algorithm?.name!=="ECDSA"||
+         key.algorithm?.namedCurve!=="P-256"||!key.usages.includes("verify"))return null;
+      const access=window.EZERO_FRIEND_ACCESS;
+      const latest=contacts().find(x=>x.fp===fp);
+      if(!latest||latest.spki!==item.spki||!access||access.isBlocked(fp)!==false)return null;
+      return item;
+    }catch(_){return null;}
+  }
   document.addEventListener("ezero:friend-access-updated",event=>{
     const fp=event.detail?.fp;
     if(!FP.test(fp||""))return;
@@ -133,7 +157,7 @@
              !/^[a-f0-9]{32}$/.test(m.callId||"")||
              !["audio","video"].includes(m.kind)||
              !validUrl(m.invite,m.kind))return;
-          const known=friend(m.from);
+          const known=await friend(m.from);
           if(!known){emit("unrecognized",{from:m.from});return;}
           // Parsing a valid frame is not evidence that a call card was drawn.
           // Only the trusted UI may explicitly confirm after rendering.
@@ -206,7 +230,7 @@
     if(!FP.test(fp))throw Error("INVALID_FINGERPRINT");
     if(typeof allowed!=="boolean")throw Error("EXPLICIT_TRUST_CHOICE_REQUIRED");
     // Revocation must remain possible even after a local contact was deleted.
-    if(allowed&&!friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
+    if(allowed&&!await friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
     if(state.owner?.readyState!==WebSocket.OPEN)throw Error("OWNER_INBOX_OFFLINE");
     if(trustMutationPending)throw Error("TRUST_CHANGE_ALREADY_PENDING");
     // The Worker persists the allow/revoke operation before returning
@@ -241,7 +265,7 @@
     });
   }
   async function callSavedFriend(fp,mode,invite){
-    if(!FP.test(fp)||!friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
+    if(!FP.test(fp)||!await friend(fp))throw Error("FRIEND_NOT_VERIFIED_LOCALLY");
     if(!["audio","video"].includes(mode)||!validUrl(invite,mode))
       throw Error("FRESH_SIGNED_QR_INVITE_REQUIRED");
     if(state.waiting.has(fp))throw Error("CALL_ALREADY_PENDING");

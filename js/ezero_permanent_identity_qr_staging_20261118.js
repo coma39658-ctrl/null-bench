@@ -270,7 +270,9 @@ async function saveFriend(token,name){
  const local=await store.read();
  if(!local)throw Error("LOCAL_IDENTITY_NOT_SAVED");
  if(local.fingerprint===verified.fingerprint)throw Error("SELF_ID");
- if(window.EZERO_FRIEND_ACCESS?.isBlocked?.(verified.fingerprint)===true)throw Error("FRIEND_BLOCKED");
+ const access=window.EZERO_FRIEND_ACCESS;
+ if(!access||typeof access.isBlocked!=="function")throw Error("FRIEND_ACCESS_UNAVAILABLE");
+ if(access.isBlocked(verified.fingerprint)!==false)throw Error("FRIEND_BLOCKED");
  const clean=String(name||"").trim().replace(/[\u0000-\u001f\u007f]/g,"").replace(/\s+/g," ").slice(0,40);
  if(!clean)throw Error("FRIEND_NAME_REQUIRED");
  const contactKey="ezero_secure_connect_staging_fingerprints_v0_1";

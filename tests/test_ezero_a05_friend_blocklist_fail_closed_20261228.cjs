@@ -45,9 +45,10 @@ test("incoming trusted call uses the existing single Accept/Reject prompt",()=>{
 
 test("existing saved, unblocked friends are queued for automatic inbox trust",()=>{
   const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
-  assert.match(controls,/function queueExistingSavedFriends\(\)/);
+  assert.match(controls,/async function queueExistingSavedFriends\(\)/);
   assert.match(controls,/const existing=contacts\(\)/);
-  assert.match(controls,/for\(const item of existing\)if\(!acknowledged\.has\(item\.fp\)&&!queue\.includes\(item\.fp\)\)queue\.push\(item\.fp\)/);
+  assert.match(controls,/for\(const item of existing\)if\(await verifiedInboxFriend\(item\.fp\)\)verified\.push\(item\)/);
+  assert.match(controls,/item\.identityVersion!==2/);
 });
 test("automatic inbox remains bound to its dedicated staging Origin",()=>{
   const config=read("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc");
