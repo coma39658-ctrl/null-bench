@@ -258,7 +258,7 @@ function startRingtone(){
         try{
           // Server revocation is retried after reconnect; local block already fails closed.
           await api.setFriendTrust(fp,false);
-          forgetTrustedAcknowledgement(fp);
+          if(!forgetTrustedAcknowledgement(fp))return;
           revocations=revocations.filter(x=>x!==fp);
           if(!writePendingRevocations(revocations))break;
         }catch(_){status("offline",true);return;}
