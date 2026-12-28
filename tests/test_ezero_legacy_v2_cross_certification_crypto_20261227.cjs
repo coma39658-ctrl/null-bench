@@ -654,3 +654,132 @@ test("Public Legacy call authorization route enforces the exact configured Origi
   const rejected = await sendPublic(f, body, "https://attacker.example.test", "POST", "/v1/authorize-legacy-call");
   assert.equal(rejected.status, 403);
 });
+
+// Re-certification uses a fresh relationship ceremony while retaining the
+// stable Legacy-pair ledger. Old signed material must not authorize the new
+// relationship; both participants must sign the new mapping and re-issue
+// their independent access state under the new binding hash.
+async function rotateV2Identity(identity) {
+  const v2Pair = await subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+  const v2Spki = b64u(await subtle.exportKey("spki", v2Pair.publicKey));
+  const v2Bytes = new Uint8Array(await subtle.digest("SHA-256", Buffer.from(v2Spki, "base64url")));
+  const v2Fingerprint = Array.from(v2Bytes, b => b.toString(16).padStart(2, "0").toUpperCase()).join(":");
+  return { ...identity, v2Pair, v2Spki, v2Fingerprint };
+}
+async function makeFreshBindingFixture(previous, identities, relationshipId) {
+  const origin = previous.body.statement.origin;
+  const transcriptParticipants = identities.map(x => ({ fingerprint: x.v2Fingerprint, publicKeySpki: x.v2Spki }))
+    .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
+  const record = { relationshipId, status: "ACTIVE", transcript: { origin, participants: transcriptParticipants } };
+  const storage = {
+    value: record,
+    async get(key) { return key === "relationship" ? this.value : undefined; },
+    async put(key, value) { if (key === "relationship") this.value = value; }
+  };
+  const worker = new EzeroFriendshipRelationship({ storage, blockConcurrencyWhile: fn => fn() },
+    { LEGACY_FRIEND_PAIRS: previous.pairNamespace });
+  const statement = {
+    protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-1",
+    version: 1, origin, relationshipId, nonce: "9".repeat(32),
+    issuedAt: Date.now(), expiresAt: Date.now() + 60_000,
+    participants: identities.map(x => ({
+      legacyFingerprint: x.legacyFingerprint,
+      v2Fingerprint: x.v2Fingerprint,
+      v2PublicKeySpki: x.v2Spki
+    }))
+  };
+  const statementHash = hex(await subtle.digest("SHA-256", new TextEncoder().encode(canonical(statement))));
+  const proofs = await Promise.all(identities.map(async identity => ({
+    protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-PROOF-1",
+    signerLegacyFingerprint: identity.legacyFingerprint,
+    signerLegacyPublicKeySpki: identity.legacySpki,
+    signerV2Fingerprint: identity.v2Fingerprint,
+    statementHash,
+    legacySignature: await sign(identity.legacyPair, statement),
+    v2Signature: await sign(identity.v2Pair, statement)
+  })));
+  const body = {
+    protocol: "E-ZERO-LEGACY-V2-CROSS-CERTIFICATION-REGISTER-1",
+    relationshipId, statement, proofs
+  };
+  const sendPath = (payload, path) => worker.fetch(new Request("https://relationship.internal" + path, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload)
+  }));
+  return {
+    worker, storage, body, identities, pairNamespace: previous.pairNamespace,
+    send: payload => sendPath(payload, "/cross-certify"), sendPath
+  };
+}
+async function makeAccessUpdateForBinding(f, identityIndex, blocked, sequence) {
+  const actor = f.identities[identityIndex];
+  const target = f.identities[1 - identityIndex];
+  const statement = {
+    protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-1",
+    version: 1,
+    origin: f.body.statement.origin,
+    relationshipId: f.body.relationshipId,
+    legacyBindingStatementHash: f.storage.value.legacyBinding.statementHash,
+    actorLegacyFingerprint: actor.legacyFingerprint,
+    targetLegacyFingerprint: target.legacyFingerprint,
+    actorV2Fingerprint: actor.v2Fingerprint,
+    blocked, sequence,
+    nonce: (String(identityIndex + 1) + String(sequence).padStart(31, "0")).slice(0, 32),
+    issuedAt: Date.now(), expiresAt: Date.now() + 60_000
+  };
+  return {
+    protocol: "E-ZERO-LEGACY-FRIEND-ACCESS-UPDATE-1",
+    relationshipId: f.body.relationshipId,
+    statement,
+    signature: await sign(actor.v2Pair, statement)
+  };
+}
+async function submitAccessUpdate(f, identityIndex, blocked, sequence) {
+  return f.sendPath(await makeAccessUpdateForBinding(f, identityIndex, blocked, sequence), "/legacy-access/update");
+}
+
+test("A revoked relationship cannot be re-linked by replaying its stale cross-certification on a new ceremony ID", async () => {
+  const old = await fixture();
+  await activateBinding(old);
+  const revoke = await makeRevocation(old, 0);
+  assert.equal((await old.sendPath(revoke, "/cross-certify/revoke")).status, 200);
+
+  const next = await makeFreshBindingFixture(old, old.identities, "b".repeat(64));
+  const replay = await next.send(old.body);
+  assert.equal(replay.status, 400);
+  assert.equal(next.storage.value.legacyBinding, undefined);
+});
+
+test("Fresh two-party re-consent under rotated V2 keys requires re-issued Block state and preserves Block until explicit Unblock", async () => {
+  const old = await fixture();
+  await activateBinding(old);
+  const oldBlockA = await updateLegacyAccess(old, 0, true, 1);
+  const oldBlockB = await updateLegacyAccess(old, 1, false, 1);
+  assert.equal(oldBlockA.status, 200);
+  assert.equal(oldBlockB.status, 200);
+  const revoke = await makeRevocation(old, 1);
+  assert.equal((await old.sendPath(revoke, "/cross-certify/revoke")).status, 200);
+
+  const rotated = await Promise.all(old.identities.map(rotateV2Identity));
+  const next = await makeFreshBindingFixture(old, rotated, "e".repeat(64));
+  const registered = await next.send(next.body);
+  assert.equal(registered.status, 200);
+  assert.equal((await registered.json()).status, "ACTIVE");
+
+  const beforeReissue = await authorizeLegacyCall(next, "R");
+  assert.equal(beforeReissue.response.status, 403);
+  assert.equal((await beforeReissue.response.json()).error, "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN");
+
+  const reissuedA = await submitAccessUpdate(next, 0, true, 2);
+  const reissuedB = await submitAccessUpdate(next, 1, false, 2);
+  assert.equal(reissuedA.status, 200, await reissuedA.clone().text());
+  assert.equal(reissuedB.status, 200, await reissuedB.clone().text());
+
+  const stillBlocked = await authorizeLegacyCall(next, "S");
+  assert.equal(stillBlocked.response.status, 403);
+  assert.equal((await stillBlocked.response.json()).error, "LEGACY_CALL_BLOCKED");
+
+  const explicitUnblock = await submitAccessUpdate(next, 0, false, 3);
+  assert.equal(explicitUnblock.status, 200, await explicitUnblock.clone().text());
+  const allowedAfterUnblock = await authorizeLegacyCall(next, "T");
+  assert.equal(allowedAfterUnblock.response.status, 200, await allowedAfterUnblock.response.clone().text());
+});
