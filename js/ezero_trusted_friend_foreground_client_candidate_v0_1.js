@@ -47,6 +47,13 @@
     }catch(_){return [];}
   }
   function friend(fp){return contacts().find(x=>x.fp===fp)||null;}
+  document.addEventListener("ezero:friend-access-updated",event=>{
+    const fp=event.detail?.fp;
+    if(!FP.test(fp||""))return;
+    for(const [callId,pending] of state.pendingReceipts){
+      if(pending.from===fp)state.pendingReceipts.delete(callId);
+    }
+  });
   function emit(type,detail){
     events.dispatchEvent(new CustomEvent(type,{detail}));
   }
