@@ -44,13 +44,13 @@
 <script defer src="./js/ezero_secure_connect_modern_evidence_stage_v0_1.js?v=20261106evidence1"></script>
 <script defer src="./js/ezero_secure_connect_peer_profile_staging_v0_1.js?v=20261106profile3"></script>
 <script defer src="./js/ezero_profile_first_verified_friends_v0_1.js?v=20261116profilegate1"></script>
-<script defer src="./js/ezero_saved_friend_stage_people_v0_1.js?v=20261116savefriend1"></script>
+<script defer src="./js/ezero_saved_friend_stage_people_v0_1.js?v=20261228autosave1"></script>
 <script defer src="./js/ezero_auto_signaling_config_pr261_staging_20261129.js"></script>
 <script defer src="./js/ezero_trusted_stage_signaling_v0_1.js?v=20261201wsdiag2"></script>
 <script defer src="./js/ezero_trusted_stage_one_request_v0_1.js?v=20261116pendingqr1"></script>
 <script defer src="./js/ezero_trusted_inbox_stage_config_20261106.js?v=20261106stage1"></script>
 <script defer src="./js/ezero_trusted_friend_foreground_client_candidate_v0_1.js?v=20261106stage1"></script>
-<script defer src="./js/ezero_trusted_friends_controls_candidate_v0_1.js?v=20261201errcode1"></script>
+<script defer src="./js/ezero_trusted_friends_controls_candidate_v0_1.js?v=20261228autoinbox1"></script>
 <script defer src="./js/ezero_signed_media_evidence_v0_1.js?v=20261106proof1"></script>
 <script defer src="./js/ezero_evidence_recording_controls_v0_1.js?v=20261106proof1"></script>
 <script defer src="./js/ezero_secure_connect_quick_nav_stage_v0_1.js?v=20261106profile3"></script>
@@ -255,14 +255,6 @@
 </details>
 
 </details>
-<!-- A verified call exposes Save Friend here without opening nested settings. -->
-<div id="ezeroFriendSavePanel" class="ezero-friend-save-panel" hidden>
-  <label for="ezeroFriendSaveName">👤 پہلی کامیاب کال کے بعد دوست کا نام محفوظ کریں</label>
-  <input id="ezeroFriendSaveName" type="text" maxlength="40" autocomplete="off" placeholder="دوست کا نام">
-  <button id="ezeroSaveConnectedFriend" type="button" disabled>✓ اس دوست کو محفوظ کریں</button>
-  <p id="ezeroFriendSaveHelp">حقیقی WebRTC رابطے اور آپ کی اجازت کے بعد ہی اس فون کی غیر قابلِ برآمد نجی شناخت اور دوست کا تصدیق شدہ فنگرپرنٹ مقامی طور پر محفوظ ہوگا۔</p>
-</div>
-<p id="ezeroFriendSaveStatus" role="status" aria-live="polite">پہلے QR سے محفوظ رابطہ کریں، پھر دونوں طرف دوست محفوظ کریں۔ بغیر QR دوبارہ کال ابھی صرف تجرباتی تیاری میں ہے۔</p>
 <section id="ezeroTrustedFriendsLab" aria-label="Experimental Trusted Friends Calls" hidden></section>
 
 <section id="ezeroEvidencePanel" class="modern-workspace ezero-evidence-panel"
