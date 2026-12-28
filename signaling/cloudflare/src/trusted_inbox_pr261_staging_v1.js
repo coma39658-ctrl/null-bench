@@ -18,10 +18,8 @@ const CALL_ID=/^[a-f0-9]{32}$/;
 const MAX_FRIENDS=50, MAX_CLIENTS=8;
 const HELLO_MS=20000, COOLDOWN_MS=30000, REPLAY_MS=600000;
 const ROUTE=/^\/v1\/trusted\/([a-f0-9]{64})$/;
-const ALLOWED_ORIGINS = new Set([
-  "https://ezero-saved-friend-inbox-pr261-staging.onrender.com"
-]);
-const originAllowed = origin => typeof origin === "string" && ALLOWED_ORIGINS.has(origin);
+const originAllowed = (origin, expected) => typeof origin === "string" &&
+  typeof expected === "string" && expected.length>0 && origin===expected;
 const INVITE_PATH="/ezero_trusted_friends_staging_20261106.html";
 const encoder=new TextEncoder();
 
@@ -49,11 +47,11 @@ function send(ws,thing){
 function attach(ws){
   try{return ws.deserializeAttachment()||null;}catch(_){return null;}
 }
-function validInvite(value,kind,origin){
+function validInvite(value,kind,origin,expectedOrigin){
   if(typeof value!=="string"||value.length>240)return false;
   let u;
   try{u=new URL(value);}catch(_){return false;}
-  return originAllowed(origin)&&u.origin===origin&&u.pathname===INVITE_PATH&&
+  return originAllowed(origin,expectedOrigin)&&u.origin===expectedOrigin&&u.pathname===INVITE_PATH&&
     u.searchParams.size===1&&u.searchParams.get("mode")===kind&&
     /^#room=[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(u.hash);
 }
@@ -88,10 +86,10 @@ export default {
     if(u.pathname==="/health"&&!u.search&&request.method==="GET")
       return new Response(JSON.stringify({status:"ok",purpose:"trusted-inbox-staging"}),
         {status:200,headers:{...headers,"Content-Type":"application/json; charset=utf-8",
-          ...(originAllowed(origin)?{"Access-Control-Allow-Origin":origin}: {})}});
+          ...(originAllowed(origin,env?.PUBLIC_ORIGIN)?{"Access-Control-Allow-Origin":origin}: {})}});
     if(!m||u.search||request.method!=="GET")
       return new Response("Not Found",{status:404,headers});
-    if(!originAllowed(origin))
+    if(!originAllowed(origin,env?.PUBLIC_ORIGIN))
       return new Response("Forbidden",{status:403,headers});
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
       return new Response("WebSocket required",{status:426,headers});
@@ -102,6 +100,10 @@ export default {
 };
 
 export class TrustedInbox extends DurableObject {
+  constructor(ctx,env){
+    super(ctx,env);
+    this.allowedOrigin=typeof env?.PUBLIC_ORIGIN==="string"?env.PUBLIC_ORIGIN:"";
+  }
   members(){
     return this.ctx.getWebSockets().filter(ws=>ws.readyState===1);
   }
@@ -116,7 +118,7 @@ export class TrustedInbox extends DurableObject {
     const u=new URL(request.url),m=ROUTE.exec(u.pathname);
     if(!m||u.search)return new Response("Not Found",{status:404});
     const origin=request.headers.get("Origin")||"";
-    if(!originAllowed(origin))
+    if(!originAllowed(origin,this.allowedOrigin))
       return new Response("Forbidden",{status:403});
     if(request.headers.get("Upgrade")?.toLowerCase()!=="websocket")
       return new Response("WebSocket required",{status:426});
@@ -212,7 +214,7 @@ export class TrustedInbox extends DurableObject {
     if(a.role!=="caller")return ws.close(1008,"unauthorized");
     if(msg?.t!=="call")return send(ws,{t:"error",code:"UNSUPPORTED"});
     if(!CALL_ID.test(msg.callId||"")||!["audio","video"].includes(msg.kind)||
-       !validInvite(msg.invite,msg.kind,a.origin))
+       !validInvite(msg.invite,msg.kind,a.origin,this.allowedOrigin))
       return send(ws,{t:"error",code:"BAD_INVITE"});
     if(a.called)return send(ws,{t:"error",code:"ONE_CALL_PER_SOCKET"});
     const owner=this.owner();
