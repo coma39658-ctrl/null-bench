@@ -19,6 +19,8 @@ test("automatic Trusted Inbox trust accepts only V2 permanent QR identities with
   assert.match(controls,/const known=await verifiedInboxFriend\(packet\.from\)/);
   assert.match(controls,/if\(!latest\|\|latest\.spki!==item\.spki\|\|access\.isBlocked\(fp\)!==false\)return null/);
   assert.match(controls,/if\(revocationDrainRequested\)\{revocationDrainRequested=false;void drainPendingTrust\(\);\}/);
+  assert.match(controls,/else if\(hasReceiveConsent\(\)&&!document\.hidden\)\{\s*void openConsentedInbox\(\)/);
+  assert.match(controls,/if\(!hasReceiveConsent\(\)\|\|document\.hidden\)return/);
   assert.match(controls,/accessAfterAck\.isBlocked\(fp\)!==false/);
   assert.match(controls,/if\(!document\.hidden\)void openConsentedInbox\(\)/);
   assert.match(inbox,/const known=await friend\(m\.from\)/);
