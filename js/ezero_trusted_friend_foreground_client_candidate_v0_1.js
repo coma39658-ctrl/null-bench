@@ -65,6 +65,9 @@
         {name:"ECDSA",namedCurve:"P-256"},false,["verify"]);
       if(key.type!=="public"||key.algorithm?.name!=="ECDSA"||
          key.algorithm?.namedCurve!=="P-256"||!key.usages.includes("verify"))return null;
+      const access=window.EZERO_FRIEND_ACCESS;
+      const latest=contacts().find(x=>x.fp===fp);
+      if(!latest||latest.spki!==item.spki||!access||access.isBlocked(fp)!==false)return null;
       return item;
     }catch(_){return null;}
   }
