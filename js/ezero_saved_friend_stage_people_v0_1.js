@@ -135,7 +135,7 @@
     }else a.textContent=(Array.from(name||"E")[0]||"E").toLocaleUpperCase();
     a.setAttribute("aria-hidden","true");return a;
   }
-  function card(  function card(name,small,tag,image){
+  function card(name,small,tag,image){
     const article=el("article","ezero-person-card");
     article.append(avatar(name,image));
     const center=el("div","ezero-person-info");
