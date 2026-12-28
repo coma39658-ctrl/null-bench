@@ -166,14 +166,15 @@
     if(!store?.read||!store?.save)throw Error("DEVICE_IDENTITY_STORE_NOT_LOADED");
     const existing=await store.read();
     if(existing)return true;
-    if(!crypto?.subtle?.generateKey)throw Error("CRYPTO_UNAVAILABLE");
-    const keys=await crypto.subtle.generateKey(
+    const subtle=window.crypto?.subtle;
+    if(!subtle?.generateKey)throw Error("CRYPTO_UNAVAILABLE");
+    const keys=await subtle.generateKey(
       {name:"ECDSA",namedCurve:"P-256"},false,["sign","verify"]);
-    const publicBytes=new Uint8Array(await crypto.subtle.exportKey("spki",keys.publicKey));
+    const publicBytes=new Uint8Array(await subtle.exportKey("spki",keys.publicKey));
     let binary="";
     for(const byte of publicBytes)binary+=String.fromCharCode(byte);
     const spki=btoa(binary).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
-    const digest=new Uint8Array(await crypto.subtle.digest("SHA-256",publicBytes));
+    const digest=new Uint8Array(await subtle.digest("SHA-256",publicBytes));
     const fingerprint=Array.from(digest,b=>b.toString(16).padStart(2,"0")).join("");
     await store.save(keys,spki,fingerprint);
     const saved=await store.read();
