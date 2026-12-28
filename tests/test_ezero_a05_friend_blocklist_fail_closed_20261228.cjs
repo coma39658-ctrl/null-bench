@@ -82,6 +82,7 @@ test("block/unblock/delete synchronizes server trust with durable retry and fail
   assert.match(controls,/let revocations=readPendingRevocations\(\)/);
   assert.match(controls,/if\(readPendingRevocations\(\)\.length\)return/);
   assert.match(controls,/await api\.setFriendTrust\(fp,false\)/);
+  assert.match(controls,/if\(!forgetTrustedAcknowledgement\(fp\)\)return/);
   assert.match(controls,/ezero:friend-access-updated/);
   assert.match(controls,/packet\.action==="blocked"\|\|packet\.action==="removed"/);
   assert.match(controls,/packet\.action==="unblocked"/);
