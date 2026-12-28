@@ -575,6 +575,29 @@ test("Legacy call authorization fails closed when no cross-certification mapping
   assert.equal((await response.json()).error, "LEGACY_CROSS_CERTIFICATION_NOT_ACTIVE");
 });
 
+test("Legacy call authorization fails closed when persisted Block state belongs to an older binding hash", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  await seedLegacyAccess(f);
+  f.storage.value.legacyBinding.statementHash = "d".repeat(64);
+  const { response } = await authorizeLegacyCall(f);
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN");
+});
+
+test("Legacy call authorization rejects a request routed under a different relationship ID", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  await seedLegacyAccess(f);
+  const { body } = await authorizeLegacyCall(f, "P");
+  body.relationshipId = "c".repeat(64);
+  body.signedInvite.payload.relationshipId = body.relationshipId;
+  body.signedInvite.signature = await sign(f.identities[0].v2Pair, body.signedInvite.payload);
+  const response = await f.sendPath(body, "/authorize-legacy-call");
+  assert.equal(response.status, 403);
+  assert.equal((await response.json()).error, "LEGACY_FRIEND_ACCESS_STATE_UNKNOWN");
+});
+
 test("Legacy call authorization fails closed after unilateral cross-certification revocation", async () => {
   const f = await fixture();
   await activateBinding(f);
