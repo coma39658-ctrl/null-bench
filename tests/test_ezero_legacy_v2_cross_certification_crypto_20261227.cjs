@@ -776,7 +776,7 @@ test("Fresh two-party re-consent under rotated V2 keys requires re-issued Block 
 
   const stillBlocked = await authorizeLegacyCall(next, "S");
   assert.equal(stillBlocked.response.status, 403);
-  assert.equal((await stillBlocked.response.json()).error, "LEGACY_CALL_BLOCKED");
+  assert.equal((await stillBlocked.response.json()).error, "LEGACY_FRIEND_BLOCKED");
 
   const explicitUnblock = await submitAccessUpdate(next, 0, false, 3);
   assert.equal(explicitUnblock.status, 200, await explicitUnblock.clone().text());
