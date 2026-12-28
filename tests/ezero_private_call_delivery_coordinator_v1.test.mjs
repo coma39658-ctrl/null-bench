@@ -51,7 +51,18 @@ async function fixture({registryStatus=200,registryAuthorized=true,enrollmentSta
   });
   return {env,body,request,calls,sent,sendWake,now};
 }
-test("120-second signed call lifetime is accepted and longer lifetime fails closed",async()=>{\n  const accepted=await fixture({ttl:119_000});\n  const ok=await createPendingCall(accepted.request,accepted.env,{now:accepted.now,sendWake:accepted.sendWake});\n  assert.equal(ok.status,201);\n  assert.equal(accepted.sent.length,1);\n  const rejected=await fixture({ttl:119_001});\n  const bad=await createPendingCall(rejected.request,rejected.env,{now:rejected.now,sendWake:rejected.sendWake});\n  assert.equal(bad.status,400);\n  assert.equal(rejected.calls.length,0);\n  assert.equal(rejected.sent.length,0);\n});\ntest("private call delivery authorizes saved friend, resolves exact installation, queues invite, then sends opaque wake",async()=>{
+test("120-second signed call lifetime is accepted and longer lifetime fails closed",async()=>{
+  const accepted=await fixture({ttl:119_000});
+  const ok=await createPendingCall(accepted.request,accepted.env,{now:accepted.now,sendWake:accepted.sendWake});
+  assert.equal(ok.status,201);
+  assert.equal(accepted.sent.length,1);
+  const rejected=await fixture({ttl:119_001});
+  const bad=await createPendingCall(rejected.request,rejected.env,{now:rejected.now,sendWake:rejected.sendWake});
+  assert.equal(bad.status,400);
+  assert.equal(rejected.calls.length,0);
+  assert.equal(rejected.sent.length,0);
+});
+test("private call delivery authorizes saved friend, resolves exact installation, queues invite, then sends opaque wake",async()=>{
   const f=await fixture();
   const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
   assert.equal(response.status,201);
