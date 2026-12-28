@@ -1,0 +1,37 @@
+"use strict";
+const test=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const root=path.resolve(__dirname,"..");
+const read=p=>fs.readFileSync(path.join(root,p),"utf8");
+
+test("automatic Trusted Inbox trust accepts only V2 permanent QR identities with matching SPKI fingerprint",()=>{
+  const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
+  const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
+  for(const source of [controls,inbox]){
+    assert.match(source,/identityVersion!==2/);
+    assert.match(source,/crypto\.subtle\.digest\("SHA-256",bytes\)/);
+    assert.match(source,/crypto\.subtle\.importKey\("spki",bytes,[\s\S]*?namedCurve:"P-256"/);
+    assert.match(source,/key\.usages\.includes\("verify"\)/);
+  }
+  assert.match(controls,/await verifiedInboxFriend\(fp\)/);
+  assert.match(controls,/const known=await verifiedInboxFriend\(packet\.from\)/);
+  assert.match(inbox,/const known=await friend\(m\.from\)/);
+  assert.match(inbox,/allowed&&!await friend\(fp\)/);
+});
+
+test("permanent QR friend save fails closed if Blocklist API is missing or unavailable",()=>{
+  const qr=read("js/ezero_permanent_identity_qr_staging_20261118.js");
+  assert.match(qr,/if\(!access\|\|typeof access\.isBlocked!=="function"\)throw Error\("FRIEND_ACCESS_UNAVAILABLE"\)/);
+  assert.match(qr,/access\.isBlocked\(verified\.fingerprint\)!==false/);
+  assert.doesNotMatch(qr,/EZERO_FRIEND_ACCESS\?\.isBlocked\?\.\(verified\.fingerprint\)===true/);
+});
+
+test("legacy records without verified V2 identity remain saved but are excluded from automatic inbox trust",()=>{
+  const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
+  const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
+  assert.match(controls,/item\.identityVersion!==2/);
+  assert.match(controls,/async function queueExistingSavedFriends\(\)/);
+  assert.match(inbox,/item\.identityVersion!==2/);
+});
