@@ -191,7 +191,7 @@ async function fingerprintForSpki(value){
 }
 async function persistFriend(fp,peer){
  if(!pairApproved()||!FP.test(fp)||
-    window.EZERO_FRIEND_ACCESS?.isBlocked?.(fp)===true)return false;
+    (!window.EZERO_FRIEND_ACCESS||typeof window.EZERO_FRIEND_ACCESS.isBlocked!=="function"||window.EZERO_FRIEND_ACCESS.isBlocked(fp)!==false))return false;
  const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
  const verifiedLive=transport?.connected()===true&&transport.peerFingerprint()===fp;
  if(!verifiedLive&&proofFingerprint!==fp)return false;
