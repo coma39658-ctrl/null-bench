@@ -51,8 +51,8 @@ test("existing saved, unblocked friends are queued for automatic inbox trust",()
 });
 test("automatic inbox remains bound to its dedicated staging Origin",()=>{
   const config=read("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc");
-  assert.match(config,/"PUBLIC_ORIGIN": "https:\/\/ezero-saved-friend-inbox-pr261-staging\.onrender\.com"/);
-  assert.doesNotMatch(config,/ezero-connect-clean-preview-20261120\.onrender\.com/);
+  assert.match(config,/"PUBLIC_ORIGIN": "https:\/\/ezero-connect-clean-preview-20261120\.onrender\.com"/);
+  assert.doesNotMatch(config,/ezero-saved-friend-inbox-pr261-staging\.onrender\.com/);
 });
 
 test("permanent QR friend save automatically receives server trust result without Allow button",()=>{
@@ -73,4 +73,30 @@ test("permanent device identity control creates only once and preserves existing
   assert.match(identity,/await store\.save\(keys,spki,fingerprint\)/);
   assert.match(identity,/saved\.keys\.privateKey\.extractable!==false/);
   assert.match(identity,/EZERO_DEVICE_IDENTITY_CONTROL=Object\.freeze\(\{saveAfterConsent\}\)/);
+});
+
+test("block/unblock/delete synchronizes server trust with durable retry and fail-closed local rejection",()=>{
+  const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
+  const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
+  assert.match(controls,/PENDING_REVOKE_KEY/);
+  assert.match(controls,/async function drainPendingRevocations\(\)/);
+  assert.match(controls,/await api\.setFriendTrust\(fp,false\)/);
+  assert.match(controls,/ezero:friend-access-updated/);
+  assert.match(controls,/packet\.action==="blocked"\|\|packet\.action==="removed"/);
+  assert.match(controls,/packet\.action==="unblocked"/);
+  assert.match(controls,/ezeroAutoDecline/);
+  assert.match(inbox,/ezero:friend-access-updated/);
+  assert.match(inbox,/state\.pendingReceipts\.delete\(callId\)/);
+  assert.match(inbox,/if\(!friend\(from\)\)throw Error\("FRIEND_NOT_VERIFIED_LOCALLY"\)/);
+});
+test("Worker and Durable Object both enforce only the configured a05 Origin",()=>{
+  const worker=read("signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js");
+  const config=JSON.parse(read("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc"));
+  const origin="https://ezero-connect-clean-preview-20261120.onrender.com";
+  assert.equal(config.vars.PUBLIC_ORIGIN,origin);
+  assert.match(worker,/originAllowed\(origin,env\?\.PUBLIC_ORIGIN\)/);
+  assert.match(worker,/this\.allowedOrigin=typeof env\?\.PUBLIC_ORIGIN/);
+  assert.match(worker,/originAllowed\(origin,this\.allowedOrigin\)/);
+  assert.match(worker,/validInvite\(msg\.invite,msg\.kind,a\.origin,this\.allowedOrigin\)/);
+  assert.doesNotMatch(worker,/ALLOWED_ORIGINS/);
 });
