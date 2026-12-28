@@ -9,18 +9,22 @@ const FRIENDS="ezero_secure_connect_staging_fingerprints_v0_1";
 const FP=/^[a-f0-9]{64}$/;
 const LIMIT=100;
 function read(){
- try{
-   const a=JSON.parse(localStorage.getItem(KEY)||"[]");
-   if(!Array.isArray(a))return[];
-   return [...new Set(a.filter(x=>typeof x==="string"&&FP.test(x)))].slice(0,LIMIT);
- }catch(_){return[];}
+ const raw=localStorage.getItem(KEY);
+ if(raw===null)return[];
+ const a=JSON.parse(raw);
+ if(!Array.isArray(a)||a.length>LIMIT||a.some(x=>typeof x!=="string"||!FP.test(x)))
+   throw Error("BLOCKLIST_STORE_INVALID");
+ return [...new Set(a)];
 }
 function emit(fp,action){
  document.dispatchEvent(new CustomEvent("ezero:friend-access-updated",{
    detail:{fp,action}
  }));
 }
-function isBlocked(fp){return FP.test(fp)&&read().includes(fp);}
+function isBlocked(fp){
+ if(!FP.test(fp))return true;
+ try{return read().includes(fp);}catch(_){return true;}
+}
 function removeLocal(fp){
  if(!FP.test(fp))return false;
  try{
@@ -42,8 +46,8 @@ function block(fp){
      if(list.length>=LIMIT)return false;
      localStorage.setItem(KEY,JSON.stringify([fp,...list]));
    }
-   // A block takes effect even if the separate local friend removal fails.
-   removeLocal(fp);
+   // Keep the saved record so this friend can be unblocked later.
+   // All call and invite gates consult this independent deny list.
    const peer=window.EZERO_PEER_PROFILE_TRANSPORT;
    if(peer?.connected()===true&&peer.peerFingerprint()===fp)
      document.getElementById("hangup")?.click();
@@ -64,7 +68,8 @@ function remove(fp){
  if(!removeLocal(fp))return false;
  emit(fp,"removed");return true;
 }
+function listBlocked(){try{return read();}catch(_){return[];}}
 window.EZERO_FRIEND_ACCESS=Object.freeze({
- isBlocked,block,unblock,remove,listBlocked:read
+ isBlocked,block,unblock,remove,listBlocked
 });
 })();
