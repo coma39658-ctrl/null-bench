@@ -14,7 +14,7 @@
   const FP=/^[a-f0-9]{64}$/;
   const $=tag=>document.createElement(tag);
   let active=false,pending=null,pendingTimer=null;
-  let outgoingInFlight=false,outgoingResult=null;
+  let outgoingInFlight=false,outgoingResult=null,activeIncomingFp=null;
 // Web Audio must be unlocked by a deliberate user gesture on mobile browsers.
 // This is a foreground ringtone only; it does not claim background delivery.
 let ringContext=null,ringTimer=null,ringLimit=null;
@@ -188,11 +188,12 @@ function startRingtone(){
   document.addEventListener("pointerdown",()=>{void unlockRingtone();},
     {capture:true,once:true});
   for(const id of ["ezeroAutoAccept","ezeroAutoDecline"])
-    document.getElementById(id)?.addEventListener("click",stopRingtone,true);
+    document.getElementById(id)?.addEventListener("click",()=>{stopRingtone();activeIncomingFp=null;},true);
   // Verified friend-save is the consent point for foreground call delivery.
   const RECEIVE_CONSENT_KEY="ezero_trusted_inbox_receive_consent_v1";
   const PENDING_TRUST_KEY="ezero_trusted_inbox_pending_auto_trust_v1";
   const TRUSTED_ACK_KEY="ezero_trusted_inbox_trust_ack_fingerprints_v1";
+  const PENDING_REVOKE_KEY="ezero_trusted_inbox_pending_auto_revoke_v1";
   function hasReceiveConsent(){
     try{return localStorage.getItem(RECEIVE_CONSENT_KEY)==="1";}catch(_){return false;}
   }
@@ -220,11 +221,49 @@ function startRingtone(){
       return true;
     }catch(_){status("offline",true);return false;}
   }
+  function forgetTrustedAcknowledgement(fp){
+    try{
+      const saved=readTrustedAcknowledgements();
+      saved.delete(fp);
+      localStorage.setItem(TRUSTED_ACK_KEY,JSON.stringify([...saved].slice(-50)));
+      return true;
+    }catch(_){status("offline",true);return false;}
+  }
+  function readPendingRevocations(){
+    try{
+      const value=JSON.parse(localStorage.getItem(PENDING_REVOKE_KEY)||"[]");
+      return Array.isArray(value)?value.filter((fp,i)=>FP.test(fp)&&value.indexOf(fp)===i).slice(0,50):[];
+    }catch(_){return[];}
+  }
+  function writePendingRevocations(values){
+    try{localStorage.setItem(PENDING_REVOKE_KEY,JSON.stringify(values));return true;}
+    catch(_){status("offline",true);return false;}
+  }
+  function queueServerRevocation(fp){
+    if(!FP.test(fp))return;
+    const revocations=readPendingRevocations();
+    if(!revocations.includes(fp))revocations.push(fp);
+    if(!writePendingRevocations(revocations))return;
+    writePendingTrust(readPendingTrust().filter(x=>x!==fp));
+    forgetTrustedAcknowledgement(fp);
+    if(active)void drainPendingTrust();
+  }
   let trustDrainPending=false;
   async function drainPendingTrust(){
     if(!active||trustDrainPending)return;
     trustDrainPending=true;
     try{
+      let revocations=readPendingRevocations();
+      for(const fp of [...revocations]){
+        try{
+          // Server revocation is retried after reconnect; local block already fails closed.
+          await api.setFriendTrust(fp,false);
+          if(!forgetTrustedAcknowledgement(fp))return;
+          revocations=revocations.filter(x=>x!==fp);
+          if(!writePendingRevocations(revocations))break;
+        }catch(_){status("offline",true);return;}
+      }
+      if(readPendingRevocations().length)return;
       let queue=readPendingTrust();
       for(const fp of [...queue]){
         const access=window.EZERO_FRIEND_ACCESS;
@@ -252,7 +291,7 @@ function startRingtone(){
     }finally{trustDrainPending=false;}
   }
   async function openConsentedInbox(){
-    if(!hasReceiveConsent()||!contacts().length||document.hidden)return;
+    if(!hasReceiveConsent()||(!contacts().length&&!readPendingRevocations().length)||document.hidden)return;
     if(!active){
       try{await api.openOwnerInbox();}
       catch(error){
@@ -292,6 +331,22 @@ function startRingtone(){
     try{localStorage.setItem(RECEIVE_CONSENT_KEY,"1");}
     catch(_){status("offline",true);}
   }
+  document.addEventListener("ezero:friend-access-updated",event=>{
+    const packet=event.detail||{},fp=packet.fp;
+    if(!FP.test(fp||""))return;
+    if(packet.action==="blocked"||packet.action==="removed"){
+      if(activeIncomingFp===fp){
+        stopRingtone();
+        document.getElementById("ezeroAutoDecline")?.click();
+        activeIncomingFp=null;
+      }
+      queueServerRevocation(fp);
+      paint();
+    }else if(packet.action==="unblocked"){
+      paint();
+      queueSavedFriendTrust(fp);
+    }
+  });
   api.on("inbox-online",()=>{
     active=true;
     status("ownerOn");
@@ -306,6 +361,7 @@ function startRingtone(){
     // Never ring or acknowledge an unseen/hidden or unrecognized invitation.
     if(document.hidden||!active||!packet||
        !contacts().some(x=>x.fp===packet.from)||
+       window.EZERO_FRIEND_ACCESS?.isBlocked?.(packet.from)!==false||
        !api.safeInvite(packet.invite,packet.kind))return;
     document.dispatchEvent(new CustomEvent("ezero:expected-peer-fingerprint",{
       detail:{fingerprint:packet.from}
@@ -317,12 +373,13 @@ function startRingtone(){
     }
     const prompt=document.getElementById("ezeroAutoIncoming");
     if(!prompt||prompt.hidden){status("failed",true);return;}
+    activeIncomingFp=packet.from;
     startRingtone();
     try{api.confirmIncomingVisible(packet.from,packet.callId);}
-    catch(_){stopRingtone();status("failed",true);}
+    catch(_){stopRingtone();activeIncomingFp=null;status("failed",true);}
   });
   async function restoreConsentedInbox(){
-    if(!hasReceiveConsent()||!contacts().length||document.hidden||active)return;
+    if(!hasReceiveConsent()||(!contacts().length&&!readPendingRevocations().length)||document.hidden||active)return;
     await openConsentedInbox();
   }
   status("idle");paint();  api.on("outgoing-delivered",()=>{
@@ -337,7 +394,7 @@ function startRingtone(){
     const node=document.getElementById("ezeroTrustedStatus");
     if(node&&safe)node.textContent += " ["+safe+"]";
   });
-  api.on("offline",()=>{active=false;stopRingtone();status("offline",true);});
+  api.on("offline",()=>{active=false;activeIncomingFp=null;stopRingtone();status("offline",true);});
   document.addEventListener("ezero:auto-invite-ready",async e=>{
     if(!pending)return;
     const {fp,kind}=pending;clearPending();

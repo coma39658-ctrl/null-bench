@@ -2,7 +2,7 @@
 /* Static guard: PR261 page must use only its own isolated Trusted Inbox Worker. */
 const fs=require("node:fs");
 const assert=require("node:assert/strict");
-const origin="https://ezero-saved-friend-inbox-pr261-staging.onrender.com";
+const origin="https://ezero-connect-clean-preview-20261120.onrender.com";
 const endpoint="wss://ezero-trusted-inbox-pr261-staging-20261129.coma39658.workers.dev";
 const worker=fs.readFileSync("signaling/cloudflare/src/trusted_inbox_pr261_staging_v1.js","utf8");
 const config=JSON.parse(fs.readFileSync("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc","utf8"));
@@ -12,9 +12,13 @@ assert.equal(config.name,"ezero-trusted-inbox-pr261-staging-20261129");
 assert.equal(config.main,"src/trusted_inbox_pr261_staging_v1.js");
 assert.equal(config.durable_objects.bindings[0].name,"TRUSTED_INBOXES");
 assert.equal(config.durable_objects.bindings[0].class_name,"TrustedInbox");
-assert.ok(worker.includes('"'+origin+'"'));
+assert.ok(config.vars.PUBLIC_ORIGIN===origin);
+assert.ok(!worker.includes("ALLOWED_ORIGINS"));
+assert.ok(worker.includes("originAllowed(origin,env?.PUBLIC_ORIGIN)"));
+assert.ok(worker.includes("originAllowed(origin,this.allowedOrigin)"));
+assert.ok(worker.includes("validInvite(msg.invite,msg.kind,a.origin,this.allowedOrigin)"));
 assert.ok(!worker.includes('"https://ezero-save-friend-pr156-preview-v2.onrender.com"'));
-assert.ok(worker.includes("originAllowed(origin)"));
+assert.ok(worker.includes("originAllowed(origin,expectedOrigin)"));
 assert.ok(worker.includes("crypto.subtle.verify"));
 assert.ok(worker.includes('previous.close(4001,"owner-replaced")'),"A verified reconnect must replace an older owner socket");
 assert.ok(!/return ws\.close\(1008,"owner-busy"\)/.test(worker),"Do not reject the same authenticated owner as busy");
