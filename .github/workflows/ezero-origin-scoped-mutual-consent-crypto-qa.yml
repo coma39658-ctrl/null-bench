@@ -1,0 +1,26 @@
+name: E-ZERO Origin-Scoped Mutual Consent Crypto QA
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "tests/test_ezero_origin_scoped_mutual_consent_crypto_v1.test.cjs"
+      - "docs/EZERO_ORIGIN_SCOPED_MUTUAL_CONSENT_*.md"
+      - ".github/workflows/ezero-origin-scoped-mutual-consent-crypto-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  origin-consent-crypto:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout isolated staging branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run deterministic crypto and Origin contract tests
+        run: node --test tests/test_ezero_origin_scoped_mutual_consent_crypto_v1.test.cjs
