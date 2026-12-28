@@ -27,6 +27,7 @@ test("verified friend save automatically opens inbox and persists per-friend tru
   assert.match(controls,/localStorage\.setItem\(RECEIVE_CONSENT_KEY,"1"\)/);
   assert.match(controls,/await api\.openOwnerInbox\(\)/);
   assert.match(controls,/await api\.setFriendTrust\(fp,true\)/);
+  assert.match(controls,/queueExistingSavedFriends\(\);\\s*void restoreConsentedInbox\(\)/);
   const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
   assert.match(inbox,/if\(packet\.trusted===allowed\)finish\(null,true\)/);
 });
@@ -38,4 +39,16 @@ test("incoming trusted call uses the existing single Accept/Reject prompt",()=>{
   assert.match(controls,/EZERO_AUTO_CALL\?\.openInvite\(packet\.invite\)/);
   assert.match(controls,/api\.confirmIncomingVisible\(packet\.from,packet\.callId\)/);
   assert.doesNotMatch(controls,/function paintIncoming|const enable=button|ezeroTrustedEnable/);
+});
+
+test("existing saved, unblocked friends are queued for automatic inbox trust",()=>{
+  const controls=read("js/ezero_trusted_friends_controls_candidate_v0_1.js");
+  assert.match(controls,/function queueExistingSavedFriends\(\)/);
+  assert.match(controls,/const existing=contacts\(\)/);
+  assert.match(controls,/for\(const item of existing\)if\(!queue\.includes\(item\.fp\)\)queue\.push\(item\.fp\)/);
+});
+test("automatic inbox remains bound to its dedicated staging Origin",()=>{
+  const config=read("signaling/cloudflare/wrangler.trusted-pr261-staging-20261129.jsonc");
+  assert.match(config,/"PUBLIC_ORIGIN": "https:\/\/ezero-saved-friend-inbox-pr261-staging\.onrender\.com"/);
+  assert.doesNotMatch(config,/ezero-connect-clean-preview-20261120\.onrender\.com/);
 });
