@@ -54,35 +54,13 @@
   };
   const t=k=>(dict[document.documentElement.lang]||dict.ur)[k]||k;
   const saveWords={
-    ur:{label:"👤 پہلی کامیاب کال کے بعد دوست کا نام محفوظ کریں",button:"✓ اس دوست کو محفوظ کریں",
-      placeholder:"دوست کا نام",help:"صرف حقیقی کنکشن اور آپ کی منظوری کے بعد نام، کال میں تصدیق شدہ ڈیجیٹل فنگرپرنٹ اور آپ کے فون کی غیر قابلِ برآمد نجی کلید اسی براؤزر میں محفوظ ہوں گے۔ انسانی شناخت کی ضمانت نہیں۔",
-      idle:"پہلے QR سے حقیقی کال کریں، پھر دوست محفوظ کریں۔ تجرباتی دوبارہ کال کے لیے کھلے صفحے میں «کال وصول کرنا فعال کریں» دبائیں۔",
-      saved:"✓ دوست اور اس فون کی شناخت محفوظ ہیں۔ تجرباتی دوبارہ کال کے لیے دونوں فونوں پر «کال وصول کرنا فعال کریں» اور دوست کی اجازت دیں۔",
-      error:"دوست محفوظ نہیں ہوسکا؛ اس براؤزر میں محفوظ شناخت کی اجازت/اسٹوریج چیک کریں۔",
-      disconnected:"دوست محفوظ کرنے کے لیے حقیقی فعال WebRTC کال ضروری ہے۔",
-      needName:"دوست کا نام درج کریں۔",full:"50 دوست محفوظ ہیں؛ پہلے کوئی نام ہٹائیں۔",
-      remove:"حذف",confirmRemove:"کیا یہ دوست اسی فون سے ہٹانا چاہتے ہیں؟",block:"بلاک",unblock:"ان بلاک",blocked:"بلاک",accessUnavailable:"حفاظتی فہرست دستیاب نہیں",confirmBlock:"اس دوست کو بلاک کریں؟",confirmUnblock:"اس دوست کو ان بلاک کریں؟"},
-    en:{label:"👤 Save a friend after a successful call",button:"✓ Save this friend",placeholder:"Friend name",
-      help:"Only after a real call and your consent, a nickname, call-verified fingerprint and a non-extractable private device key are saved locally in this browser. No real-world identity guarantee.",
-      idle:"First make a successful signed QR call and save your friend. For experimental redial, enable incoming calls while both browser pages stay open.",
-      saved:"✓ Friend and device identity saved. For experimental no-QR redial, both phones must enable incoming calls and allow this friend.",
-      error:"Could not save. Check this browser's local storage permissions.",
-      disconnected:"A genuinely connected WebRTC call is needed to save this friend.",
-      needName:"Enter a friend name.",full:"50 friends saved; remove an old one first.",
-      remove:"Delete",confirmRemove:"Remove this friend from this phone?",block:"Block",unblock:"Unblock",blocked:"Blocked",accessUnavailable:"Blocklist unavailable",confirmBlock:"Block this friend on this phone?",confirmUnblock:"Unblock this friend on this phone?"},
-    ar:{label:"👤 احفظ صديقاً بعد مكالمة ناجحة",button:"✓ حفظ هذا الصديق",placeholder:"اسم الصديق",
-      help:"فقط بعد الاتصال الحقيقي وبموافقتك، يُحفظ الاسم وبصمة المكالمة ومفتاح الجهاز الخاص غير القابل للتصدير محلياً في هذا المتصفح. لا ضمان للهوية الواقعية.",
-      idle:"أجرِ أولاً مكالمة QR ناجحة واحفظ الصديق. لإعادة الاتصال التجريبية فعّل استقبال المكالمات والصفحتان مفتوحتان.",
-      saved:"✓ حُفظ الصديق وهوية الجهاز. لإعادة الاتصال التجريبية فعّل استقبال المكالمات وامنح الصديق الإذن على الجهازين.",
-      error:"تعذّر الحفظ؛ تحقق من أذونات التخزين المحلي.",
-      disconnected:"يلزم اتصال WebRTC حقيقي لحفظ هذا الصديق.",
-      needName:"أدخل اسم الصديق.",full:"تم حفظ 50 صديقاً؛ احذف أحدهم أولاً.",
-      remove:"حذف",confirmRemove:"هل تريد إزالة هذا الصديق من هذا الهاتف؟",block:"حظر",unblock:"إلغاء الحظر",blocked:"محظور",accessUnavailable:"قائمة الحظر غير متاحة",confirmBlock:"حظر هذا الصديق على هذا الهاتف؟",confirmUnblock:"إلغاء حظر هذا الصديق على هذا الهاتف؟"}
+    ur:{remove:"حذف",confirmRemove:"کیا یہ دوست اسی فون سے ہٹانا چاہتے ہیں؟",block:"بلاک",unblock:"ان بلاک",blocked:"بلاک",accessUnavailable:"حفاظتی فہرست دستیاب نہیں",confirmBlock:"اس دوست کو بلاک کریں؟",confirmUnblock:"اس دوست کو ان بلاک کریں؟"},
+    en:{remove:"Delete",confirmRemove:"Remove this friend from this phone?",block:"Block",unblock:"Unblock",blocked:"Blocked",accessUnavailable:"Blocklist unavailable",confirmBlock:"Block this friend on this phone?",confirmUnblock:"Unblock this friend on this phone?"},
+    ar:{remove:"حذف",confirmRemove:"هل تريد إزالة هذا الصديق من هذا الهاتف؟",block:"حظر",unblock:"إلغاء الحظر",blocked:"محظور",accessUnavailable:"قائمة الحظر غير متاحة",confirmBlock:"حظر هذا الصديق على هذا الهاتف؟",confirmUnblock:"إلغاء حظر هذا الصديق على هذا الهاتف؟"}
   };
   const sw=k=>(saveWords[document.documentElement.lang]||saveWords.ur)[k];
   const el=(tag,cls,txt)=>{const n=document.createElement(tag);
     if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n;};
-  let friendStoreProblem=false;
   function readFriendRecords(){
     let raw;
     try{raw=localStorage.getItem(CONTACTS);}
@@ -102,12 +80,11 @@
       // verified metadata; only normalize the user-visible name.
       out.push({...v,fp:v.fp,name:nameOf(v.name)});
     }
-    friendStoreProblem=false;
     return out;
   }
   function friends(){
     try{return readFriendRecords().map(v=>({fp:v.fp,name:v.name}));}
-    catch(_){friendStoreProblem=true;saveNotice="error";return[];}
+    catch(_){actionNotice="accessUnavailable";return[];}
   }
   const consent=()=>{try{return localStorage.getItem(CONSENT)==="yes";}catch(_){return false;}};
   function decodeHistory(){
@@ -130,7 +107,7 @@
     }catch(_){return[];}
   }
   let records=decodeHistory(),active=null,intent=null,tab="friends",timer=null,note=null;
-  let savingFriend=false,saveNotice=null;
+  let actionNotice=null;
   function persist(){
     try{
       if(!consent())localStorage.removeItem(HISTORY);
@@ -158,19 +135,6 @@
     }else a.textContent=(Array.from(name||"E")[0]||"E").toLocaleUpperCase();
     a.setAttribute("aria-hidden","true");return a;
   }
-  function renderSavePanel(){
-    const panel=$("ezeroFriendSavePanel"),btn=$("ezeroSaveConnectedFriend");
-    if(!panel||!btn)return;
-    const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
-    const live=!!active&&transport?.connected()===true&&
-      transport.peerFingerprint()===active.fp;
-    // Keep the Save Friend control visible on the main page at all times.
-    // It remains disabled until a real, matching WebRTC peer is connected.
-    panel.hidden=false;
-    if(live&&!$("ezeroFriendSaveName").value.trim()&&
-       active.name!==t("unknown"))$("ezeroFriendSaveName").value=active.name;
-    btn.disabled=!live||savingFriend||!nameOf($("ezeroFriendSaveName").value);
-  }
   function card(name,small,tag,image){
     const article=el("article","ezero-person-card");
     article.append(avatar(name,image));
@@ -197,10 +161,10 @@
           const currentlyBlocked=access.isBlocked(x.fp)!==false;
           if(currentlyBlocked){
             if(!window.confirm(sw("confirmUnblock")))return;
-            if(access.unblock(x.fp)!==true||access.isBlocked(x.fp)!==false){saveNotice="error";render();return;}
+            if(access.unblock(x.fp)!==true||access.isBlocked(x.fp)!==false){actionNotice="error";render();return;}
           }else{
             if(!window.confirm(sw("confirmBlock")))return;
-            if(access.block(x.fp)!==true||access.isBlocked(x.fp)!==true){saveNotice="error";render();return;}
+            if(access.block(x.fp)!==true||access.isBlocked(x.fp)!==true){actionNotice="error";render();return;}
           }
           render();
         });
@@ -215,7 +179,7 @@
             const check=readFriendRecords();
             if(check.some(v=>v.fp===x.fp)||check.length!==next.length)
               throw Error("FRIEND_REMOVE_READBACK_FAILED");
-          }catch(_){saveNotice="error";render();return;}
+          }catch(_){actionNotice="error";render();return;}
           document.dispatchEvent(new CustomEvent("ezero:friend-local-removed",{
             detail:{fp:x.fp}
           }));
@@ -246,9 +210,8 @@
     $("ezeroPeopleSearch").hidden=tab==="missed";
     $("ezeroHistoryConsent").checked=consent();
     $("ezeroHistoryClear").disabled=!records.length;
-    $("ezeroPeopleStatus").textContent=t(note||(consent()?"historyOn":"historyOff"));
+    $("ezeroPeopleStatus").textContent=t(note||actionNotice||(consent()?"historyOn":"historyOff"));
     schedule();
-    renderSavePanel();
   }
   function connected(){
     if(active)return;
@@ -282,52 +245,8 @@
   function localize(){
     for(const n of document.querySelectorAll("[data-people]"))n.textContent=t(n.dataset.people);
     $("ezeroPeopleSearch").placeholder=t("searchLabel");
-    const panel=$("ezeroFriendSavePanel");
-    if(panel){
-      panel.querySelector('label[for="ezeroFriendSaveName"]').textContent=sw("label");
-      $("ezeroFriendSaveName").placeholder=sw("placeholder");
-      $("ezeroSaveConnectedFriend").textContent=sw("button");
-      $("ezeroFriendSaveHelp").textContent=sw("help");
-      $("ezeroFriendSaveStatus").textContent=sw(saveNotice||"idle");
-    }
     render();
   }
-  $("ezeroFriendSaveName")?.addEventListener("input",renderSavePanel);
-  $("ezeroSaveConnectedFriend")?.addEventListener("click",async()=>{
-    if(savingFriend)return;
-    const transport=window.EZERO_PEER_PROFILE_TRANSPORT;
-    const fp=active?.fp;
-    if(!validFP(fp)||!transport?.connected()||transport.peerFingerprint()!==fp){
-      saveNotice="disconnected";localize();return;
-    }
-    const name=nameOf($("ezeroFriendSaveName").value);
-    if(!name){saveNotice="needName";localize();return;}
-    let items;
-    try{items=readFriendRecords();}
-    catch(_){saveNotice="error";localize();return;}
-    const existing=items.find(x=>x.fp===fp);
-    if(!existing&&items.length>=50){saveNotice="full";localize();return;}
-    savingFriend=true;renderSavePanel();
-    try{
-      // The actual click is consent to persist this device's private CryptoKey.
-      const durable=await window.EZERO_DEVICE_IDENTITY_CONTROL?.saveAfterConsent();
-      if(durable!==true)throw Error("DEVICE_KEY_NOT_SAVED");
-      if(!transport.connected()||transport.peerFingerprint()!==fp)
-        throw Error("CALL_ENDED_BEFORE_SAVE");
-      const updated={...(existing||{}),fp,name};
-      const next=items.filter(x=>x.fp!==fp);
-      next.unshift(updated);
-      localStorage.setItem(CONTACTS,JSON.stringify(next));
-      const check=readFriendRecords();
-      const saved=check.find(x=>x.fp===fp);
-      if(!saved||JSON.stringify(saved)!==JSON.stringify(updated))
-        throw Error("FRIEND_SAVE_READBACK_FAILED");
-      active.name=name;
-      saveNotice="saved";
-      document.dispatchEvent(new CustomEvent("ezero:friend-local-saved",{detail:{fp}}));
-    }catch(_){saveNotice="error";}
-    finally{savingFriend=false;localize();}
-  });
   $("ezeroHistoryConsent").addEventListener("change",()=>{
     try{
       if($("ezeroHistoryConsent").checked)localStorage.setItem(CONSENT,"yes");
