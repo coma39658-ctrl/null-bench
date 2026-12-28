@@ -144,6 +144,25 @@ test("Registry rejects a statement bound to a different origin", async () => {
   assert.equal(f.storage.value.legacyBinding, undefined);
 });
 
+test("Registry rejects two Legacy participants mapped to the same V2 identity", async () => {
+  const f = await fixture();
+  const shared = f.identities[0];
+  f.body.statement.participants[1].v2Fingerprint = shared.v2Fingerprint;
+  f.body.statement.participants[1].v2PublicKeySpki = shared.v2Spki;
+  const statementBytes = new TextEncoder().encode(canonical(f.body.statement));
+  const statementHash = hex(await subtle.digest("SHA-256", statementBytes));
+  for (let i = 0; i < f.body.proofs.length; i++) {
+    const identity = f.identities[i];
+    f.body.proofs[i].signerV2Fingerprint = shared.v2Fingerprint;
+    f.body.proofs[i].statementHash = statementHash;
+    f.body.proofs[i].legacySignature = await sign(identity.legacyPair, f.body.statement);
+    f.body.proofs[i].v2Signature = await sign(shared.v2Pair, f.body.statement);
+  }
+  const response = await f.send(f.body);
+  assert.equal(response.status, 400);
+  assert.equal(f.storage.value.legacyBinding, undefined);
+});
+
 
 async function sendPublic(f, payload, origin = f.body.statement.origin, method = "POST", path = "/v1/relationships/cross-certify") {
   const headers = { "Content-Type": "application/json" };
@@ -248,6 +267,21 @@ test("Exact revocation retry is idempotent and retains the same tombstone", asyn
   const second = await f.sendPath(revoke, "/cross-certify/revoke");
   assert.equal(second.status, 200);
   assert.equal((await second.json()).idempotent, true);
+  assert.deepEqual(f.storage.value.legacyBinding, tombstone);
+});
+
+test("Replaying the original cross-certification after revocation reports REVOKED, never ACTIVE", async () => {
+  const f = await fixture();
+  await activateBinding(f);
+  const revoke = await makeRevocation(f, 0);
+  const revoked = await f.sendPath(revoke, "/cross-certify/revoke");
+  assert.equal(revoked.status, 200);
+  const tombstone = structuredClone(f.storage.value.legacyBinding);
+  const replay = await f.send(f.body);
+  assert.equal(replay.status, 200);
+  const result = await replay.json();
+  assert.equal(result.status, "REVOKED");
+  assert.equal(result.idempotent, true);
   assert.deepEqual(f.storage.value.legacyBinding, tombstone);
 });
 
