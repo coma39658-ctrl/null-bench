@@ -17,7 +17,7 @@ class Storage {
   async setAlarm(v){this.alarmAt=Number(v instanceof Date?v.getTime():v);}
   async deleteAlarm(){this.alarmAt=null;}
 }
-async function fixture({ttl=25_000}={}){
+async function fixture({ttl=25_000,expectedCreateStatus=201}={}){
   const pair=await crypto.subtle.generateKey({name:"ECDSA",namedCurve:"P-256"},true,["sign","verify"]);
   const spki=new Uint8Array(await crypto.subtle.exportKey("spki",pair.publicKey));
   const fp=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",spki)),b=>b.toString(16).padStart(2,"0").toUpperCase()).join(":");
@@ -32,7 +32,7 @@ async function fixture({ttl=25_000}={}){
     method:"POST",headers:{"Content-Type":"application/json","X-EZERO-Queue-Internal":"queue-secret-value-with-at-least-32-characters"},
     body:JSON.stringify(record)
   }));
-  assert.equal(create.status,201);
+  assert.equal(create.status,expectedCreateStatus);
   return {queue,ctx,pair,installationId,callId,fp,record,expiresAt,now};
 }
 async function sign(pair,payload){
@@ -47,7 +47,7 @@ async function challenge(f,path="/v1/challenge"){
   assert.equal(response.status,200);
   return response.json();
 }
-test("claim requires a one-use server challenge and installation-key signature",async()=>{
+test("120-second pending window is accepted and anything longer is rejected",async()=>{\n  const accepted=await fixture({ttl:120_000});\n  assert.equal(accepted.ctx.storage.alarmAt,accepted.expiresAt);\n  const rejected=await fixture({ttl:120_001,expectedCreateStatus:400});\n  assert.equal(await rejected.ctx.storage.get("pending"),undefined);\n});\ntest("claim requires a one-use server challenge and installation-key signature",async()=>{
   const f=await fixture(), ch=await challenge(f);
   const proof={protocol:"E-ZERO-OFFLINE-CALL-CLAIM-1",method:"POST",path:"/v1/claim",
     callId:f.callId,installationId:f.installationId,
