@@ -341,6 +341,7 @@ export class EzeroLegacyFriendPair {
           actorLegacyFingerprint: s.actorLegacyFingerprint,
           targetLegacyFingerprint: s.targetLegacyFingerprint,
           actorV2Fingerprint: s.actorV2Fingerprint,
+          legacyBindingStatementHash: s.legacyBindingStatementHash,
           blocked: s.blocked, sequence: s.sequence, statementHash,
           signature: body.signature, publicKeySpki: body.publicKeySpki,
           relationshipId: s.relationshipId, updatedAt: Date.now()
@@ -573,6 +574,11 @@ export class EzeroFriendshipRelationship {
           const callerAccess = accessStates[body.callerLegacyFingerprint];
           const recipientAccess = accessStates[body.recipientLegacyFingerprint];
           if (!callerAccess || !recipientAccess ||
+              body.relationshipId !== record.relationshipId ||
+              callerAccess.relationshipId !== record.relationshipId ||
+              recipientAccess.relationshipId !== record.relationshipId ||
+              callerAccess.legacyBindingStatementHash !== binding.statementHash ||
+              recipientAccess.legacyBindingStatementHash !== binding.statementHash ||
               callerAccess.targetLegacyFingerprint !== body.recipientLegacyFingerprint ||
               recipientAccess.targetLegacyFingerprint !== body.callerLegacyFingerprint ||
               callerAccess.actorV2Fingerprint !== callerMap.v2Fingerprint ||
