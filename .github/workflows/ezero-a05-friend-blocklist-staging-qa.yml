@@ -1,7 +1,7 @@
 name: E-ZERO a05 Friend Blocklist Staging QA
 on:
   pull_request:
-    branches: [ezero-a05-blocklist-failclosed-staging-20261228]
+    branches: [ezero-recovery-a05c500-20261218]
     paths: ["ezero_trusted_friends_staging_20261106.html","js/ezero_friend_blocklist_v0_1.js","js/ezero_saved_friend_stage_people_v0_1.js","js/ezero_profile_first_verified_friends_v0_1.js","js/ezero_trusted_friend_foreground_client_candidate_v0_1.js","js/ezero_saved_friend_stage_engine_v0_1.js","tests/test_ezero_a05_friend_blocklist_fail_closed_20261228.cjs",".github/workflows/ezero-a05-friend-blocklist-staging-qa.yml"]
   push:
     branches: [ezero-a05-blocklist-failclosed-staging-20261228]
