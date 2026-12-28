@@ -1,0 +1,72 @@
+# E-ZERO Android Answer-to-a05 WebRTC Handoff Contract V1
+
+Status: **DRAFT DESIGN / SOURCE-LEVEL CONTRACT ONLY. Not implemented, not deployed, and not phone-verified.**
+
+## Scope
+
+Connect the existing Android locked-screen Answer action to the existing a05 saved-friend WebRTC page. This contract does not create a new signaling protocol, WebRTC engine, QR flow, identity store, or trust model.
+
+Preserve the a05 baseline and foreground calling behavior. No STUN/TURN changes, no broad CORS changes, no production deployment, and no changes to the existing a05 page until this contract and its tests are reviewed.
+
+## Verified current source facts
+
+- Android `CallActionReceiver` obtains a one-use invite from `AndroidCallQueueClientV1.actOnIncomingCall(..., accept=true)`.
+- It currently writes the returned invite into `SharedPreferences` under `claimed_invite_<callId>`, then starts `MainActivity` with the invite as an extra.
+- `MainActivity.showPendingCall()` currently reports that WebRTC handoff is not enabled. It does not call the browser media API.
+- The existing a05 browser API documented by the current staging design is `window.EZERO_AUTO_CALL.openInvite(link)`, followed by the existing user-consented `.accept()` path. The a05 media engine remains authoritative for saved-friend identity, block state, signed call challenge, and media permissions.
+- The Android wake verifier uses `BuildConfig.CALL_WAKE_PUBLIC_KEY_SPKI_BASE64`; an empty pin must fail closed.
+- The Android call gateway endpoint is independently configured. Firebase client configuration alone does not configure the gateway or wake-signing public key.
+
+## Required end-to-end flow
+
+1. **Wake verification:** FCM is data-only. Verify the signed wake against the independently reviewed staging public-key pin, validate the exact schema, mode, nonce, call ID, and expiry (maximum 120 seconds). Missing/invalid key, signature, or fields means no actionable call.
+2. **Visible controls before sound:** Post the incoming CallStyle notification with Answer/Reject controls. Start native ringtone only after the notification is successfully posted. If actionable controls cannot be posted, do not play an audio-only ringtone.
+3. **Answer action:** Re-check the wake signature and expiry at the action boundary. Submit the authenticated one-use claim to the private queue. Require the server-confirmed `CLAIMED` result and matching call ID.
+4. **Transient handoff:** Do not write the claimed invite, room capability, guest token, or reusable invite URL to SharedPreferences, files, logs, analytics, clipboard, or notification extras. Keep it only in the immediate in-process handoff/Intent data required to open the exact a05 HTTPS page. Never place it in FCM.
+5. **Exact a05 destination:** Accept only the explicitly configured staging origin and exact existing a05 page path. Reject any other scheme, host, port, path, user-info, redirect, or unexpected URL form. Do not reconstruct or rewrite the signed invitation. Do not broaden CORS.
+6. **Existing browser API:** Open the original short-lived invite through the system browser using the exact validated HTTPS invitation URL. The a05 page must validate the invitation and call `EZERO_AUTO_CALL.openInvite(link)`. No WebView JavaScript bridge and no second peer engine.
+7. **User consent:** Opening the invite is not permission to activate microphone/camera. The existing a05 UI must obtain the user's explicit consent and invoke its existing `.accept()` path only after that action and required Android media permissions. Do not auto-accept merely because Android Answer was tapped.
+8. **Terminal states:** Reject, caller cancel, claim failure, expired invite, or expiry must stop ringtone and invalidate/consume the one-use claim. A failed handoff must show a truthful failure state; never display “connected” without the existing WebRTC engine confirming it.
+9. **Replay and cleanup:** A claim can be consumed once only. Repeated Answer intents, duplicate FCM messages, process recreation, and stale intents must not reopen or reuse the invite. Clear transient data after browser handoff or failure.
+10. **Offline recipient:** Offline missed-call delivery remains a separate authenticated sync path. Do not treat a queued record or FCM provider acceptance as proof of device delivery or ringing.
+
+## Security constraints
+
+- FCM contains only the signed opaque wake fields: `wake_v`, `call_id`, `mode`, `expires_at`, `nonce`, `server_sig`.
+- Never put room ID, guest token, SDP, ICE, caller-signed invite, FCM token, private key, or reusable invite URL in FCM.
+- Do not persist the claimed invite in Android preferences. The current `claimed_invite_<callId>` persistence must be removed before integration.
+- Do not trust caller-supplied relationship IDs or installation IDs.
+- Do not accept arbitrary external URLs or redirect destinations from the queue response.
+- The browser saved-friend engine remains responsible for verifying the existing signed invitation, peer identity, block state, and media consent.
+- Do not export, replace, or merge Android Keystore or browser IndexedDB identity keys.
+
+## Required tests before implementation can be considered
+
+### Android unit / instrumentation tests
+- Missing or malformed wake signature fails closed.
+- Wrong call ID, modified mode, modified expiry, expired wake, and expiry beyond 120 seconds are rejected.
+- Answer requires a confirmed one-use claim matching the wake call ID.
+- Reject never opens the browser.
+- Duplicate Answer and stale intents cannot claim or open twice.
+- Claimed invite is not written to SharedPreferences, files, logs, analytics, or clipboard.
+- Queue response with wrong scheme, host, port, path, user-info, redirect, or malformed invite is rejected.
+- Valid invite opens only the exact staging a05 page.
+- Caller cancel and expiry stop ringtone and prevent subsequent handoff.
+- Missing gateway endpoint or missing pinned public key fails closed.
+
+### Browser contract tests
+- Exact valid staging invite is accepted by `EZERO_AUTO_CALL.openInvite(link)`.
+- Wrong origin/path, malformed fragment, wrong mode, expired invite, and replay are rejected.
+- `.accept()` is not invoked until explicit user consent and required media permission.
+- Existing saved-friend identity, block, signed challenge, and WebRTC checks remain in the path.
+- No new peer connection/signaling implementation is introduced.
+
+### End-to-end evidence gates
+- CI/source tests are not evidence of FCM delivery, Android lock-screen display, audible ringtone, or WebRTC.
+- A staging build must use the exact `com.ezero.connect` package and independently verified public-key pin.
+- Two physical Android devices must verify screen-off/locked incoming ring, native selected ringtone through speaker, Answer, Reject, caller cancel, expiry, and clear two-way WebRTC audio.
+- Record each result separately as source, CI, Worker, Render, or physical-device evidence. Do not report PASS until the corresponding layer is actually observed.
+
+## Implementation boundary
+
+This document is an acceptance contract only. It does not change Kotlin, Gradle, Firebase, Worker routes, secrets, Render, Cloudflare, a05 HTML, QR, STUN, or production settings. Implementation requires a separate reviewed change after the contract is approved.
