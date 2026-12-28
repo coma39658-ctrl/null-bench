@@ -27,7 +27,8 @@ test("verified friend save automatically opens inbox and persists per-friend tru
   assert.match(controls,/localStorage\.setItem\(RECEIVE_CONSENT_KEY,"1"\)/);
   assert.match(controls,/await api\.openOwnerInbox\(\)/);
   assert.match(controls,/await api\.setFriendTrust\(fp,true\)/);
-  assert.match(controls,/api\.on\("trust-updated"/);
+  const inbox=read("js/ezero_trusted_friend_foreground_client_candidate_v0_1.js");
+  assert.match(inbox,/if\(packet\.trusted===allowed\)finish\(null,true\)/);
 });
 test("incoming trusted call uses the existing single Accept/Reject prompt",()=>{
   const html=read("ezero_trusted_friends_staging_20261106.html");
