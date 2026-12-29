@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { env } from "cloudflare:workers";
 import { evictDurableObject, runInDurableObject } from "cloudflare:test";
+
+afterEach(() => { vi.useRealTimers(); });
 
 const ORIGIN = "https://g9-harness.example";
 const QUEUE_SECRET = "TEST_ONLY_NOT_A_REAL_SECRET_0123456789";
@@ -538,5 +540,68 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
     expect(result.outcomes.every(x => x === "NEW")).toBe(true);
     expect(result.replay).toBe("REPLAY");
     expect(result.size).toBe(512);
+  });
+});
+
+
+describe("G9 — exact 30-second TTL boundaries under Cloudflare DO fake clock", () => {
+  const fixedEpochMs = Date.UTC(2035, 0, 2, 3, 4, 5, 678);
+
+  it("Registry accepts a 29,999ms signed invite", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f, { issuedAt: fixedEpochMs, ttl: 29_999 });
+    const response = await authorize(f.stub, invite.body);
+    expect(response.status).toBe(200);
+    expect((await response.json()).authorized).toBe(true);
+  });
+
+  it("Registry accepts a 30,000ms signed invite at the inclusive maximum", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f, { issuedAt: fixedEpochMs, ttl: 30_000 });
+    const response = await authorize(f.stub, invite.body);
+    expect(response.status).toBe(200);
+    expect((await response.json()).authorized).toBe(true);
+  });
+
+  it("Registry rejects a 30,001ms signed invite", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f, { issuedAt: fixedEpochMs, ttl: 30_001 });
+    const response = await authorize(f.stub, invite.body);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe("CALL_AUTH_REQUEST_INVALID");
+  });
+
+  it("Queue accepts a 29,999ms pending-call expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await queueFixture();
+    const body = await queueRecord(f, { expiresAt: fixedEpochMs + 29_999 });
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(201);
+  });
+
+  it("Queue accepts a 30,000ms pending-call expiry at the inclusive maximum", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await queueFixture();
+    const body = await queueRecord(f, { expiresAt: fixedEpochMs + 30_000 });
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(201);
+  });
+
+  it("Queue rejects a 30,001ms pending-call expiry", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(fixedEpochMs);
+    const f = await queueFixture();
+    const body = await queueRecord(f, { expiresAt: fixedEpochMs + 30_001 });
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe("QUEUE_CREATE_INVALID");
   });
 });
