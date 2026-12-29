@@ -19,18 +19,22 @@ Direct development dependencies are exact-version pinned in `package.json`. A co
 - `remoteBindings: false`; no remote Cloudflare bindings are requested.
 - No service bindings, FCM credentials, production secrets, public routes, or deployment steps.
 - The internal queue secret is a public test sentinel, not a credential.
-- Both DO classes are imported unchanged from their production source modules.
+- Both DO classes are imported unchanged from their production source modules; the Registry source on this branch contains the isolated replay-ledger candidate implementation.
 - The harness seeds synthetic ACTIVE relationship state directly into isolated local DO storage; no production relationship is read or written.
 - No a05 HTML/JavaScript, Android, QR, WebRTC, STUN, Render, CORS, PUBLIC_ORIGIN, or production Worker configuration is changed.
 
-## Test coverage and evidence boundary
+## Current test coverage and findings
 
-The existing Queue tests exercise the actual Queue Durable Object class, local DO storage, alarm handler, eviction/reconstruction and concurrent claims.
+The Registry candidate now uses paired keyed per-call/per-nonce replay fences, transactionally migrates the legacy `usedCalls` array, retains the legacy key, fails closed on malformed migration data, and cleans only expired matching pairs through the Durable Object alarm.
 
-The G9 suite exercises the actual Friendship Relationship DO authorization logic and Queue DO creation logic with synthetic P-256 identities. It checks exact Registry retries, changed-payload replay rejection, current 30-second limits, duplicate Queue create behavior, and high-volume replay-ledger eviction characterization.
+Local Cloudflare Vitest/workerd tests verify:
+- 512 unexpired Registry calls retain all 512 call and nonce fences; replay of the first remains idempotent.
+- Legacy migration, malformed legacy fail-closed, concurrent exact retries, and expiry cleanup.
+- Existing Queue tests exercise the actual Queue Durable Object class, local DO storage, alarm handler, eviction/reconstruction and concurrent claims.
+- Queue still reproduces the 256-entry unexpired replay-fence eviction defect.
+- Queue exact create retry currently returns `RECIPIENT_BUSY`, not idempotent success.
+- Queue still rejects a 120-second invite; Registry TTL remains 30 seconds in this branch.
 
-Two characterization tests intentionally demonstrate known defects: the current 256-entry Registry/Queue replay lists can evict an unexpired replay fence. A passing characterization test means the defect was reproduced, not that replay protection is secure. The exact-retry Queue create currently returns a conflict rather than an idempotent success.
+The Registry code change is only a test-branch candidate. It is not merged or deployed. These tests do not prove production Cloudflare deployment behavior, cross-Worker atomicity, Pair Coordinator/Block enforcement, FCM delivery, Android ringtone, locked-screen behavior, or physical-phone Audio/Video.
 
-These tests do not prove production Cloudflare deployment behavior, cross-Worker atomicity, Pair Coordinator/Block enforcement, FCM delivery, Android ringtone, locked-screen behavior, or physical-phone Audio/Video.
-
-The harness is based on the 30-second Registry and Queue source. It intentionally does not port PR #353's partial 120-second runtime changes. The 30s/120s mismatch remains an explicit failure condition.
+The harness does not port PR #353's partial 120-second runtime changes. The 30s/120s mismatch remains an explicit failure condition. A committed transitive lockfile is still required before any release gate.
