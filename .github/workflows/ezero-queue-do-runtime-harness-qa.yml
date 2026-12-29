@@ -1,4 +1,4 @@
-name: E-ZERO isolated Queue DO runtime harness QA
+name: E-ZERO isolated Queue DO runtime harness QA # isolated local test only
 
 on:
   pull_request:
