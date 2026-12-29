@@ -6,7 +6,10 @@ const ID_RE = /^[A-Za-z0-9_-]{32}$/;
 const RELATIONSHIP_RE = /^[a-f0-9]{64}$/;
 const MAX_BODY = 16 * 1024;
 const CALL_TTL_MS = 30_000;
-const MAX_USED_CALLS = 256;
+const LEGACY_USED_CALLS_KEY = "usedCalls";
+const REPLAY_MIGRATION_KEY = "usedCallsReplayMigrationV1";
+const REPLAY_CALL_PREFIX = "replay:call:v1:";
+const REPLAY_NONCE_PREFIX = "replay:nonce:v1:";
 
 function json(value, status = 200) {
   return new Response(JSON.stringify(value), {
@@ -135,6 +138,93 @@ function errorStatus(error) {
 
 export class EzeroFriendshipRelationship {
   constructor(ctx) { this.ctx = ctx; }
+
+  async migrateReplayLedger(now) {
+    return this.ctx.storage.transaction(async txn => {
+      const marker = await txn.get(REPLAY_MIGRATION_KEY);
+      if (marker !== undefined) {
+        if (!exactKeys(marker, ["version","migratedAt"]) || marker.version !== 1 ||
+            !Number.isSafeInteger(marker.migratedAt)) throw new Error("CALL_REPLAY_MIGRATION_CORRUPT");
+        return true;
+      }
+      const legacy = await txn.get(LEGACY_USED_CALLS_KEY);
+      if (legacy !== undefined && !Array.isArray(legacy)) throw new Error("CALL_REPLAY_LEGACY_CORRUPT");
+      const callIds = new Set();
+      const nonces = new Set();
+      const live = [];
+      for (const entry of legacy || []) {
+        if (!exactKeys(entry, ["callId","nonce","expiresAt","inviteDigest"]) ||
+            !ID_RE.test(entry.callId || "") || !ID_RE.test(entry.nonce || "") ||
+            !Number.isSafeInteger(entry.expiresAt) ||
+            !/^[a-f0-9]{64}$/.test(entry.inviteDigest || "") ||
+            callIds.has(entry.callId) || nonces.has(entry.nonce)) {
+          throw new Error("CALL_REPLAY_LEGACY_CORRUPT");
+        }
+        callIds.add(entry.callId);
+        nonces.add(entry.nonce);
+        if (entry.expiresAt > now) live.push(entry);
+      }
+      for (const entry of live) {
+        const callKey = REPLAY_CALL_PREFIX + entry.callId;
+        const nonceKey = REPLAY_NONCE_PREFIX + entry.nonce;
+        const callPrior = await txn.get(callKey);
+        const noncePrior = await txn.get(nonceKey);
+        if (callPrior !== undefined || noncePrior !== undefined) {
+          throw new Error("CALL_REPLAY_MIGRATION_CONFLICT");
+        }
+        const fence = {
+          callId: entry.callId,
+          nonce: entry.nonce,
+          expiresAt: entry.expiresAt,
+          inviteDigest: entry.inviteDigest
+        };
+        await txn.put(callKey, fence);
+        await txn.put(nonceKey, fence);
+      }
+      await txn.put(REPLAY_MIGRATION_KEY, { version: 1, migratedAt: now });
+      return true;
+    });
+  }
+
+  async scheduleReplayCleanup() {
+    const records = await this.ctx.storage.list({ prefix: REPLAY_CALL_PREFIX });
+    let earliest = Infinity;
+    for (const record of records.values()) {
+      if (Number.isSafeInteger(record?.expiresAt) && record.expiresAt < earliest) earliest = record.expiresAt;
+    }
+    if (earliest === Infinity) await this.ctx.storage.deleteAlarm();
+    else await this.ctx.storage.setAlarm(earliest);
+  }
+
+  async alarm() {
+    const now = Date.now();
+    await this.ctx.storage.transaction(async txn => {
+      const calls = await txn.list({ prefix: REPLAY_CALL_PREFIX });
+      for (const [key, record] of calls) {
+        if (!exactKeys(record, ["callId","nonce","expiresAt","inviteDigest"]) ||
+            !ID_RE.test(record.callId || "") || !ID_RE.test(record.nonce || "") ||
+            !Number.isSafeInteger(record.expiresAt) ||
+            !/^[a-f0-9]{64}$/.test(record.inviteDigest || "") ||
+            key !== REPLAY_CALL_PREFIX + record.callId) {
+          throw new Error("CALL_REPLAY_LEDGER_CORRUPT");
+        }
+        if (record.expiresAt <= now) {
+          const nonceKey = REPLAY_NONCE_PREFIX + record.nonce;
+          const nonceRecord = await txn.get(nonceKey);
+          if (!nonceRecord || nonceRecord.callId !== record.callId ||
+              nonceRecord.nonce !== record.nonce ||
+              nonceRecord.expiresAt !== record.expiresAt ||
+              nonceRecord.inviteDigest !== record.inviteDigest) {
+            throw new Error("CALL_REPLAY_LEDGER_CORRUPT");
+          }
+          await txn.delete(key);
+          await txn.delete(nonceKey);
+        }
+      }
+    });
+    await this.scheduleReplayCleanup();
+  }
+
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
@@ -253,21 +343,33 @@ export class EzeroFriendshipRelationship {
             decode(body.signedInvite.signature, 64), new TextEncoder().encode(canonical(invite)))) {
           return json({ error: "CALL_AUTH_SIGNATURE_INVALID" }, 400);
         }
-        const used = (await this.ctx.storage.get("usedCalls") || []).filter(x => x.expiresAt > now);
+        await this.migrateReplayLedger(now);
         const inviteDigest = await sha256Hex(new TextEncoder().encode(canonical(body.signedInvite)));
-        const prior = used.find(x => x.callId === body.callId || x.nonce === body.nonce);
-        if (prior) {
-          if (prior.callId === body.callId && prior.nonce === body.nonce &&
-              prior.inviteDigest === inviteDigest) {
-            // Permit an exact retry after a transient enrollment/queue dependency failure.
-            // The recipient Queue still enforces one-time creation and replay protection.
-            return json({ authorized: true, relationshipId: record.relationshipId, idempotent: true });
+        const fence = {
+          callId: body.callId,
+          nonce: body.nonce,
+          expiresAt: body.expiresAt,
+          inviteDigest
+        };
+        const decision = await this.ctx.storage.transaction(async txn => {
+          const callPrior = await txn.get(REPLAY_CALL_PREFIX + body.callId);
+          const noncePrior = await txn.get(REPLAY_NONCE_PREFIX + body.nonce);
+          if (callPrior !== undefined || noncePrior !== undefined) {
+            const matches = callPrior && noncePrior &&
+              callPrior.callId === fence.callId && callPrior.nonce === fence.nonce &&
+              callPrior.expiresAt === fence.expiresAt && callPrior.inviteDigest === fence.inviteDigest &&
+              noncePrior.callId === fence.callId && noncePrior.nonce === fence.nonce &&
+              noncePrior.expiresAt === fence.expiresAt && noncePrior.inviteDigest === fence.inviteDigest;
+            return matches ? "IDEMPOTENT" : "REPLAY";
           }
-          return json({ error: "CALL_REPLAY_REJECTED" }, 409);
-        }
-        used.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt, inviteDigest });
-        await this.ctx.storage.put("usedCalls", used.slice(-MAX_USED_CALLS));
-        return json({ authorized: true, relationshipId: record.relationshipId, idempotent: false });
+          await txn.put(REPLAY_CALL_PREFIX + body.callId, fence);
+          await txn.put(REPLAY_NONCE_PREFIX + body.nonce, fence);
+          return "NEW";
+        });
+        if (decision === "REPLAY") return json({ error: "CALL_REPLAY_REJECTED" }, 409);
+        await this.scheduleReplayCleanup();
+        // Exact retry is idempotent; replay fences are never silently capped or evicted.
+        return json({ authorized: true, relationshipId: record.relationshipId, idempotent: decision === "IDEMPOTENT" });
       } catch (error) {
         return json({ error: error?.message || "REGISTRY_FAILURE" }, errorStatus(error));
       }

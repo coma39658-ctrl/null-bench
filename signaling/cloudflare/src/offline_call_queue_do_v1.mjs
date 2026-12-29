@@ -3,7 +3,12 @@ const FINGERPRINT = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 const MAX_INVITE_BYTES = 12 * 1024;
 const MAX_PENDING_MS = 30_000;
-const MAX_REPLAY = 256;
+const MAX_LIVE_REPLAY_RECORDS = 4096;
+const CREATE_CALL_PREFIX = "create:call:v1:";
+const CREATE_NONCE_PREFIX = "create:nonce:v1:";
+const DEVICE_PROOF_PREFIX = "device-proof:nonce:v1:";
+const CREATE_MIGRATION_KEY = "createdCallsReplayMigrationV1";
+const DEVICE_PROOF_MIGRATION_KEY = "deviceProofReplayMigrationV1";
 const MISSED_CALL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MISSED_CALLS = 100;
 
@@ -82,6 +87,64 @@ function statusFor(error) {
  */
 export class EzeroOfflineCallQueue {
   constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; }
+  async migrateReplayLedgers(now) {
+    return this.ctx.storage.transaction(async txn => {
+      const createMarker = await txn.get(CREATE_MIGRATION_KEY);
+      if (createMarker === undefined) {
+        const legacy = await txn.get("createdCalls");
+        if (legacy !== undefined && !Array.isArray(legacy)) throw new Error("QUEUE_CREATE_REPLAY_LEGACY_CORRUPT");
+        const calls = new Set(), nonces = new Set(), live = [];
+        for (const item of legacy || []) {
+          if (!exactKeys(item, ["callId","nonce","expiresAt"]) || !CALL_ID.test(item.callId || "") || !NONCE.test(item.nonce || "") || !Number.isSafeInteger(item.expiresAt) || calls.has(item.callId) || nonces.has(item.nonce)) throw new Error("QUEUE_CREATE_REPLAY_LEGACY_CORRUPT");
+          calls.add(item.callId); nonces.add(item.nonce); if (item.expiresAt > now) live.push(item);
+        }
+        for (const item of live) {
+          const fence = { ...item, status: "LEGACY_UNKNOWN", legacy: true, payloadDigest: null };
+          const ck = CREATE_CALL_PREFIX + item.callId, nk = CREATE_NONCE_PREFIX + item.nonce;
+          if (await txn.get(ck) !== undefined || await txn.get(nk) !== undefined) throw new Error("QUEUE_CREATE_REPLAY_MIGRATION_CONFLICT");
+          await txn.put(ck, fence); await txn.put(nk, fence);
+        }
+        await txn.put(CREATE_MIGRATION_KEY, { version: 1, migratedAt: now });
+      } else if (!exactKeys(createMarker, ["version","migratedAt"]) || createMarker.version !== 1 || !Number.isSafeInteger(createMarker.migratedAt)) throw new Error("QUEUE_CREATE_REPLAY_MIGRATION_CORRUPT");
+      const proofMarker = await txn.get(DEVICE_PROOF_MIGRATION_KEY);
+      if (proofMarker === undefined) {
+        const legacy = await txn.get("deviceProofNonces");
+        if (legacy !== undefined && !Array.isArray(legacy)) throw new Error("QUEUE_DEVICE_REPLAY_LEGACY_CORRUPT");
+        const seen = new Set(), live = [];
+        for (const item of legacy || []) {
+          if (!exactKeys(item, ["nonce","expiresAt"]) || !/^[a-f0-9]{48}$/.test(item.nonce || "") || !Number.isSafeInteger(item.expiresAt) || seen.has(item.nonce)) throw new Error("QUEUE_DEVICE_REPLAY_LEGACY_CORRUPT");
+          seen.add(item.nonce); if (item.expiresAt > now) live.push(item);
+        }
+        for (const item of live) { const key = DEVICE_PROOF_PREFIX + item.nonce; if (await txn.get(key) !== undefined) throw new Error("QUEUE_DEVICE_REPLAY_MIGRATION_CONFLICT"); await txn.put(key, item); }
+        await txn.put(DEVICE_PROOF_MIGRATION_KEY, { version: 1, migratedAt: now });
+      } else if (!exactKeys(proofMarker, ["version","migratedAt"]) || proofMarker.version !== 1 || !Number.isSafeInteger(proofMarker.migratedAt)) throw new Error("QUEUE_DEVICE_REPLAY_MIGRATION_CORRUPT");
+      return true;
+    });
+  }
+  async consumeDeviceProofNonce(nonce, now) {
+    return this.ctx.storage.transaction(async txn => {
+      const key = DEVICE_PROOF_PREFIX + nonce, prior = await txn.get(key);
+      if (prior && prior.expiresAt > now) return "REPLAY";
+      if (prior) await txn.delete(key);
+      const all = await txn.list({ prefix: DEVICE_PROOF_PREFIX }); let live = 0;
+      for (const item of all.values()) {
+        if (!Number.isSafeInteger(item?.expiresAt) || !/^[a-f0-9]{48}$/.test(item?.nonce || "")) throw new Error("QUEUE_DEVICE_REPLAY_LEDGER_CORRUPT");
+        if (item.expiresAt > now) live++; else await txn.delete(DEVICE_PROOF_PREFIX + item.nonce);
+      }
+      if (live >= MAX_LIVE_REPLAY_RECORDS) return "FULL";
+      await txn.put(key, { nonce, expiresAt: now + 120_000 }); return "NEW";
+    });
+  }
+  async updateCreateReplayStatus(callId, nonce, status, at) {
+    return this.ctx.storage.transaction(async txn => {
+      const ck = CREATE_CALL_PREFIX + callId, nk = CREATE_NONCE_PREFIX + nonce;
+      const call = await txn.get(ck), byNonce = await txn.get(nk);
+      if (call === undefined && byNonce === undefined) return false;
+      if (!call || !byNonce || call.callId !== callId || byNonce.callId !== callId || call.nonce !== nonce || byNonce.nonce !== nonce || call.expiresAt !== byNonce.expiresAt || call.payloadDigest !== byNonce.payloadDigest) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+      if (!call.legacy) { const updated = { ...call, status, statusAt: at }; await txn.put(ck, updated); await txn.put(nk, updated); }
+      return true;
+    });
+  }
 
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
@@ -101,6 +164,8 @@ export class EzeroOfflineCallQueue {
             return json({ error: "INTERNAL_UNAUTHORIZED" }, 403);
           }
         }
+
+        await this.migrateReplayLedgers(now);
 
         if (url.pathname === "/internal/v1/cancel") {
           if (!exactKeys(body, ["callId","nonce","callerFingerprint","relationshipId"]) ||
@@ -132,6 +197,7 @@ export class EzeroOfflineCallQueue {
             pending.status = "MISSED";
             pending.missedAt = now;
             await this.ctx.storage.put("pending", pending);
+            await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
             const history = (await this.ctx.storage.get("missedCalls") || []);
             const item = history.find(x => x.callId === pending.callId);
             if (item) { item.status = "MISSED"; item.missedAt = now; }
@@ -142,6 +208,7 @@ export class EzeroOfflineCallQueue {
           pending.status = "CANCELLED";
           pending.cancelledAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "CANCELLED", now);
           await this.ctx.storage.delete("callClaimChallenge");
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -183,50 +250,85 @@ export class EzeroOfflineCallQueue {
           if (await fingerprintFromSpki(spki) !== body.recipientInstallationFingerprint) {
             return json({ error: "QUEUE_DEVICE_FINGERPRINT_MISMATCH" }, 400);
           }
-          const current = await this.ctx.storage.get("pending");
-          if (current && current.expiresAt > now && current.status === "PENDING") {
-            return json({ error: "RECIPIENT_BUSY" }, 409);
-          }
-          if (current && current.status === "PENDING" && current.expiresAt <= now) {
-            current.status = "MISSED";
-            current.missedAt = now;
-            await this.ctx.storage.put("pending", current);
-            const history = (await this.ctx.storage.get("missedCalls") || []);
-            const prior = history.find(x => x.callId === current.callId);
-            if (prior) { prior.status = "MISSED"; prior.missedAt = now; }
-            await this.ctx.storage.put("missedCalls", history);
-          }
-          const replay = (await this.ctx.storage.get("createdCalls") || []).filter(x => x.expiresAt > now);
-          if (replay.some(x => x.callId === body.callId || x.nonce === body.nonce)) {
-            return json({ error: "CALL_REPLAY_REJECTED" }, 409);
-          }
-          const record = {
-            callId: body.callId, callerFingerprint: body.callerFingerprint,
-            recipientIdentityFingerprint: body.recipientIdentityFingerprint,
-            recipientInstallationFingerprint: body.recipientInstallationFingerprint,
-            relationshipId: body.relationshipId,
-            installationId: body.installationId, devicePublicKeySpki: body.devicePublicKeySpki,
-            invite: body.invite, mode: body.mode, nonce: body.nonce,
-            createdAt: now, expiresAt: body.expiresAt, status: "PENDING"
-          };
-          await this.ctx.storage.put("pending", record);
-          await this.ctx.storage.put("installationIdentity", {
-            installationId: body.installationId,
-            installationFingerprint: body.recipientInstallationFingerprint,
-            devicePublicKeySpki: body.devicePublicKeySpki
+          const payloadDigest = Array.from(new Uint8Array(await crypto.subtle.digest(
+            "SHA-256", new TextEncoder().encode(canonical(body))
+          )), b => b.toString(16).padStart(2, "0")).join("");
+          const outcome = await this.ctx.storage.transaction(async txn => {
+            const callKey = CREATE_CALL_PREFIX + body.callId, nonceKey = CREATE_NONCE_PREFIX + body.nonce;
+            const priorCall = await txn.get(callKey), priorNonce = await txn.get(nonceKey);
+            if (priorCall !== undefined || priorNonce !== undefined) {
+              const exact = priorCall && priorNonce && !priorCall.legacy && !priorNonce.legacy &&
+                priorCall.callId === body.callId && priorNonce.callId === body.callId &&
+                priorCall.nonce === body.nonce && priorNonce.nonce === body.nonce &&
+                priorCall.payloadDigest === payloadDigest && priorNonce.payloadDigest === payloadDigest &&
+                priorCall.expiresAt === body.expiresAt && priorNonce.expiresAt === body.expiresAt &&
+                priorCall.installationId === body.installationId && priorNonce.installationId === body.installationId &&
+                priorCall.relationshipId === body.relationshipId && priorNonce.relationshipId === body.relationshipId;
+              return exact ? { kind: "RETRY", record: priorCall } : { kind: "REPLAY" };
+            }
+            const calls = await txn.list({ prefix: CREATE_CALL_PREFIX }); let live = 0, pruned = 0;
+            for (const [key, item] of calls) {
+              if (!item || !CALL_ID.test(item.callId || "") || !NONCE.test(item.nonce || "") ||
+                  !Number.isSafeInteger(item.expiresAt) || key !== CREATE_CALL_PREFIX + item.callId) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+              if (item.expiresAt > now) live++;
+              else if (pruned < 128) {
+                const paired = await txn.get(CREATE_NONCE_PREFIX + item.nonce);
+                if (!paired || paired.callId !== item.callId || paired.nonce !== item.nonce ||
+                    paired.expiresAt !== item.expiresAt || paired.payloadDigest !== item.payloadDigest) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+                await txn.delete(key); await txn.delete(CREATE_NONCE_PREFIX + item.nonce); pruned++;
+              }
+            }
+            if (live >= MAX_LIVE_REPLAY_RECORDS) return { kind: "FULL" };
+            const current = await txn.get("pending");
+            if (current && current.expiresAt > now && current.status === "PENDING") return { kind: "BUSY" };
+            if (current && current.status === "PENDING" && current.expiresAt <= now) {
+              current.status = "MISSED"; current.missedAt = now; await txn.put("pending", current);
+              const oldHistory = await txn.get("missedCalls") || [];
+              const oldItem = oldHistory.find(x => x.callId === current.callId);
+              if (oldItem) { oldItem.status = "MISSED"; oldItem.missedAt = now; }
+              await txn.put("missedCalls", oldHistory);
+              const oldFence = await txn.get(CREATE_CALL_PREFIX + current.callId);
+              if (oldFence && !oldFence.legacy) {
+                const updated = { ...oldFence, status: "MISSED", statusAt: now };
+                await txn.put(CREATE_CALL_PREFIX + current.callId, updated);
+                await txn.put(CREATE_NONCE_PREFIX + current.nonce, updated);
+              }
+            }
+            const record = {
+              callId: body.callId, callerFingerprint: body.callerFingerprint,
+              recipientIdentityFingerprint: body.recipientIdentityFingerprint,
+              recipientInstallationFingerprint: body.recipientInstallationFingerprint,
+              relationshipId: body.relationshipId, installationId: body.installationId,
+              devicePublicKeySpki: body.devicePublicKeySpki, invite: body.invite, mode: body.mode,
+              nonce: body.nonce, createdAt: now, expiresAt: body.expiresAt, status: "PENDING"
+            };
+            const fence = { callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt,
+              payloadDigest, installationId: body.installationId, relationshipId: body.relationshipId, status: "PENDING" };
+            await txn.put("pending", record);
+            await txn.put("installationIdentity", { installationId: body.installationId,
+              installationFingerprint: body.recipientInstallationFingerprint, devicePublicKeySpki: body.devicePublicKeySpki });
+            const history = (await txn.get("missedCalls") || [])
+              .filter(x => x.retentionExpiresAt > now && x.callId !== body.callId);
+            history.push({ callId: body.callId, mode: body.mode, createdAt: now, expiresAt: body.expiresAt,
+              missedAt: null, status: "RINGING", retentionExpiresAt: now + MISSED_CALL_RETENTION_MS });
+            await txn.put("missedCalls", history.slice(-MAX_MISSED_CALLS));
+            await txn.put(callKey, fence); await txn.put(nonceKey, fence);
+            return { kind: "NEW", record };
           });
-          const history = (await this.ctx.storage.get("missedCalls") || [])
-            .filter(x => x.retentionExpiresAt > now && x.callId !== body.callId);
-          history.push({
-            callId: body.callId, mode: body.mode, createdAt: now,
-            expiresAt: body.expiresAt, missedAt: null, status: "RINGING",
-            retentionExpiresAt: now + MISSED_CALL_RETENTION_MS
-          });
-          await this.ctx.storage.put("missedCalls", history.slice(-MAX_MISSED_CALLS));
+          if (outcome.kind === "REPLAY") return json({ error: "CALL_REPLAY_REJECTED" }, 409);
+          if (outcome.kind === "FULL") return json({ error: "QUEUE_REPLAY_CAPACITY_REACHED" }, 503);
+          if (outcome.kind === "BUSY") return json({ error: "RECIPIENT_BUSY" }, 409);
+          if (outcome.kind === "RETRY") {
+            const current = await this.ctx.storage.get("pending");
+            const status = current?.callId === body.callId && current.status !== "PENDING" ? current.status :
+              (current?.callId === body.callId && current.expiresAt > now ? "PENDING" :
+                (outcome.record.status === "PENDING" ? "ALREADY_PROCESSED" : outcome.record.status));
+            return json({ status, callId: body.callId, expiresAt: body.expiresAt,
+              idempotent: true, dispatchRequired: false }, 200);
+          }
           await this.ctx.storage.setAlarm(body.expiresAt);
-          replay.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt });
-          await this.ctx.storage.put("createdCalls", replay.slice(-MAX_REPLAY));
-          return json({ status: "PENDING", callId: body.callId, expiresAt: body.expiresAt }, 201);
+          return json({ status: "PENDING", callId: body.callId, expiresAt: body.expiresAt,
+            idempotent: false, dispatchRequired: true }, 201);
         }
 
         if (url.pathname === "/v1/missed-calls/challenge") {
@@ -240,6 +342,7 @@ export class EzeroOfflineCallQueue {
             pendingCall.status = "MISSED";
             pendingCall.missedAt = now;
             await this.ctx.storage.put("pending", pendingCall);
+            await this.updateCreateReplayStatus(pendingCall.callId, pendingCall.nonce, "MISSED", now);
             const pendingHistory = (await this.ctx.storage.get("missedCalls") || []);
             const missedItem = pendingHistory.find(x => x.callId === pendingCall.callId);
             if (missedItem) { missedItem.status = "MISSED"; missedItem.missedAt = now; }
@@ -319,6 +422,7 @@ export class EzeroOfflineCallQueue {
             pending.status = "MISSED";
             pending.missedAt = now;
             await this.ctx.storage.put("pending", pending);
+            await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
             const history = (await this.ctx.storage.get("missedCalls") || []);
             const item = history.find(x => x.callId === pending.callId);
             if (item) { item.status = "MISSED"; item.missedAt = now; }
@@ -350,17 +454,17 @@ export class EzeroOfflineCallQueue {
         if (!await verifyDeviceProof(pending.devicePublicKeySpki, body.signature, proofPayload)) {
           return json({ error: "DEVICE_AUTH_FAILED" }, 403);
         }
-        const replay = (await this.ctx.storage.get("deviceProofNonces") || []).filter(x => x.expiresAt > now);
-        if (replay.some(x => x.nonce === body.nonce)) return json({ error: "DEVICE_PROOF_REPLAY" }, 409);
+        const consumed = await this.consumeDeviceProofNonce(body.nonce, now);
+        if (consumed === "REPLAY") return json({ error: "DEVICE_PROOF_REPLAY" }, 409);
+        if (consumed === "FULL") return json({ error: "QUEUE_DEVICE_REPLAY_CAPACITY_REACHED" }, 503);
 
         await this.ctx.storage.delete("callClaimChallenge");
-        replay.push({ nonce: body.nonce, expiresAt: now + 120_000 });
-        await this.ctx.storage.put("deviceProofNonces", replay.slice(-MAX_REPLAY));
 
         if (url.pathname === "/v1/claim") {
           pending.status = "CLAIMED";
           pending.claimedAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "CLAIMED", now);
           await this.ctx.storage.deleteAlarm();
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -374,6 +478,7 @@ export class EzeroOfflineCallQueue {
           pending.status = "REJECTED";
           pending.rejectedAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "REJECTED", now);
           await this.ctx.storage.deleteAlarm();
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -399,6 +504,7 @@ export class EzeroOfflineCallQueue {
     pending.status = "MISSED";
     pending.missedAt = now;
     await this.ctx.storage.put("pending", pending);
+    await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
     const history = (await this.ctx.storage.get("missedCalls") || []);
     const item = history.find(x => x.callId === pending.callId);
     if (item) { item.status = "MISSED"; item.missedAt = now; }

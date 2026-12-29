@@ -6,7 +6,7 @@ const callerFp="AA".repeat(32).match(/../g).join(":");
 const recipientFp="BB".repeat(32).match(/../g).join(":");
 const installationId="I".repeat(32), installationFingerprint="ab".repeat(32);
 const relationshipId="c".repeat(64), callId="C".repeat(32), nonce="N".repeat(32);
-async function fixture({registryStatus=200,registryAuthorized=true,enrollmentStatus=200,queueStatus=201}={}){
+async function fixture({registryStatus=200,registryAuthorized=true,enrollmentStatus=200,queueStatus=201,queueResult=null}={}){
   const now=Date.now(),issuedAt=now-1_000,expiresAt=now+20_000;
   const signedInvite={payload:{v:1,protocol:"E-ZERO-SAVED-FRIEND-CALL-1",
     origin:"https://coma39658-ctrl.github.io",relationshipId,callId,nonce,mode:"audio",
@@ -37,7 +37,7 @@ async function fixture({registryStatus=200,registryAuthorized=true,enrollmentSta
       idFromName(name){calls.push({type:"queue-id",name});return "recipient-queue";},
       get(id){return {async fetch(url,init){
         calls.push({type:"queue",id,url,body:JSON.parse(init.body)});
-        return new Response(JSON.stringify(queueStatus===201?{status:"PENDING",callId,expiresAt}:{error:"QUEUE_REJECTED"}),
+        return new Response(JSON.stringify(queueResult || (queueStatus===201?{status:"PENDING",callId,expiresAt}:{error:"QUEUE_REJECTED"})),
           {status:queueStatus});
       }};}
     }
@@ -64,6 +64,18 @@ test("private call delivery authorizes saved friend, resolves exact installation
   assert.equal(f.calls[3].body.recipientInstallationFingerprint,
     "AB:".repeat(31)+"AB");
   assert.deepEqual(f.sent[0].input,{callId,mode:"AUDIO",expiresAt:f.body.expiresAt,nonce,fcmToken:"fcm-device-token-value-longer-than-20-chars"});
+});
+test("idempotent Queue retry returns without sending a duplicate FCM wake",async()=>{
+  const f=await fixture({queueStatus:200,queueResult:{
+    status:"PENDING",callId,expiresAt:Date.now()+20_000,idempotent:true,dispatchRequired:false
+  }});
+  const response=await createPendingCall(f.request,f.env,{now:f.now,sendWake:f.sendWake});
+  assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{
+    status:"PENDING",callId,wakeStatus:"NOT_RESENT",idempotent:true
+  });
+  assert.deepEqual(f.calls.map(x=>x.type),["registry","enrollment","queue-id","queue"]);
+  assert.equal(f.sent.length,0);
 });
 test("authorization failure stops before token lookup, queue, and wake",async()=>{
   const f=await fixture({registryStatus:403,registryAuthorized:false});

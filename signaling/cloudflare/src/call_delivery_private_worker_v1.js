@@ -134,6 +134,9 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
     });
     queued=await response.json().catch(()=>null);
     if(!response.ok||queued?.status!=="PENDING")return json({error:queued?.error||"CALL_QUEUE_CREATE_FAILED"},response.status||503);
+    if(queued.dispatchRequired===false){
+      return json({status:"PENDING",callId:body.callId,wakeStatus:"NOT_RESENT",idempotent:true},200);
+    }
   }catch(_){return json({error:"CALL_QUEUE_UNAVAILABLE"},503);}
 
   // Last: FCM carries only a signed opaque wake hint; the invite stays in the Queue.

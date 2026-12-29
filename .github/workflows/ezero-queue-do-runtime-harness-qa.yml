@@ -1,26 +1,33 @@
-name: E-ZERO isolated Queue DO runtime harness QA # isolated local test only
+name: E-ZERO isolated Queue and Registry DO runtime harness QA # test-only
 
 on:
   pull_request:
     paths:
       - "tests/cloudflare-do-harness/**"
       - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"
+      - "signaling/ezero-friendship-registry-v1/worker.mjs"
       - ".github/workflows/ezero-queue-do-runtime-harness-qa.yml"
   push:
     branches:
       - "ezero-queue-do-runtime-harness-test-only-20261229"
+      - "ezero-g9-auth-replay-harness-test-only-20261229"
     paths:
       - "tests/cloudflare-do-harness/**"
       - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - "tests/ezero_private_call_delivery_coordinator_v1.test.mjs"
+      - "signaling/ezero-friendship-registry-v1/worker.mjs"
       - ".github/workflows/ezero-queue-do-runtime-harness-qa.yml"
 
 permissions:
   contents: read
 
 jobs:
-  queue-do-runtime:
+  queue-and-registry-do-runtime:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: tests/cloudflare-do-harness
@@ -31,7 +38,10 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Install isolated test dependencies
-        run: npm install --no-audit --no-fund
-      - name: Run local Queue Durable Object tests
+      - name: Install isolated test dependencies from checked-in lockfile
+        run: npm ci --no-audit --no-fund
+      - name: Run local Queue and Registry Durable Object tests
         run: npm test
+      - name: Verify coordinator does not resend FCM on Queue idempotent retry
+        working-directory: .
+        run: node --test tests/ezero_private_call_delivery_coordinator_v1.test.mjs
