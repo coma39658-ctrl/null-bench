@@ -200,7 +200,7 @@ The proof array must contain exactly two entries, sorted by `signerFingerprint`;
 
 Before signature verification, the implementation must apply the PR #364 boundary in this order: strict UTF-8 decoding (reject invalid sequences and BOM); duplicate raw JSON key rejection before ordinary parsing; exact schema validation; reject non-NFC strings without normalization; safe-integer-only numeric validation (reject floats, negative zero, unsafe integers, and coercion); then RFC 8785 JCS canonicalization. Both participants sign the same resulting canonical statement bytes. Hash exactly those bytes for the statement digest.
 
-The Pair ID must use the exact PR #355 preimage: UTF-8 bytes for `E-ZERO-FRIEND-PAIR-COORDINATOR-V1\\n` + the two canonical uppercase colon-delimited fingerprints sorted by ASCII byte order and separated by one LF byte. The displayed `\\n` denotes byte 0A, not the literal backslash and letter n. Legacy pair namespace derivation remains a separate domain and must never be reused as the V2 Pair ID.
+The Pair ID must use the exact PR #355 preimage: UTF-8 bytes for `E-ZERO-FRIEND-PAIR-COORDINATOR-V1\n` + the two canonical uppercase colon-delimited fingerprints sorted by ASCII byte order and separated by one LF byte. The displayed `\n` is one backslash followed by `n` and denotes exactly one LF byte (hex `0A`), not the two literal bytes backslash and `n`. Legacy pair namespace derivation remains a separate domain and must never be reused as the V2 Pair ID.
 
 ### 9.4 One coherent server-time window
 
