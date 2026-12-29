@@ -156,6 +156,60 @@ describe("G9 — actual Registry Relationship DO authorization", () => {
     expect((await conflict.json()).error).toBe("CALL_REPLAY_REJECTED");
   });
 
+  it("serializes concurrent exact Registry retries into one replay fence pair", async () => {
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f);
+    const responses = await Promise.all(
+      Array.from({ length: 12 }, () => authorize(f.stub, invite.body))
+    );
+    const results = await Promise.all(responses.map(async response => ({
+      status: response.status,
+      body: await response.json()
+    })));
+    expect(results.every(x => x.status === 200)).toBe(true);
+    expect(results.filter(x => x.body.idempotent === false)).toHaveLength(1);
+    expect(results.filter(x => x.body.idempotent === true)).toHaveLength(11);
+    const stored = await runInDurableObject(f.stub, async (_instance, state) => ({
+      calls: await state.storage.list({ prefix: "replay:call:v1:" }),
+      nonces: await state.storage.list({ prefix: "replay:nonce:v1:" })
+    }));
+    expect(stored.calls.size).toBe(1);
+    expect(stored.nonces.size).toBe(1);
+  });
+
+  it("alarm cleanup removes only expired paired Registry fences", async () => {
+    const f = await registryFixture();
+    const expired = {
+      callId: "X".repeat(32),
+      nonce: "Y".repeat(32),
+      expiresAt: Date.now() - 1,
+      inviteDigest: "a".repeat(64)
+    };
+    const live = {
+      callId: "Z".repeat(32),
+      nonce: "W".repeat(32),
+      expiresAt: Date.now() + 20_000,
+      inviteDigest: "b".repeat(64)
+    };
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("replay:call:v1:" + expired.callId, expired);
+      await state.storage.put("replay:nonce:v1:" + expired.nonce, expired);
+      await state.storage.put("replay:call:v1:" + live.callId, live);
+      await state.storage.put("replay:nonce:v1:" + live.nonce, live);
+    });
+    await runInDurableObject(f.stub, async instance => instance.alarm());
+    const after = await runInDurableObject(f.stub, async (_instance, state) => ({
+      expiredCall: await state.storage.get("replay:call:v1:" + expired.callId),
+      expiredNonce: await state.storage.get("replay:nonce:v1:" + expired.nonce),
+      liveCall: await state.storage.get("replay:call:v1:" + live.callId),
+      liveNonce: await state.storage.get("replay:nonce:v1:" + live.nonce)
+    }));
+    expect(after.expiredCall).toBeUndefined();
+    expect(after.expiredNonce).toBeUndefined();
+    expect(after.liveCall.callId).toBe(live.callId);
+    expect(after.liveNonce.callId).toBe(live.callId);
+  });
+
   it("characterizes the current Registry 30-second limit: a 120-second invite is rejected", async () => {
     const f = await registryFixture();
     const invite = await signedAuthorization(f, { ttl: 120_000 });
