@@ -30,7 +30,7 @@ function assertUnicodeScalarString(value) {
 function parseStrictJsonBytes(bytes) {
   let source;
   try {
-    source = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    source = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes);
   } catch {
     reject("REJECT_UTF8");
   }
@@ -182,4 +182,9 @@ test("valid nested JSON with NFC Unicode is accepted", () => {
 test("duplicate detection applies inside nested objects", () => {
   const bytes = Buffer.from('{"outer":{"x":1,"x":2}}', "utf8");
   assert.throws(() => parseStrictJsonBytes(bytes), error => error.code === "REJECT_DUPLICATE_KEY");
+});
+
+test("UTF-8 BOM is not silently stripped", () => {
+  const bytes = Buffer.from([0xEF, 0xBB, 0xBF, 0x7B, 0x7D]);
+  assert.throws(() => parseStrictJsonBytes(bytes), error => error.code === "REJECT_SYNTAX");
 });
