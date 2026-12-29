@@ -1,5 +1,6 @@
 name: E-ZERO JCS Canonicalization Vectors
 
+# Isolated offline reference tests only; no secrets or deployment.
 on:
   push:
     branches:
