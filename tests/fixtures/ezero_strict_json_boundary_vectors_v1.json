@@ -61,6 +61,16 @@
       "id": "malformed-escape",
       "hex": "7b2278223a225c7831227d",
       "expect": "REJECT_SYNTAX"
+    },
+    {
+      "id": "fractional-number",
+      "hex": "7b226e223a312e307d",
+      "expect": "REJECT_SYNTAX"
+    },
+    {
+      "id": "exponent-number",
+      "hex": "7b226e223a3165307d",
+      "expect": "REJECT_SYNTAX"
     }
   ]
 }
