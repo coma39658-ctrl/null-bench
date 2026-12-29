@@ -247,50 +247,84 @@ export class EzeroOfflineCallQueue {
           if (await fingerprintFromSpki(spki) !== body.recipientInstallationFingerprint) {
             return json({ error: "QUEUE_DEVICE_FINGERPRINT_MISMATCH" }, 400);
           }
-          const current = await this.ctx.storage.get("pending");
-          if (current && current.expiresAt > now && current.status === "PENDING") {
-            return json({ error: "RECIPIENT_BUSY" }, 409);
-          }
-          if (current && current.status === "PENDING" && current.expiresAt <= now) {
-            current.status = "MISSED";
-            current.missedAt = now;
-            await this.ctx.storage.put("pending", current);
-            const history = (await this.ctx.storage.get("missedCalls") || []);
-            const prior = history.find(x => x.callId === current.callId);
-            if (prior) { prior.status = "MISSED"; prior.missedAt = now; }
-            await this.ctx.storage.put("missedCalls", history);
-          }
-          const replay = (await this.ctx.storage.get("createdCalls") || []).filter(x => x.expiresAt > now);
-          if (replay.some(x => x.callId === body.callId || x.nonce === body.nonce)) {
-            return json({ error: "CALL_REPLAY_REJECTED" }, 409);
-          }
-          const record = {
-            callId: body.callId, callerFingerprint: body.callerFingerprint,
-            recipientIdentityFingerprint: body.recipientIdentityFingerprint,
-            recipientInstallationFingerprint: body.recipientInstallationFingerprint,
-            relationshipId: body.relationshipId,
-            installationId: body.installationId, devicePublicKeySpki: body.devicePublicKeySpki,
-            invite: body.invite, mode: body.mode, nonce: body.nonce,
-            createdAt: now, expiresAt: body.expiresAt, status: "PENDING"
-          };
-          await this.ctx.storage.put("pending", record);
-          await this.ctx.storage.put("installationIdentity", {
-            installationId: body.installationId,
-            installationFingerprint: body.recipientInstallationFingerprint,
-            devicePublicKeySpki: body.devicePublicKeySpki
+          const payloadDigest = Array.from(new Uint8Array(await crypto.subtle.digest(
+            "SHA-256", new TextEncoder().encode(canonical(body))
+          )), b => b.toString(16).padStart(2, "0")).join("");
+          const outcome = await this.ctx.storage.transaction(async txn => {
+            const callKey = CREATE_CALL_PREFIX + body.callId, nonceKey = CREATE_NONCE_PREFIX + body.nonce;
+            const priorCall = await txn.get(callKey), priorNonce = await txn.get(nonceKey);
+            if (priorCall !== undefined || priorNonce !== undefined) {
+              const exact = priorCall && priorNonce && !priorCall.legacy && !priorNonce.legacy &&
+                priorCall.callId === body.callId && priorNonce.callId === body.callId &&
+                priorCall.nonce === body.nonce && priorNonce.nonce === body.nonce &&
+                priorCall.payloadDigest === payloadDigest && priorNonce.payloadDigest === payloadDigest &&
+                priorCall.expiresAt === body.expiresAt && priorNonce.expiresAt === body.expiresAt &&
+                priorCall.installationId === body.installationId && priorNonce.installationId === body.installationId &&
+                priorCall.relationshipId === body.relationshipId && priorNonce.relationshipId === body.relationshipId;
+              return exact ? { kind: "RETRY", record: priorCall } : { kind: "REPLAY" };
+            }
+            const calls = await txn.list({ prefix: CREATE_CALL_PREFIX }); let live = 0, pruned = 0;
+            for (const [key, item] of calls) {
+              if (!item || !CALL_ID.test(item.callId || "") || !NONCE.test(item.nonce || "") ||
+                  !Number.isSafeInteger(item.expiresAt) || key !== CREATE_CALL_PREFIX + item.callId) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+              if (item.expiresAt > now) live++;
+              else if (pruned < 128) {
+                const paired = await txn.get(CREATE_NONCE_PREFIX + item.nonce);
+                if (!paired || paired.callId !== item.callId || paired.nonce !== item.nonce ||
+                    paired.expiresAt !== item.expiresAt || paired.payloadDigest !== item.payloadDigest) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+                await txn.delete(key); await txn.delete(CREATE_NONCE_PREFIX + item.nonce); pruned++;
+              }
+            }
+            if (live >= MAX_LIVE_REPLAY_RECORDS) return { kind: "FULL" };
+            const current = await txn.get("pending");
+            if (current && current.expiresAt > now && current.status === "PENDING") return { kind: "BUSY" };
+            if (current && current.status === "PENDING" && current.expiresAt <= now) {
+              current.status = "MISSED"; current.missedAt = now; await txn.put("pending", current);
+              const oldHistory = await txn.get("missedCalls") || [];
+              const oldItem = oldHistory.find(x => x.callId === current.callId);
+              if (oldItem) { oldItem.status = "MISSED"; oldItem.missedAt = now; }
+              await txn.put("missedCalls", oldHistory);
+              const oldFence = await txn.get(CREATE_CALL_PREFIX + current.callId);
+              if (oldFence && !oldFence.legacy) {
+                const updated = { ...oldFence, status: "MISSED", statusAt: now };
+                await txn.put(CREATE_CALL_PREFIX + current.callId, updated);
+                await txn.put(CREATE_NONCE_PREFIX + current.nonce, updated);
+              }
+            }
+            const record = {
+              callId: body.callId, callerFingerprint: body.callerFingerprint,
+              recipientIdentityFingerprint: body.recipientIdentityFingerprint,
+              recipientInstallationFingerprint: body.recipientInstallationFingerprint,
+              relationshipId: body.relationshipId, installationId: body.installationId,
+              devicePublicKeySpki: body.devicePublicKeySpki, invite: body.invite, mode: body.mode,
+              nonce: body.nonce, createdAt: now, expiresAt: body.expiresAt, status: "PENDING"
+            };
+            const fence = { callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt,
+              payloadDigest, installationId: body.installationId, relationshipId: body.relationshipId, status: "PENDING" };
+            await txn.put("pending", record);
+            await txn.put("installationIdentity", { installationId: body.installationId,
+              installationFingerprint: body.recipientInstallationFingerprint, devicePublicKeySpki: body.devicePublicKeySpki });
+            const history = (await txn.get("missedCalls") || [])
+              .filter(x => x.retentionExpiresAt > now && x.callId !== body.callId);
+            history.push({ callId: body.callId, mode: body.mode, createdAt: now, expiresAt: body.expiresAt,
+              missedAt: null, status: "RINGING", retentionExpiresAt: now + MISSED_CALL_RETENTION_MS });
+            await txn.put("missedCalls", history.slice(-MAX_MISSED_CALLS));
+            await txn.put(callKey, fence); await txn.put(nonceKey, fence);
+            return { kind: "NEW", record };
           });
-          const history = (await this.ctx.storage.get("missedCalls") || [])
-            .filter(x => x.retentionExpiresAt > now && x.callId !== body.callId);
-          history.push({
-            callId: body.callId, mode: body.mode, createdAt: now,
-            expiresAt: body.expiresAt, missedAt: null, status: "RINGING",
-            retentionExpiresAt: now + MISSED_CALL_RETENTION_MS
-          });
-          await this.ctx.storage.put("missedCalls", history.slice(-MAX_MISSED_CALLS));
+          if (outcome.kind === "REPLAY") return json({ error: "CALL_REPLAY_REJECTED" }, 409);
+          if (outcome.kind === "FULL") return json({ error: "QUEUE_REPLAY_CAPACITY_REACHED" }, 503);
+          if (outcome.kind === "BUSY") return json({ error: "RECIPIENT_BUSY" }, 409);
+          if (outcome.kind === "RETRY") {
+            const current = await this.ctx.storage.get("pending");
+            const status = current?.callId === body.callId ? current.status :
+              (outcome.record.status === "PENDING" ? "ALREADY_PROCESSED" : outcome.record.status);
+            return json({ status, callId: body.callId, expiresAt: body.expiresAt,
+              idempotent: true, dispatchRequired: false }, 200);
+          }
           await this.ctx.storage.setAlarm(body.expiresAt);
-          replay.push({ callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt });
-          await this.ctx.storage.put("createdCalls", replay.slice(-MAX_REPLAY));
-          return json({ status: "PENDING", callId: body.callId, expiresAt: body.expiresAt }, 201);
+          return json({ status: "PENDING", callId: body.callId, expiresAt: body.expiresAt,
+            idempotent: false, dispatchRequired: true }, 201);
         }
 
         if (url.pathname === "/v1/missed-calls/challenge") {
