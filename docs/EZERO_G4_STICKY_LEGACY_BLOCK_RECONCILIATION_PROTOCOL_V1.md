@@ -194,6 +194,8 @@ Each participant signs the identical canonical statement bytes with that partici
 
 `coordinationOrigin` is only the separately allowlisted challenge/consent relay. It is not either participant's signing Origin and cannot stand in for one. The server must resolve participant membership, active source relationships, and verification SPKI from authoritative Registry records; client-supplied values are not authority. No cross-Origin IndexedDB access, key export, wildcard CORS, shared `PUBLIC_ORIGIN`, or forwarding that changes the authenticated Origin may be assumed.
 
+The proof array must contain exactly two entries, sorted by `signerFingerprint`; each entry has exactly `signerFingerprint` and `signature`. There must be exactly one valid proof for each authoritative participant, and both proofs must cover the identical canonical Unblock statement bytes and digest. Use the PR #362 signature profile without alteration: ECDSA P-256 with SHA-256, exactly 64-byte IEEE-P1363 `r || s`, base64url without padding, verified against the Registry-held participant SPKI. Reject missing, extra, duplicate, unknown, wrong-key, malformed, or differently ordered proof entries.
+
 ### 9.3 Canonical bytes and validation order
 
 Before signature verification, the implementation must apply the PR #364 boundary in this order: strict UTF-8 decoding (reject invalid sequences and BOM); duplicate raw JSON key rejection before ordinary parsing; exact schema validation; reject non-NFC strings without normalization; safe-integer-only numeric validation (reject floats, negative zero, unsafe integers, and coercion); then RFC 8785 JCS canonicalization. Both participants sign the same resulting canonical statement bytes. Hash exactly those bytes for the statement digest.
