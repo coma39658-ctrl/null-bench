@@ -308,29 +308,139 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
     expect((await response.json()).error).toBe("QUEUE_CREATE_INVALID");
   });
 
-  it("characterizes exact Queue create retry: duplicate create is rejected, not idempotent", async () => {
+  it("returns an exact Queue create retry idempotently before the recipient-busy check", async () => {
     const f = await queueFixture();
     const body = await queueRecord(f);
     const first = await createQueue(f.stub, body);
     expect(first.status).toBe(201);
-    await first.text();
+    expect((await first.json()).dispatchRequired).toBe(true);
 
     const retry = await createQueue(f.stub, body);
-    expect(retry.status).toBe(409);
-    expect((await retry.json()).error).toBe("RECIPIENT_BUSY");
+    expect(retry.status).toBe(200);
+    const result = await retry.json();
+    expect(result.idempotent).toBe(true);
+    expect(result.dispatchRequired).toBe(false);
+    expect(result.callId).toBe(body.callId);
+
+    const changed = { ...body, invite: body.invite + " " };
+    const conflict = await createQueue(f.stub, changed);
+    expect(conflict.status).toBe(409);
+    expect((await conflict.json()).error).toBe("CALL_REPLAY_REJECTED");
   });
 
-  it("characterizes the current Queue 256-entry defect: an unexpired first replay fence is evicted", async () => {
+  it("retains all 512 unexpired Queue create replay fences and rejects the first replay", async () => {
     const f = await queueFixture();
     const expiresAt = Date.now() + 29_000;
     let first;
-    for (let i = 0; i < 257; i++) {
+    for (let i = 0; i < 512; i++) {
       const suffix = String(i).padStart(28, "0");
       const body = await queueRecord(f, {
         callId: "Q" + suffix,
         nonce: "T" + suffix,
         expiresAt
       });
+      if (i === 0) first = body;
+      const response = await createQueue(f.stub, body);
+      expect(response.status).toBe(201);
+      await response.text();
+      await runInDurableObject(f.stub, async (_instance, state) => {
+        const pending = await state.storage.get("pending");
+        pending.status = "CANCELLED";
+        await state.storage.put("pending", pending);
+      });
+    }
+    const ledger = await runInDurableObject(f.stub, async (_instance, state) => ({
+      calls: await state.storage.list({ prefix: "create:call:v1:" }),
+      nonces: await state.storage.list({ prefix: "create:nonce:v1:" }),
+      legacy: await state.storage.get("createdCalls")
+    }));
+    expect(ledger.calls.size).toBe(512);
+    expect(ledger.nonces.size).toBe(512);
+    expect(ledger.legacy).toBeUndefined();
+    expect(ledger.calls.has("create:call:v1:" + first.callId)).toBe(true);
+
+    const replay = await createQueue(f.stub, first);
+    expect(replay.status).toBe(200);
+    const result = await replay.json();
+    expect(result.idempotent).toBe(true);
+    expect(result.dispatchRequired).toBe(false);
+  });
+
+  it("serializes concurrent identical Queue creates into one pending call", async () => {
+    const f = await queueFixture();
+    const body = await queueRecord(f);
+    const responses = await Promise.all(Array.from({ length: 10 }, () => createQueue(f.stub, body)));
+    const results = await Promise.all(responses.map(async response => ({
+      status: response.status, body: await response.json()
+    })));
+    expect(results.filter(x => x.status === 201)).toHaveLength(1);
+    expect(results.filter(x => x.status === 200 && x.body.idempotent)).toHaveLength(9);
+    const state = await runInDurableObject(f.stub, async (_instance, storage) => ({
+      pending: await storage.storage.get("pending"),
+      calls: await storage.storage.list({ prefix: "create:call:v1:" }),
+      nonces: await storage.storage.list({ prefix: "create:nonce:v1:" })
+    }));
+    expect(state.pending.callId).toBe(body.callId);
+    expect(state.calls.size).toBe(1);
+    expect(state.nonces.size).toBe(1);
+  });
+
+  it("migrates live legacy Queue create fences and rejects them conservatively", async () => {
+    const f = await queueFixture();
+    const body = await queueRecord(f);
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("createdCalls", [{
+        callId: body.callId, nonce: body.nonce, expiresAt: body.expiresAt
+      }]);
+    });
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(409);
+    expect((await response.json()).error).toBe("CALL_REPLAY_REJECTED");
+    const state = await runInDurableObject(f.stub, async (_instance, storage) => ({
+      marker: await storage.storage.get("createdCallsReplayMigrationV1"),
+      legacy: await storage.storage.get("createdCalls"),
+      call: await storage.storage.get("create:call:v1:" + body.callId),
+      nonce: await storage.storage.get("create:nonce:v1:" + body.nonce)
+    }));
+    expect(state.marker.version).toBe(1);
+    expect(state.legacy).toHaveLength(1);
+    expect(state.call.legacy).toBe(true);
+    expect(state.nonce.callId).toBe(body.callId);
+  });
+
+  it("fails closed on corrupt legacy Queue create fences without partial migration", async () => {
+    const f = await queueFixture();
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("createdCalls", [{ callId: "bad" }]);
+    });
+    const body = await queueRecord(f);
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe("QUEUE_CREATE_REPLAY_LEGACY_CORRUPT");
+    const state = await runInDurableObject(f.stub, async (_instance, storage) => ({
+      marker: await storage.storage.get("createdCallsReplayMigrationV1"),
+      call: await storage.storage.get("create:call:v1:" + body.callId)
+    }));
+    expect(state.marker).toBeUndefined();
+    expect(state.call).toBeUndefined();
+  });
+
+  it("retains 512 unexpired device proof nonce fences and rejects a replay", async () => {
+    const f = await queueFixture();
+    const result = await runInDurableObject(f.stub, async instance => {
+      const outcomes = [];
+      for (let i = 0; i < 512; i++) {
+        const nonce = i.toString(16).padStart(48, "0");
+        outcomes.push(await instance.consumeDeviceProofNonce(nonce, Date.now()));
+      }
+      const replay = await instance.consumeDeviceProofNonce("0".repeat(48), Date.now());
+      const stored = await instance.ctx.storage.list({ prefix: "device-proof:nonce:v1:" });
+      return { outcomes, replay, size: stored.size };
+    });
+    expect(result.outcomes.every(x => x === "NEW")).toBe(true);
+    expect(result.replay).toBe("REPLAY");
+    expect(result.size).toBe(512);
+  });
       if (i === 0) first = body;
       const response = await createQueue(f.stub, body);
       expect(response.status).toBe(201);
