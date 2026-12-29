@@ -62,15 +62,18 @@ class MissedCallSqliteCheckpointInstrumentedTest {
     fun uncommittedTransactionRollsBackAfterInterruptedOperation() {
         val database = helper.writableDatabase
         database.beginTransaction()
+        var abortObserved = false
         try {
             insertInto(database, "call_ROLLBACK0")
             // Simulates an operation abort before setTransactionSuccessful().
             throw IllegalStateException("SIMULATED_ABORT_BEFORE_COMMIT")
-        } catch (_: IllegalStateException) {
-            // Expected: endTransaction() below rolls back the open transaction.
+        } catch (error: IllegalStateException) {
+            assertEquals("SIMULATED_ABORT_BEFORE_COMMIT", error.message)
+            abortObserved = true
         } finally {
             database.endTransaction()
         }
+        assertTrue(abortObserved)
         assertEquals(0, checkpointCount())
     }
 
