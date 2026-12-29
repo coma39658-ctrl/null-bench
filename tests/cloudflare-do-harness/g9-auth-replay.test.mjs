@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
-import { runInDurableObject } from "cloudflare:test";
+import { evictDurableObject, runInDurableObject } from "cloudflare:test";
 
 const ORIGIN = "https://g9-harness.example";
 const QUEUE_SECRET = "TEST_ONLY_NOT_A_REAL_SECRET_0123456789";
@@ -267,6 +267,25 @@ describe("G9 — actual Registry Relationship DO authorization", () => {
     expect(stateAfter.nonce).toBeUndefined();
   });
 
+  it("retains Registry replay fences after Durable Object eviction and reconstruction", async () => {
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f);
+    const first = await authorize(f.stub, invite.body);
+    expect(first.status).toBe(200);
+    await first.text();
+
+    await evictDurableObject(f.stub);
+    const retry = await authorize(f.stub, invite.body);
+    expect(retry.status).toBe(200);
+    expect((await retry.json()).idempotent).toBe(true);
+    const stored = await runInDurableObject(f.stub, async (_instance, state) => ({
+      calls: await state.storage.list({ prefix: "replay:call:v1:" }),
+      nonces: await state.storage.list({ prefix: "replay:nonce:v1:" })
+    }));
+    expect(stored.calls.size).toBe(1);
+    expect(stored.nonces.size).toBe(1);
+  });
+
   it("retains every unexpired Registry replay fence at 257 and 512 calls", async () => {
     const f = await registryFixture();
     const issuedAt = Date.now();
@@ -326,6 +345,29 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
     const conflict = await createQueue(f.stub, changed);
     expect(conflict.status).toBe(409);
     expect((await conflict.json()).error).toBe("CALL_REPLAY_REJECTED");
+  });
+
+  it("retains Queue create fences after Durable Object eviction and reconstruction", async () => {
+    const f = await queueFixture();
+    const body = await queueRecord(f);
+    const first = await createQueue(f.stub, body);
+    expect(first.status).toBe(201);
+    await first.text();
+
+    await evictDurableObject(f.stub);
+    const retry = await createQueue(f.stub, body);
+    expect(retry.status).toBe(200);
+    const result = await retry.json();
+    expect(result.idempotent).toBe(true);
+    expect(result.dispatchRequired).toBe(false);
+    const stored = await runInDurableObject(f.stub, async (_instance, state) => ({
+      pending: await state.storage.get("pending"),
+      calls: await state.storage.list({ prefix: "create:call:v1:" }),
+      nonces: await state.storage.list({ prefix: "create:nonce:v1:" })
+    }));
+    expect(stored.pending.callId).toBe(body.callId);
+    expect(stored.calls.size).toBe(1);
+    expect(stored.nonces.size).toBe(1);
   });
 
   it("retains all 512 unexpired Queue create replay fences and rejects the first replay", async () => {
