@@ -448,12 +448,11 @@ export class EzeroOfflineCallQueue {
         if (!await verifyDeviceProof(pending.devicePublicKeySpki, body.signature, proofPayload)) {
           return json({ error: "DEVICE_AUTH_FAILED" }, 403);
         }
-        const replay = (await this.ctx.storage.get("deviceProofNonces") || []).filter(x => x.expiresAt > now);
-        if (replay.some(x => x.nonce === body.nonce)) return json({ error: "DEVICE_PROOF_REPLAY" }, 409);
+        const consumed = await this.consumeDeviceProofNonce(body.nonce, now);
+        if (consumed === "REPLAY") return json({ error: "DEVICE_PROOF_REPLAY" }, 409);
+        if (consumed === "FULL") return json({ error: "QUEUE_DEVICE_REPLAY_CAPACITY_REACHED" }, 503);
 
         await this.ctx.storage.delete("callClaimChallenge");
-        replay.push({ nonce: body.nonce, expiresAt: now + 120_000 });
-        await this.ctx.storage.put("deviceProofNonces", replay.slice(-MAX_REPLAY));
 
         if (url.pathname === "/v1/claim") {
           pending.status = "CLAIMED";
