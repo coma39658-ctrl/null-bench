@@ -201,10 +201,24 @@ export class EzeroFriendshipRelationship {
     await this.ctx.storage.transaction(async txn => {
       const calls = await txn.list({ prefix: REPLAY_CALL_PREFIX });
       for (const [key, record] of calls) {
-        if (!Number.isSafeInteger(record?.expiresAt)) throw new Error("CALL_REPLAY_LEDGER_CORRUPT");
+        if (!exactKeys(record, ["callId","nonce","expiresAt","inviteDigest"]) ||
+            !ID_RE.test(record.callId || "") || !ID_RE.test(record.nonce || "") ||
+            !Number.isSafeInteger(record.expiresAt) ||
+            !/^[a-f0-9]{64}$/.test(record.inviteDigest || "") ||
+            key !== REPLAY_CALL_PREFIX + record.callId) {
+          throw new Error("CALL_REPLAY_LEDGER_CORRUPT");
+        }
         if (record.expiresAt <= now) {
+          const nonceKey = REPLAY_NONCE_PREFIX + record.nonce;
+          const nonceRecord = await txn.get(nonceKey);
+          if (!nonceRecord || nonceRecord.callId !== record.callId ||
+              nonceRecord.nonce !== record.nonce ||
+              nonceRecord.expiresAt !== record.expiresAt ||
+              nonceRecord.inviteDigest !== record.inviteDigest) {
+            throw new Error("CALL_REPLAY_LEDGER_CORRUPT");
+          }
           await txn.delete(key);
-          await txn.delete(REPLAY_NONCE_PREFIX + record.nonce);
+          await txn.delete(nonceKey);
         }
       }
     });
