@@ -75,7 +75,7 @@ No test should use a generic JSON.stringify helper as a substitute for the revie
 
 ## 5. Required runtime test matrix
 
-Every test below must execute against the actual Coordinator Durable Object using the Cloudflare local runtime and real storage transactions.
+Pair-state and Origin-lifecycle cases in sections A–E, G, and H must execute against the actual Coordinator Durable Object using the Cloudflare local runtime and real storage transactions. Section F is explicitly a separate downstream integration acceptance suite; it must not be counted as Pair-DO-only evidence.
 
 ### A. Pair identity and trusted bootstrap
 
@@ -124,9 +124,9 @@ Every test below must execute against the actual Coordinator Durable Object usin
 31. Missing, stale relationship ID, stale binding hash, changed key, revoked cross-certification, conflict, or Registry outage yields UNRECONCILED/deny.
 32. Reconciliation retry is idempotent and cannot rebind a changed identity silently.
 
-### F. Call-boundary race contract
+### F. Separate downstream call-path integration acceptance suite — NOT Pair DO-only evidence
 
-These tests are not permission to integrate the Coordinator into call delivery. They define the later acceptance requirement after G5 is closed.
+These cases cannot be proved by the Pair Coordinator Durable Object alone and must not be counted toward the isolated Pair DO harness result. They are later acceptance requirements after G5 is closed, using the actual Gateway/private Coordinator, Queue DO, and final Answer authority in separate component/integration suites. Mocks of these components are not integration proof. These requirements are not permission to integrate the Coordinator into call delivery.
 
 33. Block after caller Gateway authorization but before private Coordinator admission must prevent admission or make the durable authorization unusable.
 34. Block after Queue insertion but before Queue Claim must prevent Claim.
@@ -203,3 +203,97 @@ No merge, deployment, secret operation, production configuration change, or phys
 **DEFER:** Pair Coordinator class, protocol runtime helpers, DO binding/schema/migration, call-path integration, Android integration, staging deployment, and production deployment until all prerequisite gates are closed and separately reviewed.
 
 **Acceptance rule:** do not mark Pair Coordinator runtime ready until the complete local DO matrix passes against the actual implementation, the lockfile is committed, and all source-level security gates are closed.
+
+## 11. Normative compatibility amendments from PR #370
+
+This section is a required clarification to sections 4–7 and supersedes any less-specific wording above. It incorporates PR #370 C1–C5 without changing runtime scope.
+
+### 11.1 Evidence boundary for call-path cases (C1)
+
+Section 5.F cases 33–39 are downstream integration acceptance requirements, not Pair DO-only tests:
+- Gateway/private Coordinator admission races require the actual Gateway and private Coordinator component suites.
+- Block-before-Claim requires the actual Queue DO plus the defined Coordinator authorization boundary.
+- Block-after-Claim/before-Answer requires the actual final Answer authority.
+- Android Answer, notification, ringtone, Reject/Cancel, and missed-call delivery require their own Android/device and call-lifecycle evidence.
+- Pair DO tests may establish only the Pair DO state/serialization contract. A fake Gateway, Queue, or Android receiver cannot establish downstream enforcement.
+
+The later integration suites remain blocked until G5 and the relevant authorization-boundary design are closed. No call-path integration is implemented by this document.
+
+### 11.2 Origin relationship enrollment/finalization/revoke acceptance cases (C2)
+
+Add the following cases to the actual Pair DO plus isolated test target-relationship DO suite. The target DO must be test-only and use the same local Cloudflare runtime; it must not bind to the live Registry or deployed services.
+
+45. A challenge binds the authoritative source relationship ID, source Origin, target Origin, Pair ID, nonce, server issue time, and expiry. Client-supplied identity or relationship fields cannot override Registry-derived values.
+46. One consent proof is insufficient; duplicate signer, unknown signer, altered transcript, wrong source Origin, and stale proof are rejected.
+47. Exactly two distinct authoritative participants sign identical canonical bytes at their respective source Origins; each proof submission Origin equals that signer's sourceOrigin.
+48. Finalize is denied if pair state is BLOCKED, source relationship is revoked/inactive, an allowlist entry is removed, either proof is stale, or the challenge has expired.
+49. Finalize records an immutable intent before target creation. Target relationship creation is idempotent create-if-absent; only the exact matching intent may activate the relationship reference in the Pair DO.
+50. A target relationship created before Pair DO commit remains unreachable/inactive until the matching Pair DO commit succeeds; an orphan is never inferred to be active.
+51. Exact retry with the same idempotency key and identical intent is idempotent; changed intent under the same key conflicts and cannot replace the original.
+52. If Block linearizes before challenge, consent, or finalize activation, activation is denied. If finalize commits first, the subsequent Block is reflected according to the Pair DO's serialized order; no stale finalize may clear or bypass it.
+53. Revoke racing finalize and Block is serialized with explicit, asserted outcomes; revoked source/target relationships cannot remain newly activated.
+54. Restart/reconstruction after each finalize phase resumes only the same immutable intent. No replacement transcript, inferred consent, or client-selected relationship ID is accepted.
+
+The test suite must assert both response outcomes and durable state after each race/restart. The exact linearization points and target-create/Pair-commit ordering must be specified in the future runtime design before these cases are implemented.
+
+### 11.3 Exact Legacy reconciliation transcript inputs (C3)
+
+Before implementation, the reconciliation transcript and verifier must bind all of the following authoritative values:
+- both old directed Legacy record digests and sequence numbers;
+- both Legacy fingerprints and both authoritative Legacy-to-V2 identity mappings;
+- Registry-held V2 SPKI fingerprints and identity/key binding evidence;
+- old and new V2 relationship IDs;
+- old and new Legacy-to-V2 cross-certification statement hashes;
+- the new V2 Pair ID and protocol/version;
+- a fresh nonce and server-assigned issue/expiry times;
+- the exact reconciliation outcome and current Pair state version.
+
+Either verified old directed BLOCKED state initializes the new pair as BLOCKED. Old CLEAR/blocked:false records must never silently initialize the new pair as CLEAR. Establishing CLEAR requires both participants to sign the exact new reconciliation transcript under the approved V2 identity keys. Old Legacy signatures are evidence for validating the old records, not substitutes for the new two-party reconciliation signatures.
+
+Missing, stale, conflicting, revoked, changed-key, unavailable, or relationship/hash-mismatched evidence remains UNRECONCILED and denies activation/calls. Stable Legacy DO storage alone is not proof of semantic continuity. Reconciliation retries must be idempotent and must not silently rebind an identity or relationship.
+
+### 11.4 Exact 30-second and 120-second clock boundaries (C4)
+
+Use server-assigned issuedAt; do not rebase timestamps using a client clock and do not refresh signatures to extend an existing challenge. Test these elapsed-time values explicitly:
+- 29,999 ms: signature/commit freshness may pass if every other condition passes.
+- 30,000 ms: define one inclusive/exclusive rule in the normative protocol and assert it consistently at proof verification and final commit.
+- 30,001 ms: reject as stale, even while the outer challenge expiry remains open.
+- 119,999 ms: reject as stale if the 30-second freshness limit has elapsed, even though the outer expiry remains open.
+- 120,000 ms: define and test the outer-expiry boundary consistently.
+- 120,001 ms: reject as expired.
+
+The 30-second freshness clock and 120-second outer challenge lifetime are separate checks. Cancellation-proof freshness remains a separate protocol clock. This test design does not select or port a 30s/120s call TTL lineage; PR #359's ancestry mismatch remains unresolved until separately reconciled.
+
+### 11.5 Composed strict-byte-to-signature pipeline (C5)
+
+The future integration acceptance suite must test the complete sequence, not isolated helper success alone:
+1. Raw request bytes are decoded with fatal UTF-8 and the PR #367 boundary rules: reject BOM, raw or escaped duplicate keys, non-NFC strings, unpaired surrogates, unsafe integers, negative zero where the E-ZERO boundary requires rejection, malformed escapes, and trailing data.
+2. Validate the exact protocol schema and exact field set; reject unknown, missing, duplicate, or wrongly typed fields.
+3. Apply RFC 8785 JCS to the validated data without Unicode normalization; NFC rejection occurs at the input boundary, not inside JCS.
+4. Compute SHA-256 over the exact canonical UTF-8 bytes.
+5. Verify P-256/SHA-256 signatures in 64-byte IEEE-P1363 r||s form against Registry-derived authoritative SPKI, never client-selected keys.
+6. Verify challenge freshness, exact signer/source-Origin binding, Pair membership, relationship status, expected state version, nonce/replay state, and the final durable transaction.
+
+For PR #365 UNBLOCK, require exactly two sorted participantSources entries, exactly one proof per authoritative participant, no duplicate or unknown signer, each proof submission Origin equal to that signer's sourceOrigin, both signatures over byte-identical canonical statements, and coordinationOrigin used only for challenge/consent relay. Any changed byte, signer, key, Origin, relationship, state version, nonce, or proof count must reject without mutation.
+
+PR #366–#368 helpers and fixtures remain offline test references only. They are not production parser/canonicalizer/verifier implementations and must not be imported as such without a separate implementation review.
+
+### 11.6 Updated evidence classification
+
+| Suite | What a passing result can establish | What it cannot establish |
+|---|---|---|
+| Pair DO local runtime suite | Pair DO state, serialization, Origin lifecycle, and durable storage behavior under the selected local runtime | Gateway, Queue Claim, final Answer, FCM, Android ringtone, hosted Cloudflare behavior |
+| Gateway/private Coordinator integration suite | Actual admission and authorization boundary behavior in the tested code/runtime | Queue Claim, final Answer, phone delivery |
+| Queue + Coordinator boundary suite | Actual Block-before-Claim behavior in the tested local integration | Final Answer or physical device behavior |
+| Final Answer authority suite | Server-side final Answer authorization boundary in its tested environment | Android lock-screen notification/ringtone or WebRTC media |
+| Physical Android device test | Observed lock-screen notification/ringtone/Answer behavior on the recorded device/configuration | General behavior on all OEMs/networks or production-wide guarantee |
+
+A green Pair DO harness is not evidence that the Gateway, Queue Claim, final Answer, FCM, Android ringtone, or WebRTC path is protected.
+
+## 12. Updated disposition
+
+**IMPLEMENT NOW:** retain this document-only design, including the C1–C5 amendments above, for further review.
+
+**DEFER:** Pair Coordinator runtime, parser/canonicalizer/signature production helpers, DO schema/binding/migration, Origin lifecycle runtime, Gateway/Queue/Answer integration, Android integration, staging deployment, and production deployment until G3–G9 and the protocol/time-lineage blockers are individually closed and separately reviewed.
+
+No merge, deployment, secret/configuration operation, production setting change, a05/QR/WebRTC/STUN change, or existing Legacy/V2 record mutation is authorized. PR #369 remains Draft and unmerged.
