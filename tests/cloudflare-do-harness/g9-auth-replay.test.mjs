@@ -212,7 +212,7 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
 
     const retry = await createQueue(f.stub, body);
     expect(retry.status).toBe(409);
-    expect((await retry.json()).error).toBe("CALL_REPLAY_REJECTED");
+    expect((await retry.json()).error).toBe("RECIPIENT_BUSY");
   });
 
   it("characterizes the current Queue 256-entry defect: an unexpired first replay fence is evicted", async () => {
