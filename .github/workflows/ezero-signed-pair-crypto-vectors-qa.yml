@@ -1,0 +1,33 @@
+name: E-ZERO Signed Pair Offline Crypto Vectors
+
+on:
+  push:
+    branches:
+      - "ezero-signed-pair-offline-vectors-test-only-20261229"
+    paths:
+      - "tests/fixtures/ezero_signed_pair_crypto_vectors_v1.json"
+      - "tests/ezero_signed_pair_crypto_vectors_v1.test.cjs"
+      - "tests/EZERO_SIGNED_PAIR_OFFLINE_CRYPTO_VECTORS_V1.md"
+      - ".github/workflows/ezero-signed-pair-crypto-vectors-qa.yml"
+  pull_request:
+    paths:
+      - "tests/fixtures/ezero_signed_pair_crypto_vectors_v1.json"
+      - "tests/ezero_signed_pair_crypto_vectors_v1.test.cjs"
+      - "tests/EZERO_SIGNED_PAIR_OFFLINE_CRYPTO_VECTORS_V1.md"
+      - ".github/workflows/ezero-signed-pair-crypto-vectors-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  offline-synthetic-crypto-vectors:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run offline synthetic crypto vectors
+        run: node --test tests/ezero_signed_pair_crypto_vectors_v1.test.cjs
