@@ -1,0 +1,37 @@
+name: E-ZERO isolated Queue DO runtime harness QA
+
+on:
+  pull_request:
+    paths:
+      - "tests/cloudflare-do-harness/**"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - ".github/workflows/ezero-queue-do-runtime-harness-qa.yml"
+  push:
+    branches:
+      - "ezero-queue-do-runtime-harness-test-only-20261229"
+    paths:
+      - "tests/cloudflare-do-harness/**"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - ".github/workflows/ezero-queue-do-runtime-harness-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  queue-do-runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: tests/cloudflare-do-harness
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install isolated test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run local Queue Durable Object tests
+        run: npm test
