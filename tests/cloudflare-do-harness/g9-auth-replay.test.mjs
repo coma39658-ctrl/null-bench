@@ -170,7 +170,7 @@ describe("G9 — actual Registry Relationship DO authorization", () => {
     const ttl = 29_000;
     let first;
     for (let i = 0; i < 257; i++) {
-      const suffix = String(i).padStart(28, "0");
+      const suffix = String(i).padStart(31, "0");
       const item = await signedAuthorization(f, {
         callId: "R" + suffix,
         nonce: "S" + suffix,
