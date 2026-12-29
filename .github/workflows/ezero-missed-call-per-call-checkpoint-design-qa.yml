@@ -1,0 +1,26 @@
+name: E-ZERO Missed Call Per-Call Checkpoint Design QA
+
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
+      - "tests/ezero_missed_call_per_call_checkpoint_design_v1.test.mjs"
+      - ".github/workflows/ezero-missed-call-per-call-checkpoint-design-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-per-item-checkpoint-design-test-only-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  checkpoint-design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Test per-call checkpoint design model and current source boundary
+        run: node --test tests/ezero_missed_call_per_call_checkpoint_design_v1.test.mjs
