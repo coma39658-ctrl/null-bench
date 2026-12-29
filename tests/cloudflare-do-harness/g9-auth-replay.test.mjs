@@ -604,4 +604,30 @@ describe("G9 — exact 30-second TTL boundaries under Cloudflare DO fake clock",
     expect(response.status).toBe(400);
     expect((await response.json()).error).toBe("QUEUE_CREATE_INVALID");
   });
+  
+  it.each([119_999, 120_000, 120_001])(
+    "Registry currently rejects a %ims invite at the proposed 120-second boundary",
+    async ttl => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(fixedEpochMs);
+      const f = await registryFixture();
+      const invite = await signedAuthorization(f, { issuedAt: fixedEpochMs, ttl });
+      const response = await authorize(f.stub, invite.body);
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe("CALL_AUTH_REQUEST_INVALID");
+    }
+  );
+
+  it.each([119_999, 120_000, 120_001])(
+    "Queue currently rejects a %ims pending-call expiry at the proposed 120-second boundary",
+    async ttl => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(fixedEpochMs);
+      const f = await queueFixture();
+      const body = await queueRecord(f, { expiresAt: fixedEpochMs + ttl });
+      const response = await createQueue(f.stub, body);
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe("QUEUE_CREATE_INVALID");
+    }
+  );
 });
