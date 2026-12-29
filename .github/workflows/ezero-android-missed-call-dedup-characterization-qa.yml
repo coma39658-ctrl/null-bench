@@ -1,0 +1,26 @@
+name: E-ZERO Android Missed Call Dedup Characterization QA
+
+on:
+  pull_request:
+    paths:
+      - "app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
+      - "tests/ezero_android_missed_call_dedup_characterization_v1.test.mjs"
+      - ".github/workflows/ezero-android-missed-call-dedup-characterization-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-dedup-characterization-test-only-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  source-characterization:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Characterize Android missed-call notification retry behavior
+        run: node --test tests/ezero_android_missed_call_dedup_characterization_v1.test.mjs
