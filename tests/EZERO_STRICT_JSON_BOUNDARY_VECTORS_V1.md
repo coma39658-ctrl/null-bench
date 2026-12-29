@@ -7,7 +7,7 @@ This isolated test package exercises protocol-boundary rejection cases relevant 
 ## Covered vectors
 
 - Valid UTF-8 and valid NFC Unicode.
-- Invalid UTF-8 byte sequences using fatal decoding.
+- Invalid UTF-8 byte sequences using fatal decoding; UTF-8 BOM is explicitly rejected, not silently stripped.
 - Duplicate raw JSON keys and duplicate keys whose spellings differ only by JSON escape.
 - Non-NFC object keys and string values.
 - Unpaired UTF-16 surrogate escapes.
