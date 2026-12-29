@@ -425,6 +425,62 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
     expect(state.call).toBeUndefined();
   });
 
+  it("migrates live legacy device-proof nonce fences without deleting the old array", async () => {
+    const f = await queueFixture();
+    const nonce = "a".repeat(48);
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("deviceProofNonces", [{ nonce, expiresAt: Date.now() + 60_000 }]);
+    });
+    const body = await queueRecord(f);
+    const created = await createQueue(f.stub, body);
+    expect(created.status).toBe(201);
+    const state = await runInDurableObject(f.stub, async (_instance, storage) => ({
+      marker: await storage.storage.get("deviceProofReplayMigrationV1"),
+      legacy: await storage.storage.get("deviceProofNonces"),
+      migrated: await storage.storage.get("device-proof:nonce:v1:" + nonce)
+    }));
+    expect(state.marker.version).toBe(1);
+    expect(state.legacy).toHaveLength(1);
+    expect(state.migrated.nonce).toBe(nonce);
+  });
+
+  it("fails closed on corrupt legacy device-proof nonce state", async () => {
+    const f = await queueFixture();
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("deviceProofNonces", [{ nonce: "bad" }]);
+    });
+    const body = await queueRecord(f);
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe("QUEUE_DEVICE_REPLAY_LEGACY_CORRUPT");
+    const state = await runInDurableObject(f.stub, async (_instance, storage) => ({
+      marker: await storage.storage.get("deviceProofReplayMigrationV1"),
+      fence: await storage.storage.get("create:call:v1:" + body.callId)
+    }));
+    expect(state.marker).toBeUndefined();
+    expect(state.fence).toBeUndefined();
+  });
+
+  it("fails closed at the explicit live Queue replay capacity", async () => {
+    const f = await queueFixture();
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("createdCallsReplayMigrationV1", { version: 1, migratedAt: Date.now() });
+      await state.storage.put("deviceProofReplayMigrationV1", { version: 1, migratedAt: Date.now() });
+      for (let i = 0; i < 4096; i++) {
+        const suffix = String(i).padStart(8, "0");
+        const callId = "C" + suffix, nonce = "N" + suffix + "X".repeat(23);
+        const fence = { callId, nonce, expiresAt: Date.now() + 20_000, payloadDigest: "a".repeat(64),
+          installationId: f.installationId, relationshipId: "e".repeat(64), status: "PENDING" };
+        await state.storage.put("create:call:v1:" + callId, fence);
+        await state.storage.put("create:nonce:v1:" + nonce, fence);
+      }
+    });
+    const body = await queueRecord(f);
+    const response = await createQueue(f.stub, body);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe("QUEUE_REPLAY_CAPACITY_REACHED");
+  });
+
   it("retains 512 unexpired device proof nonce fences and rejects a replay", async () => {
     const f = await queueFixture();
     const result = await runInDurableObject(f.stub, async instance => {
