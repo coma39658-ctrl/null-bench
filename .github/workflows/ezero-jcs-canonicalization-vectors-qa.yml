@@ -1,0 +1,33 @@
+name: E-ZERO JCS Canonicalization Vectors
+
+on:
+  push:
+    branches:
+      - "ezero-jcs-canonicalization-vectors-test-only-20261229"
+    paths:
+      - "tests/fixtures/ezero_jcs_canonicalization_v1.json"
+      - "tests/ezero_jcs_canonicalization_v1.test.cjs"
+      - "tests/EZERO_JCS_CANONICALIZATION_VECTORS_V1.md"
+      - ".github/workflows/ezero-jcs-canonicalization-vectors-qa.yml"
+  pull_request:
+    paths:
+      - "tests/fixtures/ezero_jcs_canonicalization_v1.json"
+      - "tests/ezero_jcs_canonicalization_v1.test.cjs"
+      - "tests/EZERO_JCS_CANONICALIZATION_VECTORS_V1.md"
+      - ".github/workflows/ezero-jcs-canonicalization-vectors-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  jcs-canonicalization:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run offline JCS vectors
+        run: node --test tests/ezero_jcs_canonicalization_v1.test.cjs
