@@ -41,6 +41,5 @@ test("characterizes batch-local dedup state being committed only after the full 
 });
 
 test("characterizes stable per-call notification identity", () => {
-  assert.match(notifications, /notifications\.notify\(notificationId\(callId\), notification\)/);
-  assert.match(notifications, /private fun notificationId\(callId: String\): Int = callId\.hashCode\(\)/);
+  assert.match(notifications, /notifications\.notify\(callId\.hashCode\(\) xor 0x4D495353, notification\)/);
 });
