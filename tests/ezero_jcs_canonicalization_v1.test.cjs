@@ -52,12 +52,22 @@ test("RFC 8785 sample canonical bytes and digest match fixed vector", () => {
   assert.equal(sha256(canonical), vectors.sampleSha256);
 });
 
-test("RFC 8785 UTF-16 property ordering vector matches expected code points", () => {
+test("RFC 8785 UTF-16 property ordering vector matches expected canonical text", () => {
   const parsed = JSON.parse(vectors.unicodeSortInput);
-  const expected = ["000D", "0031", "0080", "00F6", "20AC", "1F600", "FB33"];
-  assert.deepEqual(keyCodePoints(Object.keys(parsed).sort().join("")), expected);
+  const expectedCodes = ["000D", "0031", "0080", "00F6", "20AC", "1F600", "FB33"];
+  assert.deepEqual(keyCodePoints(Object.keys(parsed).sort().join("")), expectedCodes);
   const canonical = canonicalizeJcsFixture(parsed);
-  assert.deepEqual(keyCodePoints(Object.keys(JSON.parse(canonical)).join("")), expected);
+  const expectedPairs = [
+    ["\r", "Carriage Return"],
+    ["1", "One"],
+    ["\u0080", "Control"],
+    ["ö", "Latin Small Letter O With Diaeresis"],
+    ["€", "Euro Sign"],
+    ["😀", "Emoji: Grinning Face"],
+    ["דּ", "Hebrew Letter Dalet With Dagesh"]
+  ];
+  const expectedCanonical = "{" + expectedPairs.map(([key, value]) => JSON.stringify(key) + ":" + JSON.stringify(value)).join(",") + "}";
+  assert.equal(canonical, expectedCanonical);
 });
 
 test("RFC 8785 Appendix B binary64 number serialization samples match", () => {
