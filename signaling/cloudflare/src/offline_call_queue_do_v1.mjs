@@ -156,7 +156,6 @@ export class EzeroOfflineCallQueue {
       try {
         const body = await readJson(request, url.pathname === "/internal/v1/create" ? 16 * 1024 : 4 * 1024);
         const now = Date.now();
-        await this.migrateReplayLedgers(now);
 
         if (url.pathname.startsWith("/internal/")) {
           const secret = this.env.INTERNAL_QUEUE_SECRET;
@@ -165,6 +164,8 @@ export class EzeroOfflineCallQueue {
             return json({ error: "INTERNAL_UNAUTHORIZED" }, 403);
           }
         }
+
+        await this.migrateReplayLedgers(now);
 
         if (url.pathname === "/internal/v1/cancel") {
           if (!exactKeys(body, ["callId","nonce","callerFingerprint","relationshipId"]) ||
@@ -340,6 +341,7 @@ export class EzeroOfflineCallQueue {
             pendingCall.status = "MISSED";
             pendingCall.missedAt = now;
             await this.ctx.storage.put("pending", pendingCall);
+            await this.updateCreateReplayStatus(pendingCall.callId, pendingCall.nonce, "MISSED", now);
             const pendingHistory = (await this.ctx.storage.get("missedCalls") || []);
             const missedItem = pendingHistory.find(x => x.callId === pendingCall.callId);
             if (missedItem) { missedItem.status = "MISSED"; missedItem.missedAt = now; }
