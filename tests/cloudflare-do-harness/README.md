@@ -11,7 +11,7 @@ npm install --no-audit --no-fund
 npm test
 ```
 
-Direct development dependencies are exact-version pinned in `package.json`. A committed transitive lockfile is still missing; this harness is not a release gate until a lockfile is generated and reviewed.
+Direct development dependencies are exact-version pinned in `package.json`. A committed transitive lockfile is still missing. The QA workflow now generates a lockfile candidate and preserves it as a short-lived review artifact; it is not yet a committed release lock.
 
 ## Isolation guarantees
 
@@ -32,6 +32,7 @@ Direct development dependencies are exact-version pinned in `package.json`. A co
 - Cleanup removes only expired, correctly paired fences.
 - 512 unexpired Registry calls retain all 512 call and nonce fences; first replay remains idempotent.
 - Concurrent exact retries create one fence pair.
+- Registry replay fences remain present after local DO eviction and reconstruction.
 - Registry TTL remains 30 seconds.
 
 ### Queue replay ledger
@@ -42,6 +43,7 @@ Direct development dependencies are exact-version pinned in `package.json`. A co
 - A hard live-record capacity of 4096 fails closed with 503; no live record is silently evicted.
 - Expired create fences are pruned in bounded batches; device proof nonce records are separately retained and replay-checked.
 - Local tests retain 512 unexpired create fences and 512 device-proof nonce fences.
+- Queue create fences remain present after local DO eviction and reconstruction.
 
 ### Private Coordinator retry boundary
 - The private call-delivery Coordinator now honors `dispatchRequired:false` and does not send another FCM wake for an exact Queue retry.
@@ -52,4 +54,8 @@ Direct development dependencies are exact-version pinned in `package.json`. A co
 
 Local Cloudflare Vitest/workerd and Node coordinator tests exercise source candidates only. They do not prove production Cloudflare deployment behavior, cross-Worker atomicity, Pair Coordinator/Block enforcement, FCM device delivery, Android ringtone, locked-screen behavior, or physical-phone audio/video.
 
-This branch does not port PR #353's partial 120-second runtime changes. Registry and Queue TTL remain 30 seconds; the 30s/120s mismatch remains an explicit failure condition. A committed transitive lockfile is still required before any release gate.
+This branch does not port PR #353's partial 120-second runtime changes. Registry and Queue TTL remain 30 seconds; the 30s/120s mismatch remains an explicit failure condition. A committed transitive lockfile is still required before any release gate. The workflow temporarily exports a generated lockfile candidate for review; it is not yet a committed release lock.
+
+## FCM wake outbox design
+
+The design-only retry boundary is documented in docs/EZERO_FCM_WAKE_OUTBOX_DESIGN_V1.md. It is not implemented; no FCM retry behavior is claimed.
