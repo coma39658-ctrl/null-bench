@@ -7,11 +7,11 @@ This folder is deliberately isolated from the repository root and from productio
 From this directory:
 
 ```sh
-npm install --no-audit --no-fund
+npm ci --no-audit --no-fund
 npm test
 ```
 
-Direct development dependencies are exact-version pinned in `package.json`. A committed transitive lockfile is still missing. The QA workflow now generates a lockfile candidate and preserves it as a short-lived review artifact; it is not yet a committed release lock.
+Direct development dependencies are exact-version pinned in `package.json`. A committed transitive lockfile is still missing. The QA workflow is intended to generate a lockfile candidate and preserve it as a short-lived review artifact before running npm ci; until a successful artifact is inspected and committed, the harness is not reproducible from a checked-in lockfile.
 
 ## Isolation guarantees
 
@@ -54,7 +54,7 @@ Direct development dependencies are exact-version pinned in `package.json`. A co
 
 Local Cloudflare Vitest/workerd and Node coordinator tests exercise source candidates only. They do not prove production Cloudflare deployment behavior, cross-Worker atomicity, Pair Coordinator/Block enforcement, FCM device delivery, Android ringtone, locked-screen behavior, or physical-phone audio/video.
 
-This branch does not port PR #353's partial 120-second runtime changes. Registry and Queue TTL remain 30 seconds; the 30s/120s mismatch remains an explicit failure condition. A committed transitive lockfile is still required before any release gate. The workflow temporarily exports a generated lockfile candidate for review; it is not yet a committed release lock.
+This branch does not port PR #353's partial 120-second runtime changes. Registry and Queue TTL remain 30 seconds; the 30s/120s mismatch remains an explicit failure condition. A committed transitive lockfile is still required before any release gate. A generated workflow artifact is only a candidate; it must be downloaded, reviewed, committed, and then validated with npm ci.
 
 ## FCM wake outbox design
 
