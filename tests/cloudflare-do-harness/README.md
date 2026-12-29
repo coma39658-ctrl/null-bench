@@ -11,7 +11,7 @@ npm install --no-audit --no-fund
 npm test
 ```
 
-The direct development dependencies are exact-version pinned. A lockfile is not included in this first harness commit; transitive dependency reproducibility remains a follow-up before relying on this as a release gate.
+The direct development dependencies are exact-version pinned. A committed lockfile is not included yet; transitive dependency reproducibility remains a follow-up before relying on this as a release gate.
 
 ## Isolation guarantees
 
