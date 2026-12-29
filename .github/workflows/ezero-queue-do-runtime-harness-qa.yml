@@ -38,8 +38,17 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "24"
-      - name: Install isolated test dependencies
-        run: npm install --no-audit --no-fund
+      - name: Generate reproducible transitive lockfile candidate
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Preserve lockfile candidate for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-harness-package-lock
+          path: package-lock.json
+          if-no-files-found: error
+          retention-days: 1
+      - name: Install isolated test dependencies from generated lock
+        run: npm ci --no-audit --no-fund
       - name: Run local Queue and Registry Durable Object tests
         run: npm test
       - name: Verify coordinator does not resend FCM on Queue idempotent retry
