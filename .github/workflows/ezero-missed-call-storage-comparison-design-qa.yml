@@ -1,0 +1,27 @@
+name: E-ZERO Missed Call Storage Comparison Design QA
+
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "android/app/build.gradle.kts"
+      - "android/app/src/main/AndroidManifest.xml"
+      - "tests/ezero_missed_call_storage_comparison_design_v1.test.mjs"
+      - ".github/workflows/ezero-missed-call-storage-comparison-design-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-storage-compare-test-only-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  storage-comparison-design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Compare atomic storage and crash-window design models
+        run: node --test tests/ezero_missed_call_storage_comparison_design_v1.test.mjs
