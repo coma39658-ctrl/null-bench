@@ -196,6 +196,7 @@ export class EzeroOfflineCallQueue {
             pending.status = "MISSED";
             pending.missedAt = now;
             await this.ctx.storage.put("pending", pending);
+            await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
             const history = (await this.ctx.storage.get("missedCalls") || []);
             const item = history.find(x => x.callId === pending.callId);
             if (item) { item.status = "MISSED"; item.missedAt = now; }
@@ -206,6 +207,7 @@ export class EzeroOfflineCallQueue {
           pending.status = "CANCELLED";
           pending.cancelledAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "CANCELLED", now);
           await this.ctx.storage.delete("callClaimChallenge");
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -417,6 +419,7 @@ export class EzeroOfflineCallQueue {
             pending.status = "MISSED";
             pending.missedAt = now;
             await this.ctx.storage.put("pending", pending);
+            await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
             const history = (await this.ctx.storage.get("missedCalls") || []);
             const item = history.find(x => x.callId === pending.callId);
             if (item) { item.status = "MISSED"; item.missedAt = now; }
@@ -458,6 +461,7 @@ export class EzeroOfflineCallQueue {
           pending.status = "CLAIMED";
           pending.claimedAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "CLAIMED", now);
           await this.ctx.storage.deleteAlarm();
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -471,6 +475,7 @@ export class EzeroOfflineCallQueue {
           pending.status = "REJECTED";
           pending.rejectedAt = now;
           await this.ctx.storage.put("pending", pending);
+          await this.updateCreateReplayStatus(pending.callId, pending.nonce, "REJECTED", now);
           await this.ctx.storage.deleteAlarm();
           const history = (await this.ctx.storage.get("missedCalls") || []);
           const item = history.find(x => x.callId === pending.callId);
@@ -496,6 +501,7 @@ export class EzeroOfflineCallQueue {
     pending.status = "MISSED";
     pending.missedAt = now;
     await this.ctx.storage.put("pending", pending);
+    await this.updateCreateReplayStatus(pending.callId, pending.nonce, "MISSED", now);
     const history = (await this.ctx.storage.get("missedCalls") || []);
     const item = history.find(x => x.callId === pending.callId);
     if (item) { item.status = "MISSED"; item.missedAt = now; }
