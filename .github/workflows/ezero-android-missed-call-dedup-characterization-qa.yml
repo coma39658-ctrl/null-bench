@@ -3,8 +3,8 @@ name: E-ZERO Android Missed Call Dedup Characterization QA
 on:
   pull_request:
     paths:
-      - "app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
-      - "app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt"
       - "tests/ezero_android_missed_call_dedup_characterization_v1.test.mjs"
       - ".github/workflows/ezero-android-missed-call-dedup-characterization-qa.yml"
   push:
