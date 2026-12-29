@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const workerPath = new URL("../app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt", import.meta.url);
-const notificationPath = new URL("../app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt", import.meta.url);
+const workerPath = new URL("../android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt", import.meta.url);
+const notificationPath = new URL("../android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt", import.meta.url);
 const worker = readFileSync(workerPath, "utf8");
 const notifications = readFileSync(notificationPath, "utf8");
 
