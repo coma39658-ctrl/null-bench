@@ -15,10 +15,9 @@ function sha256(bytes) {
 
 function computePairId(fingerprints) {
   const sorted = [...fingerprints].sort();
-  const preimage = "E-ZERO-FRIEND-PAIR-COORDINATOR-V1\\n" + sorted[0] + "\\n" + sorted[1];
-  return sha256(Buffer.from(preimage.replaceAll("\\\\n", "\\n"), "utf8"));
+  const preimage = "E-ZERO-FRIEND-PAIR-COORDINATOR-V1\n" + sorted[0] + "\n" + sorted[1];
+  return sha256(Buffer.from(preimage, "utf8"));
 }
-
 // Deliberately limited to this fixture's RFC 8785-compatible domain:
 // ASCII strings, booleans/null if present, arrays, objects, and safe integers.
 // This is not a general-purpose JCS implementation or a production parser.
