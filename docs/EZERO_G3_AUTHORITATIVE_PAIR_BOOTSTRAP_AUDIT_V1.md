@@ -16,7 +16,7 @@ This document records source-level findings and the exact acceptance requirement
 
 Inspected:
 - `signaling/ezero-friendship-registry-v1/worker.mjs`, blob `cdfd1d81e033b9c79a1d88ea77f5bf534227bd9e`, on the PR #355 contract branch.
-- `signaling/ezero-friendship-registry-v1/wrangler.jsonc`, blob `e83284ae4b9372fe86c19c2f5618fd534227bd9e` is NOT asserted; exact inspected blob is `e83284ae4b9372fe86c19c2f5618fd4980c2bae7`.
+- `signaling/ezero-friendship-registry-v1/wrangler.jsonc`, blob `e83284ae4b9372fe86c19c2f5618fd4980c2bae7`.
 - `tests/ezero_friendship_registry_binding_resolve_v1.test.mjs`, blob `b7530b551e58ff92d7ac97f631ab4c57652f7b12`.
 - PR #355 `docs/EZERO_ORIGIN_SCOPED_FRIEND_PAIR_COORDINATOR_IMPLEMENTATION_CONTRACT_V1.md`, docs-only contract.
 
