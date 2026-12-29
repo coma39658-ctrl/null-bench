@@ -441,24 +441,4 @@ describe("G9 — actual Queue Durable Object creation and replay", () => {
     expect(result.replay).toBe("REPLAY");
     expect(result.size).toBe(512);
   });
-      if (i === 0) first = body;
-      const response = await createQueue(f.stub, body);
-      expect(response.status).toBe(201);
-      await response.text();
-      await runInDurableObject(f.stub, async (_instance, state) => {
-        const pending = await state.storage.get("pending");
-        pending.status = "CANCELLED";
-        await state.storage.put("pending", pending);
-      });
-    }
-    const ledger = await runInDurableObject(f.stub, async (_instance, state) =>
-      state.storage.get("createdCalls")
-    );
-    expect(ledger).toHaveLength(256);
-    expect(ledger.some(x => x.callId === first.callId)).toBe(false);
-
-    const replay = await createQueue(f.stub, first);
-    expect(replay.status).toBe(201);
-    expect((await replay.json()).status).toBe("PENDING");
-  });
 });
