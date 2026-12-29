@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import {
   evictDurableObject,
@@ -134,7 +134,7 @@ describe("E-ZERO Queue Durable Object — isolated local runtime", () => {
       const item = history.find(x => x.callId === f.callId);
       if (item) item.expiresAt = pending.expiresAt;
       await state.storage.put("missedCalls", history);
-      await state.storage.setAlarm(Date.now() - 1);
+      await state.storage.setAlarm(Date.now() + 60_000);
     });
     expect(await runDurableObjectAlarm(f.stub)).toBe(true);
     const state = await runInDurableObject(f.stub, async (_instance, state) => ({
@@ -157,6 +157,3 @@ describe("E-ZERO Queue Durable Object — isolated local runtime", () => {
   });
 });
 
-afterEach(async () => {
-  // Each test uses a unique Durable Object name; no global namespace reset.
-});
