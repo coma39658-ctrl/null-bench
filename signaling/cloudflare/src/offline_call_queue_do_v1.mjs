@@ -3,7 +3,12 @@ const FINGERPRINT = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const NONCE = /^[A-Za-z0-9_-]{16,128}$/;
 const MAX_INVITE_BYTES = 12 * 1024;
 const MAX_PENDING_MS = 30_000;
-const MAX_REPLAY = 256;
+const MAX_LIVE_REPLAY_RECORDS = 4096;
+const CREATE_CALL_PREFIX = "create:call:v1:";
+const CREATE_NONCE_PREFIX = "create:nonce:v1:";
+const DEVICE_PROOF_PREFIX = "device-proof:nonce:v1:";
+const CREATE_MIGRATION_KEY = "createdCallsReplayMigrationV1";
+const DEVICE_PROOF_MIGRATION_KEY = "deviceProofReplayMigrationV1";
 const MISSED_CALL_RETENTION_MS = 7 * 24 * 60 * 60 * 1000;
 const MAX_MISSED_CALLS = 100;
 
@@ -82,6 +87,64 @@ function statusFor(error) {
  */
 export class EzeroOfflineCallQueue {
   constructor(ctx, env) { this.ctx = ctx; this.env = env || {}; }
+  async migrateReplayLedgers(now) {
+    return this.ctx.storage.transaction(async txn => {
+      const createMarker = await txn.get(CREATE_MIGRATION_KEY);
+      if (createMarker === undefined) {
+        const legacy = await txn.get("createdCalls");
+        if (legacy !== undefined && !Array.isArray(legacy)) throw new Error("QUEUE_CREATE_REPLAY_LEGACY_CORRUPT");
+        const calls = new Set(), nonces = new Set(), live = [];
+        for (const item of legacy || []) {
+          if (!exactKeys(item, ["callId","nonce","expiresAt"]) || !CALL_ID.test(item.callId || "") || !NONCE.test(item.nonce || "") || !Number.isSafeInteger(item.expiresAt) || calls.has(item.callId) || nonces.has(item.nonce)) throw new Error("QUEUE_CREATE_REPLAY_LEGACY_CORRUPT");
+          calls.add(item.callId); nonces.add(item.nonce); if (item.expiresAt > now) live.push(item);
+        }
+        for (const item of live) {
+          const fence = { ...item, status: "LEGACY_UNKNOWN", legacy: true, payloadDigest: null };
+          const ck = CREATE_CALL_PREFIX + item.callId, nk = CREATE_NONCE_PREFIX + item.nonce;
+          if (await txn.get(ck) !== undefined || await txn.get(nk) !== undefined) throw new Error("QUEUE_CREATE_REPLAY_MIGRATION_CONFLICT");
+          await txn.put(ck, fence); await txn.put(nk, fence);
+        }
+        await txn.put(CREATE_MIGRATION_KEY, { version: 1, migratedAt: now });
+      } else if (!exactKeys(createMarker, ["version","migratedAt"]) || createMarker.version !== 1 || !Number.isSafeInteger(createMarker.migratedAt)) throw new Error("QUEUE_CREATE_REPLAY_MIGRATION_CORRUPT");
+      const proofMarker = await txn.get(DEVICE_PROOF_MIGRATION_KEY);
+      if (proofMarker === undefined) {
+        const legacy = await txn.get("deviceProofNonces");
+        if (legacy !== undefined && !Array.isArray(legacy)) throw new Error("QUEUE_DEVICE_REPLAY_LEGACY_CORRUPT");
+        const seen = new Set(), live = [];
+        for (const item of legacy || []) {
+          if (!exactKeys(item, ["nonce","expiresAt"]) || !/^[a-f0-9]{48}$/.test(item.nonce || "") || !Number.isSafeInteger(item.expiresAt) || seen.has(item.nonce)) throw new Error("QUEUE_DEVICE_REPLAY_LEGACY_CORRUPT");
+          seen.add(item.nonce); if (item.expiresAt > now) live.push(item);
+        }
+        for (const item of live) { const key = DEVICE_PROOF_PREFIX + item.nonce; if (await txn.get(key) !== undefined) throw new Error("QUEUE_DEVICE_REPLAY_MIGRATION_CONFLICT"); await txn.put(key, item); }
+        await txn.put(DEVICE_PROOF_MIGRATION_KEY, { version: 1, migratedAt: now });
+      } else if (!exactKeys(proofMarker, ["version","migratedAt"]) || proofMarker.version !== 1 || !Number.isSafeInteger(proofMarker.migratedAt)) throw new Error("QUEUE_DEVICE_REPLAY_MIGRATION_CORRUPT");
+      return true;
+    });
+  }
+  async consumeDeviceProofNonce(nonce, now) {
+    return this.ctx.storage.transaction(async txn => {
+      const key = DEVICE_PROOF_PREFIX + nonce, prior = await txn.get(key);
+      if (prior && prior.expiresAt > now) return "REPLAY";
+      if (prior) await txn.delete(key);
+      const all = await txn.list({ prefix: DEVICE_PROOF_PREFIX }); let live = 0;
+      for (const item of all.values()) {
+        if (!Number.isSafeInteger(item?.expiresAt) || !/^[a-f0-9]{48}$/.test(item?.nonce || "")) throw new Error("QUEUE_DEVICE_REPLAY_LEDGER_CORRUPT");
+        if (item.expiresAt > now) live++; else await txn.delete(DEVICE_PROOF_PREFIX + item.nonce);
+      }
+      if (live >= MAX_LIVE_REPLAY_RECORDS) return "FULL";
+      await txn.put(key, { nonce, expiresAt: now + 120_000 }); return "NEW";
+    });
+  }
+  async updateCreateReplayStatus(callId, nonce, status, at) {
+    return this.ctx.storage.transaction(async txn => {
+      const ck = CREATE_CALL_PREFIX + callId, nk = CREATE_NONCE_PREFIX + nonce;
+      const call = await txn.get(ck), byNonce = await txn.get(nk);
+      if (call === undefined && byNonce === undefined) return false;
+      if (!call || !byNonce || call.callId !== callId || byNonce.callId !== callId || call.nonce !== nonce || byNonce.nonce !== nonce || call.expiresAt !== byNonce.expiresAt || call.payloadDigest !== byNonce.payloadDigest) throw new Error("QUEUE_CREATE_REPLAY_LEDGER_CORRUPT");
+      if (!call.legacy) { const updated = { ...call, status, statusAt: at }; await txn.put(ck, updated); await txn.put(nk, updated); }
+      return true;
+    });
+  }
 
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
@@ -93,6 +156,7 @@ export class EzeroOfflineCallQueue {
       try {
         const body = await readJson(request, url.pathname === "/internal/v1/create" ? 16 * 1024 : 4 * 1024);
         const now = Date.now();
+        await this.migrateReplayLedgers(now);
 
         if (url.pathname.startsWith("/internal/")) {
           const secret = this.env.INTERNAL_QUEUE_SECRET;
