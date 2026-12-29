@@ -1,0 +1,66 @@
+{
+  "fixtureProtocol": "E-ZERO-STRICT-JSON-BOUNDARY-VECTORS-1",
+  "warning": "TEST-ONLY input vectors. Hex is the exact byte sequence supplied to the test-only validator; no production parser is implemented or changed.",
+  "cases": [
+    {
+      "id": "valid-ascii",
+      "hex": "7b2261223a312c226e616d65223a22457a65726f227d",
+      "expect": "ACCEPT"
+    },
+    {
+      "id": "valid-nfc-unicode",
+      "hex": "7b226c6162656c223a22d8b3d984d8a7d985222c226e6f7465223a22636166c3a9227d",
+      "expect": "ACCEPT"
+    },
+    {
+      "id": "invalid-utf8-sequence",
+      "hex": "7b2278223a22c328227d",
+      "expect": "REJECT_UTF8"
+    },
+    {
+      "id": "duplicate-raw-key",
+      "hex": "7b2261223a312c2261223a327d",
+      "expect": "REJECT_DUPLICATE_KEY"
+    },
+    {
+      "id": "duplicate-escaped-key",
+      "hex": "7b2261223a312c225c7530303631223a327d",
+      "expect": "REJECT_DUPLICATE_KEY"
+    },
+    {
+      "id": "non-nfc-value",
+      "hex": "7b226e616d65223a22655c7530333031227d",
+      "expect": "REJECT_NON_NFC"
+    },
+    {
+      "id": "non-nfc-key",
+      "hex": "7b22655c7530333031223a317d",
+      "expect": "REJECT_NON_NFC"
+    },
+    {
+      "id": "lone-high-surrogate",
+      "hex": "7b2278223a225c7544383030227d",
+      "expect": "REJECT_INVALID_UNICODE"
+    },
+    {
+      "id": "unsafe-integer",
+      "hex": "7b226e223a393030373139393235343734303939327d",
+      "expect": "REJECT_UNSAFE_INTEGER"
+    },
+    {
+      "id": "negative-zero",
+      "hex": "7b226e223a2d307d",
+      "expect": "REJECT_NEGATIVE_ZERO"
+    },
+    {
+      "id": "trailing-data",
+      "hex": "7b2261223a317d78",
+      "expect": "REJECT_TRAILING_DATA"
+    },
+    {
+      "id": "malformed-escape",
+      "hex": "7b2278223a225c7831227d",
+      "expect": "REJECT_SYNTAX"
+    }
+  ]
+}
