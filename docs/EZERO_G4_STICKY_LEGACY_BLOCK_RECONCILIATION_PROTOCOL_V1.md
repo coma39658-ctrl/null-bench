@@ -158,3 +158,68 @@ Tests must use real local Cloudflare DO storage/serialization and deterministic 
 **REJECT:** stale-state-to-clear fallback; unilateral Unblock; client-supplied pair membership; activation before reconciliation; deleting/re-writing local Legacy records; wildcard CORS or shared Origin changes; broad reset; any change to a05 QR/WebRTC/STUN or existing working foreground call path.
 
 No merge, deployment, secret, settings, CORS, Origin, Render, Android, a05, QR, FCM, WebRTC or STUN action is authorized by this design document.
+
+
+## 9. Normative bilateral Unblock compatibility addendum (PR #364 / #365)
+
+This section narrows Phase C above. It is a compatibility requirement, not an implementation and does not supersede the normative protocol documents.
+
+### 9.1 Exact Unblock statement shape
+
+The new-protocol Unblock statement must use the exact PR #365 field set:
+
+- `protocol`
+- `version`
+- `purpose`
+- `pairId`
+- `participantSources`
+- `coordinationOrigin`
+- `expectedStateVersion`
+- `blockedEventDigest`
+- `nonce`
+- `issuedAt`
+- `expiresAt`
+
+`participantSources` contains exactly two entries, sorted by the canonical participant fingerprint order. Each entry contains exactly:
+
+- `fingerprint`
+- `sourceOrigin`
+- `sourceRelationshipId`
+
+Do not add top-level `sourceOrigin`, `sourceRelationshipId`, or `participantFingerprints` fields to this Unblock statement. Do not substitute a single shared Origin for the two participant source Origins.
+
+### 9.2 Origin and signer binding
+
+Each participant signs the identical canonical statement bytes with that participant's existing non-exportable V2 identity key, at that participant's own source Origin. Each proof submission's authenticated HTTP Origin must exactly equal the submitting signer's `sourceOrigin` in the statement.
+
+`coordinationOrigin` is only the separately allowlisted challenge/consent relay. It is not either participant's signing Origin and cannot stand in for one. The server must resolve participant membership, active source relationships, and verification SPKI from authoritative Registry records; client-supplied values are not authority. No cross-Origin IndexedDB access, key export, wildcard CORS, shared `PUBLIC_ORIGIN`, or forwarding that changes the authenticated Origin may be assumed.
+
+### 9.3 Canonical bytes and validation order
+
+Before signature verification, the implementation must apply the PR #364 boundary in this order: strict UTF-8 decoding (reject invalid sequences and BOM); duplicate raw JSON key rejection before ordinary parsing; exact schema validation; reject non-NFC strings without normalization; safe-integer-only numeric validation (reject floats, negative zero, unsafe integers, and coercion); then RFC 8785 JCS canonicalization. Both participants sign the same resulting canonical statement bytes. Hash exactly those bytes for the statement digest.
+
+The Pair ID must use the exact PR #355 preimage: UTF-8 bytes for `E-ZERO-FRIEND-PAIR-COORDINATOR-V1\\n` + the two canonical uppercase colon-delimited fingerprints sorted by ASCII byte order and separated by one LF byte. The displayed `\\n` denotes byte 0A, not the literal backslash and letter n. Legacy pair namespace derivation remains a separate domain and must never be reused as the V2 Pair ID.
+
+### 9.4 One coherent server-time window
+
+The server assigns `issuedAt` when creating the immutable challenge. Clients cannot choose or rebase it.
+
+- Both participant signatures must be received within 30,000 ms of `issuedAt`.
+- The final serialized Pair Coordinator state commit must also complete within that same 30,000 ms window.
+- Both signatures and commit share the same freshness window; the second signature does not restart the clock.
+- `expiresAt` is only the outer challenge lifetime and must be later than server time and no more than 120,000 ms after `issuedAt`. It never extends signature or commit freshness.
+
+Required boundary tests: 29,999 ms may pass if all other checks pass; 30,001 ms must fail as stale; 119,999 ms must still fail as stale even if the outer expiry has not elapsed; 120,001 ms must fail as expired and stale. A failed ceremony requires a new server-issued challenge and new signatures over its new immutable bytes.
+
+### 9.5 Atomic commit and stale-Unblock rejection
+
+The Pair Coordinator must, within the same serialized operation, verify both distinct participant signatures against current Registry-held SPKIs, exact per-signer Origin, unchanged active source relationship/key mappings, current `expectedStateVersion`, exact current `blockedEventDigest`, unused nonce, and the 30-second freshness deadline; then consume the nonce and commit the state-version increment and Unblock. If a new Block changes the version or digest before commit, reject the Unblock without clearing or downgrading that Block.
+
+A historical Legacy `blocked:false` record, two old directed false records, one participant's signature, a replay, or a proof from the coordination Origin is never a valid substitute for this bilateral ceremony.
+
+### 9.6 Required harness cases before runtime
+
+The isolated real local Cloudflare DO harness must add cases for: exact field-set acceptance; missing/extra fields; exactly two sorted participant entries; duplicate or unsorted participants; missing participant Origin or relationship ID; top-level forbidden legacy fields; proof submitted from the wrong Origin; coordination Origin used as signer Origin; different bytes signed by the two participants; changed Registry SPKI or relationship between signatures; 29,999/30,001 ms freshness; 119,999/120,001 ms expiry; state-version or Block-digest race; nonce replay; and Block racing the final commit.
+
+These are future acceptance tests. PR #360 currently exercises the Queue DO only; it does not establish Pair Coordinator atomicity, Unblock behavior, or any hosted/phone evidence.
+
