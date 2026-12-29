@@ -164,12 +164,61 @@ describe("G9 — actual Registry Relationship DO authorization", () => {
     expect((await response.json()).error).toBe("CALL_AUTH_REQUEST_INVALID");
   });
 
-  it("characterizes the current Registry 256-entry defect: an unexpired first replay fence is evicted", async () => {
+  it("migrates valid live legacy fences atomically and keeps the old array untouched", async () => {
+    const f = await registryFixture();
+    const invite = await signedAuthorization(f);
+    const digest = hex(await crypto.subtle.digest(
+      "SHA-256", new TextEncoder().encode(canonical(invite.signedInvite))
+    ));
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("usedCalls", [{
+        callId: invite.body.callId,
+        nonce: invite.body.nonce,
+        expiresAt: invite.expiresAt,
+        inviteDigest: digest
+      }]);
+    });
+
+    const response = await authorize(f.stub, invite.body);
+    expect(response.status).toBe(200);
+    expect((await response.json()).idempotent).toBe(true);
+    const migrated = await runInDurableObject(f.stub, async (_instance, state) => ({
+      marker: await state.storage.get("usedCallsReplayMigrationV1"),
+      old: await state.storage.get("usedCalls"),
+      call: await state.storage.get("replay:call:v1:" + invite.body.callId),
+      nonce: await state.storage.get("replay:nonce:v1:" + invite.body.nonce)
+    }));
+    expect(migrated.marker.version).toBe(1);
+    expect(migrated.old).toHaveLength(1);
+    expect(migrated.call.inviteDigest).toBe(digest);
+    expect(migrated.nonce.callId).toBe(invite.body.callId);
+  });
+
+  it("fails closed on a malformed legacy replay ledger without partial migration", async () => {
+    const f = await registryFixture();
+    await runInDurableObject(f.stub, async (_instance, state) => {
+      await state.storage.put("usedCalls", [{ callId: "bad" }]);
+    });
+    const invite = await signedAuthorization(f);
+    const response = await authorize(f.stub, invite.body);
+    expect(response.status).toBe(503);
+    expect((await response.json()).error).toBe("CALL_REPLAY_LEGACY_CORRUPT");
+    const stateAfter = await runInDurableObject(f.stub, async (_instance, state) => ({
+      marker: await state.storage.get("usedCallsReplayMigrationV1"),
+      call: await state.storage.get("replay:call:v1:" + invite.body.callId),
+      nonce: await state.storage.get("replay:nonce:v1:" + invite.body.nonce)
+    }));
+    expect(stateAfter.marker).toBeUndefined();
+    expect(stateAfter.call).toBeUndefined();
+    expect(stateAfter.nonce).toBeUndefined();
+  });
+
+  it("retains every unexpired Registry replay fence at 257 and 512 calls", async () => {
     const f = await registryFixture();
     const issuedAt = Date.now();
     const ttl = 29_000;
     let first;
-    for (let i = 0; i < 257; i++) {
+    for (let i = 0; i < 512; i++) {
       const suffix = String(i).padStart(31, "0");
       const item = await signedAuthorization(f, {
         callId: "R" + suffix,
@@ -182,15 +231,17 @@ describe("G9 — actual Registry Relationship DO authorization", () => {
       expect(response.status).toBe(200);
       await response.text();
     }
-    const ledger = await runInDurableObject(f.stub, async (_instance, state) =>
-      state.storage.get("usedCalls")
-    );
-    expect(ledger).toHaveLength(256);
-    expect(ledger.some(x => x.callId === first.body.callId)).toBe(false);
+    const ledger = await runInDurableObject(f.stub, async (_instance, state) => ({
+      calls: await state.storage.list({ prefix: "replay:call:v1:" }),
+      nonces: await state.storage.list({ prefix: "replay:nonce:v1:" })
+    }));
+    expect(ledger.calls.size).toBe(512);
+    expect(ledger.nonces.size).toBe(512);
+    expect(ledger.calls.has("replay:call:v1:" + first.body.callId)).toBe(true);
 
     const replay = await authorize(f.stub, first.body);
     expect(replay.status).toBe(200);
-    expect((await replay.json()).idempotent).toBe(false);
+    expect((await replay.json()).idempotent).toBe(true);
   });
 });
 
