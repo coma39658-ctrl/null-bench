@@ -71,6 +71,11 @@
       "id": "exponent-number",
       "hex": "7b226e223a3165307d",
       "expect": "REJECT_SYNTAX"
+    },
+    {
+      "id": "utf8-bom-not-permitted",
+      "hex": "efbbbf7b2261223a317d",
+      "expect": "REJECT_SYNTAX"
     }
   ]
 }
