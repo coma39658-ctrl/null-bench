@@ -1,0 +1,26 @@
+name: E-ZERO Missed Call Retention Reconciliation Design QA
+
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "tests/ezero_missed_call_retention_reconciliation_design_v1.test.mjs"
+      - ".github/workflows/ezero-missed-call-retention-reconciliation-design-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-retention-reconciliation-design-test-only-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  retention-reconciliation-design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Model authoritative snapshot reconciliation and checkpoint failure cases
+        run: node --test tests/ezero_missed_call_retention_reconciliation_design_v1.test.mjs
