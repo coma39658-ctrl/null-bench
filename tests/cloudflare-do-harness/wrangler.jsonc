@@ -1,0 +1,26 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-queue-do-harness-only",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-28",
+  "workers_dev": false,
+  "vars": {
+    "INTERNAL_QUEUE_SECRET": "TEST_ONLY_NOT_A_REAL_SECRET_0123456789"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "CALL_QUEUE",
+        "class_name": "EzeroOfflineCallQueue"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": [
+        "EzeroOfflineCallQueue"
+      ]
+    }
+  ]
+}
