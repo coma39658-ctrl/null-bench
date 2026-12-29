@@ -36,7 +36,7 @@ async function registryFixture() {
   const participants = [caller, recipient]
     .map(x => ({ fingerprint: x.fingerprint, publicKeySpki: x.spki }))
     .sort((a, b) => a.fingerprint.localeCompare(b.fingerprint));
-  const relationshipId = "d".repeat(64);
+  const relationshipId = crypto.randomUUID().replaceAll("-", "") + crypto.randomUUID().replaceAll("-", "");
   const stub = env.RELATIONSHIPS.get(env.RELATIONSHIPS.idFromName(relationshipId));
   await runInDurableObject(stub, async (_instance, state) => {
     await state.storage.put("relationship", {
