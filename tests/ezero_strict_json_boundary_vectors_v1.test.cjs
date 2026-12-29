@@ -72,7 +72,7 @@ function parseStrictJsonBytes(bytes) {
 
   function parseNumber() {
     const rest = source.slice(index);
-    const match = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?/.exec(rest);
+    const match = /^-?(?:0|[1-9][0-9]*)/.exec(rest);
     if (!match) reject("REJECT_SYNTAX");
     const token = match[0];
     index += token.length;
