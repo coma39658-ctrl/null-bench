@@ -29,6 +29,7 @@ android {
         targetSdk = 35
         versionCode = 1
         versionName = "0.1.0-staging"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         buildConfigField("String", "ANDROID_ENROLLMENT_WORKER_ENDPOINT", "\"${configuredEnrollmentWorkerEndpoint}\"")
         buildConfigField("String", "ANDROID_CALL_GATEWAY_ENDPOINT", "\"${configuredCallGatewayEndpoint}\"")
         buildConfigField("String", "CALL_WAKE_PUBLIC_KEY_SPKI_BASE64", "\"${configuredCallWakePublicKey}\"")
@@ -55,4 +56,7 @@ dependencies {
     implementation(platform("com.google.firebase:firebase-bom:35.2.0"))
     implementation("com.google.firebase:firebase-messaging")
     testImplementation("junit:junit:4.13.2")
+    androidTestImplementation("androidx.test:runner:1.6.2")
+    androidTestImplementation("androidx.test.ext:junit:1.2.1")
+    androidTestImplementation("androidx.test:core:1.6.1")
 }
