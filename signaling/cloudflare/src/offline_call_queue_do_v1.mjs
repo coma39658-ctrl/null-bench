@@ -320,8 +320,9 @@ export class EzeroOfflineCallQueue {
           if (outcome.kind === "BUSY") return json({ error: "RECIPIENT_BUSY" }, 409);
           if (outcome.kind === "RETRY") {
             const current = await this.ctx.storage.get("pending");
-            const status = current?.callId === body.callId ? current.status :
-              (outcome.record.status === "PENDING" ? "ALREADY_PROCESSED" : outcome.record.status);
+            const status = current?.callId === body.callId && current.status !== "PENDING" ? current.status :
+              (current?.callId === body.callId && current.expiresAt > now ? "PENDING" :
+                (outcome.record.status === "PENDING" ? "ALREADY_PROCESSED" : outcome.record.status));
             return json({ status, callId: body.callId, expiresAt: body.expiresAt,
               idempotent: true, dispatchRequired: false }, 200);
           }
