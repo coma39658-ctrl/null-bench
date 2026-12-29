@@ -13,9 +13,7 @@ function assertUnicodeScalarString(value) {
       const next = value.charCodeAt(i + 1);
       if (!(next >= 0xDC00 && next <= 0xDFFF)) throw new TypeError("LONE_SURROGATE");
       i++;
-    } else if (unit >= 0xDC00 && unit <= 0xDFFF) {
-      throw new TypeError("LONE_SURROGATE");
-    }
+    } else if (unit >= 0xDC00 && unit <= 0xDFFF) throw new TypeError("LONE_SURROGATE");
   }
 }
 
@@ -29,11 +27,9 @@ function canonicalizeJcsFixture(value) {
     if (!Number.isFinite(value)) throw new TypeError("NON_FINITE_NUMBER");
     return JSON.stringify(value);
   }
-  if (Array.isArray(value)) {
-    return "[" + value.map(canonicalizeJcsFixture).join(",") + "]";
-  }
+  if (Array.isArray(value)) return "[" + value.map(canonicalizeJcsFixture).join(",") + "]";
   if (typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
-    const keys = Object.keys(value).sort(); // ECMAScript UTF-16 code-unit order, as required by JCS.
+    const keys = Object.keys(value).sort();
     return "{" + keys.map(key => {
       assertUnicodeScalarString(key);
       return JSON.stringify(key) + ":" + canonicalizeJcsFixture(value[key]);
@@ -46,19 +42,22 @@ function sha256(value) {
   return crypto.createHash("sha256").update(value, "utf8").digest("hex");
 }
 
+function keyCodePoints(value) {
+  return Array.from(value, ch => ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0"));
+}
+
 test("RFC 8785 sample canonical bytes and digest match fixed vector", () => {
-  const parsed = JSON.parse(vectors.sampleInput);
-  const canonical = canonicalizeJcsFixture(parsed);
+  const canonical = canonicalizeJcsFixture(JSON.parse(vectors.sampleInput));
   assert.equal(canonical, vectors.sampleCanonical);
   assert.equal(sha256(canonical), vectors.sampleSha256);
 });
 
-test("RFC 8785 UTF-16 property ordering vector matches expected key order", () => {
+test("RFC 8785 UTF-16 property ordering vector matches expected code points", () => {
   const parsed = JSON.parse(vectors.unicodeSortInput);
-  assert.deepEqual(Object.keys(parsed).sort(), vectors.unicodeSortedKeys.map(JSON.parse.bind(null, '"')));
+  const expected = ["000D", "0031", "0080", "00F6", "20AC", "1F600", "FB33"];
+  assert.deepEqual(keyCodePoints(Object.keys(parsed).sort().join("")), expected);
   const canonical = canonicalizeJcsFixture(parsed);
-  const order = Object.keys(JSON.parse(canonical));
-  assert.deepEqual(order, vectors.unicodeSortedKeys.map(s => JSON.parse('"' + s + '"')));
+  assert.deepEqual(keyCodePoints(Object.keys(JSON.parse(canonical)).join("")), expected);
 });
 
 test("RFC 8785 Appendix B binary64 number serialization samples match", () => {
@@ -69,25 +68,24 @@ test("RFC 8785 Appendix B binary64 number serialization samples match", () => {
 });
 
 test("JCS preserves Unicode code points and does not normalize strings", () => {
-  const decomposed = "e\\u0301";
+  const decomposed = "e\u0301";
   const canonical = canonicalizeJcsFixture({ value: decomposed });
   assert.equal(JSON.parse(canonical).value, decomposed);
   assert.notEqual(JSON.parse(canonical).value, decomposed.normalize("NFC"));
 });
 
-test("JCS serializes negative zero as zero; E-ZERO strict boundary policy remains a separate precondition", () => {
+test("JCS serializes negative zero as zero; E-ZERO strict boundary policy remains separate", () => {
   assert.equal(canonicalizeJcsFixture(-0), "0");
 });
 
 test("non-finite numbers and lone surrogates are rejected", () => {
   assert.throws(() => canonicalizeJcsFixture(Number.NaN), /NON_FINITE_NUMBER/);
   assert.throws(() => canonicalizeJcsFixture(Number.POSITIVE_INFINITY), /NON_FINITE_NUMBER/);
-  assert.throws(() => canonicalizeJcsFixture("\\uD800"), /LONE_SURROGATE/);
+  assert.throws(() => canonicalizeJcsFixture(String.fromCharCode(0xD800)), /LONE_SURROGATE/);
 });
 
 test("existing synthetic E-ZERO BLOCK and UNBLOCK signed strings are already JCS-canonical", () => {
-  const sourcePath = path.join(__dirname, "fixtures", "ezero_signed_pair_crypto_vectors_v1.json");
-  const source = JSON.parse(fs.readFileSync(sourcePath, "utf8"));
+  const source = JSON.parse(fs.readFileSync(path.join(__dirname, "fixtures", "ezero_signed_pair_crypto_vectors_v1.json"), "utf8"));
   for (const item of [source.block, source.unblock]) {
     const parsed = JSON.parse(item.canonicalUtf8);
     assert.equal(canonicalizeJcsFixture(parsed), item.canonicalUtf8);
