@@ -37,7 +37,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          disable-linux-hw-accel: false
+          disable-linux-hw-accel: true
           script: gradle -I android/missed-call-instrumentation.init.gradle -p android :app:connectedDebugAndroidTest
       - name: State runtime evidence boundary
         run: echo "EMULATOR_SQLITE_TESTS_ONLY_NO_PRODUCTION_STORAGE_CHANGE_NO_DEVICE_RINGING_PROOF"
