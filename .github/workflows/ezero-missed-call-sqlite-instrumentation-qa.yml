@@ -10,7 +10,7 @@ on:
     branches:
       - ezero-missed-call-sqlite-instrumentation-test-only-20261229
     paths:
-      - "android/app/build.gradle.kts"
+      - "android/missed-call-instrumentation.init.gradle"
       - "android/app/src/androidTest/java/com/ezero/connect/MissedCallSqliteCheckpointInstrumentedTest.kt"
       - ".github/workflows/ezero-missed-call-sqlite-instrumentation-qa.yml"
 
