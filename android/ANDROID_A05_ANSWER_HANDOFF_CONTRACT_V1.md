@@ -105,29 +105,45 @@ Read-only inspection of the Android source on this branch confirms the handoff i
 
 ### Safe next implementation gate
 
-Do not add an exported URL handler, change the receiver, or remove the existing persistence until the exact approved live a05 origin and page path are established. The known Render origin is incompatible with the current Registry and gateway `PUBLIC_ORIGIN` configuration; the GitHub Pages publication and exact served assets remain unverified. Adding a guessed host/path filter could expose the one-use invite capability to an unintended app or send it to a page that cannot authenticate the relationship.
+Do not add an exported URL handler, change the receiver, or remove the existing persistence until the exact approved live a05 origin and page path are established. The known Render origin remains incompatible with the current Registry and gateway `PUBLIC_ORIGIN` configuration. A later isolated GitHub Pages release has now completed successfully (manual workflow run #9), and the user has opened the published a05 page at `https://coma39658-ctrl.github.io/null-bench/ezero_trusted_friends_staging_20261106.html`. The Pages origin `https://coma39658-ctrl.github.io` matches the `PUBLIC_ORIGIN` value in the inspected public Worker Wrangler configurations. However, this does not yet prove live Worker endpoint identity/configuration, signing-key match, or that existing saved-friend relationship transcripts were created for this origin. Adding a guessed host/path filter could expose the one-use invite capability to an unintended app or send it to a page whose relationship authorization is incompatible.
 
 Once the live destination is independently verified, implement only a strict allowlisted HTTPS handoff: validate scheme/host/port/path/query/fragment and expiry before dispatch; keep the one-use invite only in transient in-process handoff state; open the original URL with `ACTION_VIEW`; require the existing browser Accept gesture; and clear transient state on success, failure, expiry, or cancellation. Do not persist the invite, place it in FCM, log it, reconstruct it, broaden CORS, or introduce a WebView bridge/second WebRTC engine.
 
 **Current result:** FAIL — Android source handoff absent. **Blocked dependency:** exact live a05 origin/path and same-origin authorization compatibility are not yet proven. No Android code, manifest, deployment, or baseline behavior was changed by this audit.
 
 
-## GitHub Pages release-pipeline audit (2026-12-28)
+## GitHub Pages release-pipeline audit (updated 2026-12-30)
 
-Read-only inspection of the current `main` tree and this PR branch found:
+This section supersedes the earlier 2026-12-28 release-pipeline finding. The earlier audit correctly identified a missing builder in the inspected trees at that time, but that blocker was subsequently resolved through the isolated release branch and a successful manual release run.
 
-- The repository contains `.github/workflows/ezero-public-pages-only-deploy-20261217.yml`. It is **manual-only** (`workflow_dispatch`); it is not an automatic push/merge deployment.
-- The workflow's build and preflight steps invoke `scripts/build_ezero_public_pages_release_20261217.py`.
-- That exact builder path is absent from the recursive Git tree of both the inspected `main` commit (`24c609c1e92e844e3ef76e8bc0913bb24b8108fb`) and this PR branch at `7252c557976bfccc5df329607c817ffc5a6fcd48`.
-- The workflow's final verification step would fetch the deployed page and require markers for the two named public-pages Workers. This is a useful deployment-time check, but no successful run/deployment result or deployment URL was available in this read-only audit.
-- The repository HTML and JS source being present in GitHub does not prove that the public Pages host currently serves those bytes. External live fetch attempts were inaccessible from the available read-only inspection paths; this is not evidence that the website is down.
+### Verified release evidence
+
+- Dedicated release branch: `ezero-public-release-a05c50053189-20261217`.
+- Reviewed builder: `scripts/build_ezero_public_pages_release_20261217.py`, commit `8eb30f159aa8e872d4a88bc028b3a590af5ce015`.
+- The builder creates the minimal GitHub Pages artifact while preserving the a05 baseline reference `a05c500531893b5f1b1d94ba4a81d397d0a29742`; it does not change the a05 source baseline.
+- Manual workflow: `.github/workflows/ezero-public-pages-workers-manual-deploy-20261217.yml`. It selects the explicit release branch for the release build and deploys the two isolated public-pages Workers before publishing GitHub Pages.
+- GitHub Actions manual workflow run #9 completed with overall **Success** on 2026-12-30. The user-provided run page showed the `github-pages` artifact (275 KB; SHA-256 `70bf2cfb2e87ae26d7b618d09693370c141aacd10f570c744c678797289fa4ab`) and four Node.js 20 deprecation warnings. The warnings were not reported as job failures.
+- The user opened the published a05 page at `https://coma39658-ctrl.github.io/null-bench/ezero_trusted_friends_staging_20261106.html` and supplied its visible page content. This verifies page serving/display at the user-observed layer; it is not a physical-device call test.
+- The release workflow includes Worker health/origin and synthetic lifecycle/relay checks. These are CI/Worker smoke evidence only, not proof of live Android FCM delivery, lock-screen ringtone, or WebRTC between phones.
 
 ### Gate result
 
-**FAIL — reproducible Pages deployment from the inspected current source:** the manual workflow references a builder file absent from both inspected trees. Do not trigger this workflow or attempt a deployment as a workaround.
+**PASS — CI workflow:** manual release run #9 completed successfully, according to the run result supplied by the user.
 
-**UNKNOWN_NOT_PROVEN — current published Pages HTML/JS hashes, redirect/effective URL, active Pages deployment commit, and live Worker endpoints.**
+**PASS — user-observed Pages serving:** the published a05 page opened and rendered for the user at the URL above.
 
-### Safe resolution
+**PARTIAL — release artifact:** the workflow produced the GitHub Pages artifact and recorded its digest. This is not a separate independent byte-for-byte comparison of every served asset against the source branch.
 
-First recover or identify the exact reviewed builder script and verify its output manifest against the a05 baseline and required assets. Then validate the workflow on a non-deploying/preflight path. Only after source/artifact review and explicit approval should a Pages deployment be considered. Do not create a substitute builder, change Pages settings, publish, or modify the a05 page during this audit.
+**UNKNOWN_NOT_PROVEN — physical devices:** fresh two-phone foreground call retest on the newly published Pages origin, locked-screen FCM delivery, native ringtone, Answer/Reject handoff, and two-way WebRTC remain unverified.
+
+**UNKNOWN_NOT_PROVEN — live configuration:** exact deployed Worker endpoint identity, live variables/secrets/bindings, wake-signing private/public key match, and existing saved-friend transcript origins have not been independently verified from the successful workflow summary or the user's page view.
+
+### Origin compatibility interpretation
+
+- The known Render-hosted preview origin is still rejected by the currently inspected Registry and gateway configuration that expects `https://coma39658-ctrl.github.io`. Do not change shared `PUBLIC_ORIGIN` or broaden CORS to accommodate Render.
+- The newly published GitHub Pages origin matches the `PUBLIC_ORIGIN` value declared in the inspected public Worker Wrangler configurations. This is a source/config alignment, not proof that every live Worker is correctly configured or that older saved-friend relationship transcripts are compatible with the Pages origin.
+- A newly created relationship on the Pages origin and a pre-existing relationship created on the Render origin must not be treated as equivalent without explicit transcript/origin compatibility tests.
+
+### Safe next gate
+
+Keep this PR as a documentation/contract change. Before Android handoff implementation, perform read-only verification of the exact published page path and the isolated Worker endpoint/configuration, then test new and pre-existing saved-friend authorization separately. Preserve the existing foreground WebSocket and friendship behavior. Do not change shared origins, saved-friend records, keys, Android runtime code, or production settings as part of this documentation correction.
