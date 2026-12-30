@@ -1,0 +1,32 @@
+name: E-ZERO a05 FCM Android Answer Adapter Contract QA
+
+on:
+  push:
+    branches:
+      - ezero-a05-android-answer-handoff-contract-staging-20261228
+    paths:
+      - "docs/EZERO_A05_FCM_ANDROID_ANSWER_ADAPTER_CONTRACT_STAGING.md"
+      - "tests/ezero_a05_fcm_android_answer_adapter_contract_v1.test.mjs"
+      - "js/ezero_call_delivery_client_v1.js"
+      - "js/ezero_connect_media_v1.js"
+      - "js/ezero_connect_saved_calls_v1.js"
+      - "js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
+      - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
+      - ".github/workflows/ezero-a05-fcm-android-answer-adapter-contract-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-boundary-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify single-invite and native-to-browser handoff boundary
+        run: node --test tests/ezero_a05_fcm_android_answer_adapter_contract_v1.test.mjs
