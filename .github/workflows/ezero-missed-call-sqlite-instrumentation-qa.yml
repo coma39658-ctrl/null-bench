@@ -55,5 +55,15 @@ jobs:
           # The runner executes this from -p android, so the init script path
           # must be relative to that project root, not prefixed with android/.
           script: gradle -I missed-call-instrumentation.init.gradle -p android :app:connectedDebugAndroidTest
+      - name: Upload SQLite instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-instrumentation-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            android/app/build/outputs/androidTest-results/connected/
+            android/app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 7
       - name: State runtime evidence boundary
         run: echo "EMULATOR_SQLITE_TESTS_ONLY_NO_PRODUCTION_STORAGE_CHANGE_NO_DEVICE_RINGING_PROOF"
