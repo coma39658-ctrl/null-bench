@@ -1,4 +1,5 @@
 name: E-ZERO a05 FCM Android Answer Adapter Contract QA
+# Re-run after correcting the exact contract assertion.
 
 on:
   push:
