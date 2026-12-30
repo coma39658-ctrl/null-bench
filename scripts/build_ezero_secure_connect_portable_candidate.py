@@ -49,33 +49,12 @@ def main() -> None:
             raise SystemExit(f"Required app icon missing: {icon}")
         shutil.copy2(src_icon, OUT / icon)
 
-    # Copy only Secure Connect HTML dependencies. Never package the central
-    # index or unrelated E-ZERO modules into this standalone route candidate.
-    pending = [source]
-    copied: set[str] = set()
-    while pending:
-        page = pending.pop()
-        rel_page = page.relative_to(ROOT).as_posix()
-        if rel_page in copied:
-            continue
-        copied.add(rel_page)
-        html = page.read_text(encoding="utf-8")
-        for match in LOCAL_REF.finditer(html):
-            rel = local_path(match.group(1))
-            if not rel or rel.startswith(("css/", "js/")) or rel in ("icon-192.png", "icon-512.png"):
-                continue
-            candidate = ROOT / rel
-            if not candidate.is_file():
-                raise SystemExit(f"Missing local dependency referenced by {rel_page}: {rel}")
-            if candidate.suffix.lower() == ".html":
-                if candidate.name.startswith(("ezero_secure_connect_", "ezero_trusted_friends_")):
-                    pending.append(candidate)
-                else:
-                    raise SystemExit(f"Unexpected non-Secure-Connect HTML dependency: {rel}")
-            else:
-                destination = OUT / rel
-                destination.parent.mkdir(parents=True, exist_ok=True)
-                shutil.copy2(candidate, destination)
+    # The main app needs its privacy page as a local companion. Other
+    # auxiliary preview links remain on the existing central-site routes.
+    copied = {ENTRY, "ezero_secure_connect_privacy_v0_2.html"}
+    privacy_source = ROOT / "ezero_secure_connect_privacy_v0_2.html"
+    if not privacy_source.is_file():
+        raise SystemExit("Required Secure Connect privacy page is missing")
 
     for rel in sorted(copied):
         src = ROOT / rel
@@ -93,6 +72,7 @@ def main() -> None:
             )
         else:
             html = html.replace('href="./index.html"', 'href="../../index.html"')
+            html = html.replace('href="./ezero_secure_connect_live_p2p_v0_1.html"', 'href="../ezero_secure_connect_live_p2p_v0_1.html"')
         (OUT / Path(rel).name).write_text(html, encoding="utf-8")
 
     original_manifest = json.loads(manifest_source.read_text(encoding="utf-8"))
