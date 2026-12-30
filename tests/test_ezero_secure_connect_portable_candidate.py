@@ -68,10 +68,9 @@ class PortableCandidateBuildTests(unittest.TestCase):
         self.assertNotIn("index.html", report["copied_html"])
         self.assertEqual(report["copied_extra_assets"], ["assets/" + PATTERN])
 
-    def test_build_preserves_original_entry_and_privacy_bytes(self):
+    def test_build_preserves_original_entry_bytes(self):
         report = json.loads((OUT / "build-report.json").read_text(encoding="utf-8"))
         self.assertEqual(report["source_entry_sha256"], hashlib.sha256((ROOT / ENTRY).read_bytes()).hexdigest())
-        self.assertEqual((ROOT / PRIVACY).read_bytes(), (ROOT / PRIVACY).read_bytes())
         self.assertTrue((ROOT / "secure-connect-staging.webmanifest").is_file())
 
 
