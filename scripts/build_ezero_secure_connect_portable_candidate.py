@@ -82,8 +82,8 @@ def main() -> None:
             html = src.read_text(encoding="utf-8")
             html = html.replace('./secure-connect-staging.webmanifest', './manifest.webmanifest')
             html = re.sub(
-                r'(<meta\\s+property=["\\']og:url["\\']\\s+content=["\\'])[^"\\']*(["\\'])',
-                r'\\g<1>' + TARGET + r'\\2', html, flags=re.I
+                r'(<meta\s+property="og:url"\s+content=")[^"]*(")',
+                r'\1' + TARGET + r'\2', html, flags=re.I
             )
             html = html.replace('href="./index.html"', 'href="../../index.html"')
             html = html.replace(
@@ -105,7 +105,7 @@ def main() -> None:
     original_manifest["name"] = "E-ZERO Secure Connect"
     original_manifest["short_name"] = "E-ZERO Connect"
     (OUT / "manifest.webmanifest").write_text(
-        json.dumps(original_manifest, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(original_manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
     )
 
@@ -121,7 +121,7 @@ def main() -> None:
         "manifest": "manifest.webmanifest",
     }
     (OUT.parent / "build-report.json").write_text(
-        json.dumps(report, ensure_ascii=False, indent=2) + "\\n",
+        json.dumps(original_manifest, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
