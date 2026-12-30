@@ -1,0 +1,13 @@
+// Test-only configuration loaded with Gradle -I; does not alter app build files.
+allprojects {
+    afterEvaluate { project ->
+        if (project.plugins.hasPlugin('com.android.application')) {
+            def androidExtension = project.extensions.findByName('android')
+            androidExtension.defaultConfig.testInstrumentationRunner =
+                'androidx.test.runner.AndroidJUnitRunner'
+            project.dependencies.add('androidTestImplementation', 'androidx.test:runner:1.6.2')
+            project.dependencies.add('androidTestImplementation', 'androidx.test.ext:junit:1.2.1')
+            project.dependencies.add('androidTestImplementation', 'androidx.test:core:1.6.1')
+        }
+    }
+}
