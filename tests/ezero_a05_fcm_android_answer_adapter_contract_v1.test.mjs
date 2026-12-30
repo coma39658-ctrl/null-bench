@@ -38,7 +38,7 @@ test("a05 page does not activate the independent delivery client before single-i
 test("adapter remains gated until an authenticated native-to-browser handoff is implemented", async () => {
   const contract = await read("../docs/EZERO_A05_FCM_ANDROID_ANSWER_ADAPTER_CONTRACT_STAGING.md");
   assert.match(contract, /Missing adapter seam \(blocking\)/);
-  assert.match(contract, /must not enable the FCM adapter or change the a05 call button/);
+  assert.match(contract, /Do not enable the FCM adapter or change the a05 call button/);
   assert.match(contract, /one-time, authenticated Android-to-browser handoff/);
 });
 
