@@ -54,6 +54,28 @@ class PortableCandidateBuildTests(unittest.TestCase):
         self.assertIn('content="' + TARGET + '"', html)
         self.assertNotIn('href="../../index.html"', html)
 
+    def test_runtime_back_links_resolve_to_central_site(self):
+        expected = (
+            "ezero_unified_nav_v0_1.js",
+            "ezero_one_request_lab_20261106.js",
+            "ezero_trusted_stage_one_request_v0_1.js",
+        )
+        for name in expected:
+            runtime = (ROUTE / "js" / name).read_text(encoding="utf-8")
+            self.assertIn('back.href="../index.html"', runtime)
+            self.assertNotIn('back.href="./index.html"', runtime)
+
+    def test_open_graph_image_uses_candidate_local_icon(self):
+        html = (ROUTE / ENTRY).read_text(encoding="utf-8")
+        self.assertIn(
+            '<meta property="og:image" content="' + TARGET + 'icon-512.png">',
+            html,
+        )
+        self.assertNotIn(
+            'https://coma39658-ctrl.github.io/null-bench/icon-512.png',
+            html,
+        )
+
     def test_privacy_back_link_returns_to_candidate_entry(self):
         html = (ROUTE / PRIVACY).read_text(encoding="utf-8")
         self.assertIn('href="./' + ENTRY + '"', html)
