@@ -3,7 +3,7 @@ name: E-ZERO Missed Call SQLite Instrumentation QA
 on:
   pull_request:
     paths:
-      - "android/app/build.gradle.kts"
+      - "android/missed-call-instrumentation.init.gradle"
       - "android/app/src/androidTest/java/com/ezero/connect/MissedCallSqliteCheckpointInstrumentedTest.kt"
       - ".github/workflows/ezero-missed-call-sqlite-instrumentation-qa.yml"
   push:
@@ -37,6 +37,7 @@ jobs:
           arch: x86_64
           profile: pixel_2
           disable-animations: true
-          script: gradle -p android :app:connectedDebugAndroidTest
+          disable-linux-hw-accel: false
+          script: gradle -I android/missed-call-instrumentation.init.gradle -p android :app:connectedDebugAndroidTest
       - name: State runtime evidence boundary
         run: echo "EMULATOR_SQLITE_TESTS_ONLY_NO_PRODUCTION_STORAGE_CHANGE_NO_DEVICE_RINGING_PROOF"
