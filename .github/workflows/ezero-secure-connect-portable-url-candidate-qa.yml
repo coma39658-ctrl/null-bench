@@ -1,0 +1,50 @@
+name: E-ZERO Secure Connect Portable URL Candidate QA
+
+on:
+  pull_request:
+    paths:
+      - "scripts/build_ezero_secure_connect_portable_candidate.py"
+      - "tests/test_ezero_secure_connect_portable_candidate.py"
+      - ".github/workflows/ezero-secure-connect-portable-url-candidate-qa.yml"
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "secure-connect-staging.webmanifest"
+      - "css/**"
+      - "js/**"
+      - "icon-192.png"
+      - "icon-512.png"
+  push:
+    branches:
+      - ezero-secure-connect-url-portability-plan-staging-20261230
+    paths:
+      - "scripts/build_ezero_secure_connect_portable_candidate.py"
+      - "tests/test_ezero_secure_connect_portable_candidate.py"
+      - ".github/workflows/ezero-secure-connect-portable-url-candidate-qa.yml"
+      - "ezero_trusted_friends_staging_20261106.html"
+      - "secure-connect-staging.webmanifest"
+      - "css/**"
+      - "js/**"
+      - "icon-192.png"
+      - "icon-512.png"
+
+permissions:
+  contents: read
+
+jobs:
+  portable-url-candidate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build isolated candidate only
+        run: python scripts/build_ezero_secure_connect_portable_candidate.py
+      - name: Test route package and manifest
+        run: python -m unittest tests/test_ezero_secure_connect_portable_candidate.py
+      - name: Upload candidate for inspection only
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-secure-connect-portable-candidate
+          path: dist_ezero_secure_connect_candidate
+          if-no-files-found: error
+          retention-days: 7
