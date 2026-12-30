@@ -21,6 +21,10 @@ jobs:
   sqlite-instrumentation:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    env:
+      # Hosted runner has no usable KVM; Android Emulator 37+ requires
+      # this explicit opt-in when launched with -accel off (TCG).
+      ANDROID_I_WANT_MY_TCG: "yes"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +42,7 @@ jobs:
           profile: pixel_2
           disable-animations: true
           disable-linux-hw-accel: true
+          emulator-boot-timeout: 600
           script: gradle -I android/missed-call-instrumentation.init.gradle -p android :app:connectedDebugAndroidTest
       - name: State runtime evidence boundary
         run: echo "EMULATOR_SQLITE_TESTS_ONLY_NO_PRODUCTION_STORAGE_CHANGE_NO_DEVICE_RINGING_PROOF"
