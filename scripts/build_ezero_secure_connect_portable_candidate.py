@@ -10,20 +10,20 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "dist_ezero_secure_connect_candidate" / "secure-connect"
+DIST = ROOT / "dist_ezero_secure_connect_candidate"
+OUT = DIST / "secure-connect"
 ENTRY = "ezero_trusted_friends_staging_20261106.html"
 TARGET = "https://coma39658-ctrl.github.io/null-bench/secure-connect/"
 LOCAL_REF = re.compile(r'''(?:src|href)=["']([^"'#]+)["']''', re.I)
 
 
 def local_path(ref: str) -> str | None:
-    parsed = urlsplit(ref)
-    path = parsed.path
-    if not path or path.startswith("/") or parsed.scheme or path.startswith("#"):
+    path = urlsplit(ref).path.removeprefix("./")
+    if not path or path.startswith("/") or path == "index.html":
         return None
-    if path == "index.html":
-        return None
-    return path.removeprefix("./")
+    if ".." in Path(path).parts:
+        raise SystemExit(f"Unsafe parent-relative asset reference: {ref}")
+    return path
 
 
 def main() -> None:
@@ -32,12 +32,11 @@ def main() -> None:
     if not source.is_file() or not manifest_source.is_file():
         raise SystemExit("Required source HTML or staging manifest is missing")
 
-    if OUT.exists():
-        shutil.rmtree(OUT)
+    if DIST.exists():
+        shutil.rmtree(DIST)
     OUT.mkdir(parents=True)
 
-    # Keep the exact existing CSS/JS trees so all relative runtime imports and
-    # vendor assets remain available in the candidate package.
+    # Keep existing CSS/JS trees intact so runtime imports and vendor assets work.
     for directory in ("css", "js"):
         src_dir = ROOT / directory
         if not src_dir.is_dir():
@@ -50,8 +49,8 @@ def main() -> None:
             raise SystemExit(f"Required app icon missing: {icon}")
         shutil.copy2(src_icon, OUT / icon)
 
-    # Copy every local HTML dependency reachable from the entry page. The
-    # central index is deliberately not copied into the standalone package.
+    # Copy only Secure Connect HTML dependencies. Never package the central
+    # index or unrelated E-ZERO modules into this standalone route candidate.
     pending = [source]
     copied: set[str] = set()
     while pending:
@@ -67,19 +66,21 @@ def main() -> None:
                 continue
             candidate = ROOT / rel
             if not candidate.is_file():
-                raise SystemExit(f"Missing local HTML dependency referenced by {rel_page}: {rel}")
+                raise SystemExit(f"Missing local dependency referenced by {rel_page}: {rel}")
             if candidate.suffix.lower() == ".html":
-                pending.append(candidate)
+                if candidate.name.startswith(("ezero_secure_connect_", "ezero_trusted_friends_")):
+                    pending.append(candidate)
+                else:
+                    raise SystemExit(f"Unexpected non-Secure-Connect HTML dependency: {rel}")
             else:
                 destination = OUT / rel
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(candidate, destination)
 
-    # Place copied HTML dependencies at the route root, retaining their names.
-    for rel in copied:
+    for rel in sorted(copied):
         src = ROOT / rel
+        html = src.read_text(encoding="utf-8")
         if rel == ENTRY:
-            html = src.read_text(encoding="utf-8")
             html = html.replace('./secure-connect-staging.webmanifest', './manifest.webmanifest')
             html = re.sub(
                 r'(<meta\s+property="og:url"\s+content=")[^"]*(")',
@@ -91,7 +92,6 @@ def main() -> None:
                 f'href="{TARGET}"'
             )
         else:
-            html = src.read_text(encoding="utf-8")
             html = html.replace('href="./index.html"', 'href="../../index.html"')
         (OUT / Path(rel).name).write_text(html, encoding="utf-8")
 
@@ -109,19 +109,19 @@ def main() -> None:
         encoding="utf-8"
     )
 
-    digest = hashlib.sha256((OUT / ENTRY).read_bytes()).hexdigest()
     report = {
         "candidate_only": True,
         "published": False,
         "target_url": TARGET,
         "entry": ENTRY,
-        "entry_sha256": digest,
+        "entry_sha256": hashlib.sha256((OUT / ENTRY).read_bytes()).hexdigest(),
         "source_entry_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         "copied_html": sorted(copied),
         "manifest": "manifest.webmanifest",
     }
-    (OUT.parent / "build-report.json").write_text(
-        json.dumps(original_manifest, ensure_ascii=False, indent=2) + "\n",
+    report_path = DIST / "build-report.json"
+    report_path.write_text(
+        json.dumps(report, ensure_ascii=False, indent=2) + "\n",
         encoding="utf-8"
     )
     print(json.dumps(report, ensure_ascii=False, indent=2))
