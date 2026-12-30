@@ -43,6 +43,14 @@ def main() -> None:
             raise SystemExit(f"Required asset directory missing: {directory}")
         shutil.copytree(src_dir, OUT / directory)
 
+    # The nested candidate has no local index.html. Correct only copied runtime
+    # navigation assignments so the parent-site link resolves to the site root.
+    back_link_pattern = re.compile(r"""(back\.href\s*=\s*["'])\./index\.html(["'])""")
+    for script in (OUT / "js").rglob("*.js"):
+        runtime = script.read_text(encoding="utf-8")
+        runtime, _ = back_link_pattern.subn(r"\1../index.html\2", runtime)
+        script.write_text(runtime, encoding="utf-8")
+
     # Include only the SVG referenced by the Secure Connect stylesheet.
     (OUT / "assets").mkdir()
     shutil.copy2(pattern_source, OUT / "assets" / COSMIC_PATTERN)
@@ -62,6 +70,11 @@ def main() -> None:
             html = re.sub(
                 r'(<meta\s+property="og:url"\s+content=")[^"]*(")',
                 r"\1" + TARGET + r"\2", html, flags=re.I
+            )
+            # The icon is copied beside the candidate entry, not at the site root.
+            html = re.sub(
+                r'(<meta\s+property="og:image"\s+content=")[^"]*icon-512\.png(")',
+                r"\1" + TARGET + "icon-512.png" + r"\2", html, flags=re.I
             )
             # The route is /null-bench/secure-connect/, so its parent is the site root.
             html = html.replace('href="./index.html"', 'href="../index.html"')
