@@ -25,7 +25,7 @@ assert.match(updater,/function callStateSafe\(\)/);
 assert.ok((updater.match(/!callStateSafe\(\)/g)||[]).length>=2,
   "call state must be checked before fetch and again immediately before reload");
 assert.match(peer,/updateSafe:\(\)=>peer===null&&channel===null&&busy===false/);
-assert.match(signaling,/updateSafe:\(\)=>session===null && \$\("ezeroAutoIncoming"\)\?\.hidden===true/);
+assert.match(signaling,/updateSafe:\(\)=>session===null && incoming===null && \$\("ezeroAutoIncoming"\)\?\.hidden===true/);
 assert.match(updater,/targetBuildId===buildId\(\)/);
 assert.match(updater,/pending\.friendDigest===now\.friendDigest/);
 console.log("EZERO_SAFE_UPDATE_READ_ONLY_PRESERVATION_CONTRACT_PASS");
