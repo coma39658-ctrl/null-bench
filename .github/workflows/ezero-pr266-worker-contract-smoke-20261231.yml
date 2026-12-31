@@ -1,0 +1,50 @@
+name: E-ZERO PR266 Worker Contract Smoke (No Deploy)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-worker-contract-smoke
+  cancel-in-progress: true
+
+jobs:
+  synthetic-relay:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Install isolated WebSocket dependency
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm init -y
+          npm install --no-save --package-lock=false --no-audit --no-fund ws@^8
+
+      - name: Check smoke test syntax
+        run: node --check tests/ezero_pr266_signaling_worker_contract_smoke_20261231.mjs
+
+      - name: Run synthetic live Worker contract smoke
+        env:
+          EZERO_PR266_ORIGIN: https://ezero-connect-clean-preview-20261120.onrender.com
+          EZERO_PR266_WS_BASE: wss://ezero-browser-signaling-pr266-staging-20261206.coma39658.workers.dev
+        run: node tests/ezero_pr266_signaling_worker_contract_smoke_20261231.mjs
+
+      - name: Confirm no deployment boundary
+        run: |
+          echo "NO_CLOUDFLARE_SECRETS_USED"
+          echo "NO_WRANGLER_DEPLOY_COMMAND"
+          echo "NO_RENDER_DEPLOY_COMMAND"
+          echo "ONE_RANDOM_SHORT_LIVED_SYNTHETIC_ROOM_ONLY"
