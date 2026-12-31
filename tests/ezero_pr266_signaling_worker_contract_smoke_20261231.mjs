@@ -88,8 +88,8 @@ const hostFp = "a".repeat(64);
 const guestFp = "b".repeat(64);
 const offerNonce = randomBytes(16).toString("hex");
 const testSdp =
-  "v=0\\r\\no=- 1 1 IN IP4 0.0.0.0\\r\\ns=-\\r\\nt=0 0\\r\\n" +
-  "a=fingerprint:sha-256 " + "AA:".repeat(30) + "AA\\r\\n";
+  "v=0\r\no=- 1 1 IN IP4 0.0.0.0\r\ns=-\r\nt=0 0\r\n" +
+  "a=fingerprint:sha-256 " + "AA:".repeat(30) + "AA\r\n";
 
 const signal = type => {
   const issued = Date.now();
