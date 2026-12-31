@@ -1,0 +1,26 @@
+name: E-ZERO Missed Call Dedup Cap Order Characterization QA
+
+on:
+  pull_request:
+    paths:
+      - "android/app/src/main/java/com/ezero/connect/MissedCallSyncWorker.kt"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "tests/ezero_missed_call_dedup_cap_order_v1.test.mjs"
+      - ".github/workflows/ezero-missed-call-dedup-cap-order-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-dedup-cap-order-test-only-20261229
+
+permissions:
+  contents: read
+
+jobs:
+  cap-order:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Characterize 100-ID cap and iteration-order risk
+        run: node --test tests/ezero_missed_call_dedup_cap_order_v1.test.mjs
