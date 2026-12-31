@@ -1,0 +1,33 @@
+name: E-ZERO Offline Call Queue Real-DO Integration Tests
+
+on:
+  pull_request:
+    branches:
+      - ezero-offline-call-queue-fcm-coordinator-staging-20261227
+    paths:
+      - "tests/ezero_offline_call_queue_real_do_integration_v1.test.mjs"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - ".github/workflows/ezero-offline-call-queue-real-do-integration-test.yml"
+  push:
+    branches:
+      - ezero-offline-call-queue-real-do-integration-test-staging-20270101
+    paths:
+      - "tests/ezero_offline_call_queue_real_do_integration_v1.test.mjs"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - "signaling/cloudflare/src/call_delivery_private_worker_v1.js"
+      - ".github/workflows/ezero-offline-call-queue-real-do-integration-test.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  real-queue-integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run real Queue and Coordinator integration tests
+        run: node --test tests/ezero_offline_call_queue_real_do_integration_v1.test.mjs
