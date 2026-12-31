@@ -1,0 +1,85 @@
+name: E-ZERO PR266 Worker 39 tests only (no deploy)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ezero-pr266-worker-39-tests-only
+  cancel-in-progress: true
+
+jobs:
+  worker-tests:
+    if: github.ref == 'refs/heads/ezero-pr266-worker-39-tests-only-20261231'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout exact dispatched commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Verify exact source and test blobs
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD:signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js)" = "f00a979b7f12d3ca72860466628c42fc1739923d"
+          test "$(git rev-parse HEAD:tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs)" = "1668c07fb439256bd0a051766985bc8216de8145"
+          test "$(git rev-parse HEAD:tests/ezero_pr262_durable_object_workerd_runtime_20261201.test.js)" = "03d24f104569d2c68e948f2cd14cc925c64266a2"
+          test "$(git rev-parse HEAD:vitest.pr262.config.mjs)" = "a9444696eaa23edaac04614da882be5a1d8e12e9"
+          test "$(git rev-parse HEAD:signaling/cloudflare/wrangler.signaling-pr261-staging-20261129.jsonc)" = "379fa532bf1d314eb536ec02be36422c1eaaeeec"
+          echo "EXACT_SOURCE_AND_TEST_BLOBS_VERIFIED"
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run 25 Signal Lifecycle Simulation tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
+          node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
+          node --test --test-reporter=tap tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs | tee signal-lifecycle.tap
+          grep -qx '1..25' <(tail -n 1 signal-lifecycle.tap)
+          echo "SIGNAL_LIFECYCLE_25_OF_25_PASS"
+
+      - name: Install isolated Workerd test dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          npm init -y
+          npm install --no-save --package-lock=false --no-audit --no-fund vitest@^4.1.0 @cloudflare/vitest-plugin
+
+      - name: Run 14 Workerd Durable Object Runtime tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx vitest run --config vitest.pr262.config.mjs --reporter=json --outputFile=workerd-results.json
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const result = JSON.parse(fs.readFileSync("workerd-results.json", "utf8"));
+            if (result.numTotalTests !== 14 || result.numPassedTests !== 14 || result.numFailedTests !== 0) {
+              console.error(JSON.stringify({
+                total: result.numTotalTests,
+                passed: result.numPassedTests,
+                failed: result.numFailedTests
+              }));
+              process.exit(1);
+            }
+            console.log("WORKERD_RUNTIME_14_OF_14_PASS");
+          '
+
+      - name: Confirm test-only boundary
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "NO_CLOUDFLARE_SECRETS_USED"
+          echo "NO_WRANGLER_DEPLOY_COMMAND"
+          echo "NO_RENDER_DEPLOY_COMMAND"
+          echo "NO_PRODUCTION_OR_STAGING_CONFIGURATION_WRITES"
