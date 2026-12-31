@@ -35,7 +35,7 @@ The adapter must not call `createCallInvite()` twice. It must not invent a secon
 
 ## 4. Missing adapter seam (blocking)
 
-The current browser media manager owns an in-memory `active` / `pendingIncoming` state and its authenticated saved-call inbox. Android's `MainActivity` is a separate native process/runtime and currently only receives the claimed invite as an Intent extra. There is no implemented, authenticated handoff that reconstructs or resumes the matching browser media call after native Answer.
+The repository contains a candidate browser media manager with in-memory `active` / `pendingIncoming` state and an authenticated saved-call inbox, but the PR #352 a05 HTML does **not** load that module. Android's `MainActivity` is a separate native process/runtime and currently only receives the claimed invite as an Intent extra. Therefore the candidate media manager's state is not an active runtime bridge in this page. There is no implemented, authenticated handoff that reconstructs or resumes the matching browser media call after native Answer.
 
 Before wiring the call button, define and test a one-time, authenticated Android-to-browser handoff. It must:
 
