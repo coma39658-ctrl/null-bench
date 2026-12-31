@@ -12,6 +12,7 @@ on:
       - "js/ezero_connect_media_v1.js"
       - "js/ezero_connect_saved_calls_v1.js"
       - "js/ezero_trusted_friend_foreground_client_candidate_v0_1.js"
+      - "js/ezero_trusted_stage_signaling_v0_1.js"
       - "ezero_trusted_friends_staging_20261106.html"
       - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
       - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
