@@ -1,0 +1,69 @@
+name: E-ZERO Missed Call SQLite Instrumentation QA
+
+on:
+  pull_request:
+    paths:
+      - "android/missed-call-instrumentation.init.gradle"
+      - "android/app/src/androidTest/java/com/ezero/connect/MissedCallSqliteCheckpointInstrumentedTest.kt"
+      - ".github/workflows/ezero-missed-call-sqlite-instrumentation-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-sqlite-instrumentation-test-only-20261229
+    paths:
+      - "android/missed-call-instrumentation.init.gradle"
+      - "android/app/src/androidTest/java/com/ezero/connect/MissedCallSqliteCheckpointInstrumentedTest.kt"
+      - ".github/workflows/ezero-missed-call-sqlite-instrumentation-qa.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite-instrumentation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Enable KVM group permissions
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Verify KVM is available before booting the emulator
+        run: |
+          set -euo pipefail
+          id
+          ls -l /dev/kvm
+          test -r /dev/kvm
+          test -w /dev/kvm
+          echo "KVM_DEVICE_READ_WRITE_AVAILABLE"
+      - name: Run actual Android SQLite instrumentation tests on API 35 emulator
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          disable-linux-hw-accel: false
+          emulator-boot-timeout: 600
+          # The runner executes this from -p android, so the init script path
+          # must be relative to that project root, not prefixed with android/.
+          script: gradle -I missed-call-instrumentation.init.gradle -p android :app:connectedDebugAndroidTest
+      - name: Upload SQLite instrumentation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sqlite-instrumentation-reports-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            android/app/build/outputs/androidTest-results/connected/
+            android/app/build/reports/androidTests/connected/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: State runtime evidence boundary
+        run: echo "EMULATOR_SQLITE_TESTS_ONLY_NO_PRODUCTION_STORAGE_CHANGE_NO_DEVICE_RINGING_PROOF"
