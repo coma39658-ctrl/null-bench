@@ -7,6 +7,16 @@ const FP = /^(?:[0-9A-F]{2}:){31}[0-9A-F]{2}$/;
 const INSTALLATION_ID = /^[A-Za-z0-9_-]{32}$/;
 const RELATIONSHIP_ID = /^[a-f0-9]{64}$/;
 const ID = /^[A-Za-z0-9_-]{32}$/;
+
+// Enrollment Registry uses lowercase SHA-256 hex; the Queue's established
+// contract uses uppercase colon-separated SHA-256 bytes. Normalize only at
+// this service boundary, without changing the Registry wire format.
+function toQueueInstallationFingerprint(hexFingerprint) {
+  if (typeof hexFingerprint !== "string" || !/^[a-f0-9]{64}$/.test(hexFingerprint)) {
+    throw new Error("INSTALLATION_FINGERPRINT_INVALID");
+  }
+  return hexFingerprint.match(/.{2}/g).map(byte => byte.toUpperCase()).join(":");
+}
 const json = (value,status=200) => new Response(JSON.stringify(value),{
   status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Content-Type-Options":"nosniff"}
 });
@@ -114,7 +124,7 @@ export async function createPendingCall(request,env,{fetchImpl=fetch,now=Date.no
       body:JSON.stringify({
         callId:body.callId,callerFingerprint:body.callerFingerprint,
         recipientIdentityFingerprint:body.recipientFingerprint,
-        recipientInstallationFingerprint:body.installationFingerprint,
+        recipientInstallationFingerprint:toQueueInstallationFingerprint(body.installationFingerprint),
         relationshipId:body.relationshipId,installationId:body.installationId,
         devicePublicKeySpki:enrolled.installationSpki,
         invite:JSON.stringify(body.signedInvite),mode:body.mode.toUpperCase(),
