@@ -29,5 +29,7 @@ jobs:
         run: node tests/test_ezero_a05_three_fixes_staging_20261231.cjs
       - name: Verify safe-update preservation contract
         run: node tests/ezero_safe_update_preservation_contract_20261130.cjs
+      - name: Build staging files for simple-home contract test
+        run: python3 scripts/build_ezero_pr261_secure_app_render_staging_20261129.py
       - name: Verify simple-home staging preservation contract
         run: node tests/ezero_simple_home_staging_contract_20261113.cjs
