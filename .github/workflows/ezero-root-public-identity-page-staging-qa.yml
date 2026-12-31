@@ -1,0 +1,26 @@
+name: E-ZERO Root Public Identity Page Staging QA
+
+on:
+  push:
+    branches:
+      - ezero-a05-android-answer-handoff-contract-staging-20261228
+    paths:
+      - "ezero-root-public-identity-staging.html"
+      - "js/ezero_connect_identity_v1.js"
+      - "tests/test_ezero_root_public_identity_page_v1.mjs"
+      - ".github/workflows/ezero-root-public-identity-page-staging-qa.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  root-public-identity-page-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify read-only Root public identity page contract
+        run: node tests/test_ezero_root_public_identity_page_v1.mjs
