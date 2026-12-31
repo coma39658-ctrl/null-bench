@@ -86,7 +86,7 @@ test("real Queue rejects a different SPKI and does not create a pending record",
   assert.equal(q.values.has("pending"), false);
 });
 
-test("Coordinator wired to the real Queue exposes the lowercase-versus-colon fingerprint contract mismatch and sends no FCM", async () => {
+test("Coordinator normalizes the enrolled fingerprint, creates the Queue record, then sends the wake", async () => {
   const enrolledKey = await makeDeviceKey();
   const q = memoryQueue(queueSecret);
   const now = Date.now();
@@ -154,10 +154,17 @@ test("Coordinator wired to the real Queue exposes the lowercase-versus-colon fin
   const response = await createPendingCall(request, env, {
     now, sendWake: async (_env, input) => { sent.push(input); }
   });
-  assert.equal(response.status, 400);
-  assert.deepEqual(await response.json(), { error: "QUEUE_CREATE_INVALID" });
+  assert.equal(response.status, 201);
+  assert.deepEqual(await response.json(), {
+    status: "PENDING", callId, wakeStatus: "SENT"
+  });
   assert.deepEqual(calls, ["registry", "enrollment", "queue"]);
-  assert.equal(q.values.has("pending"), false);
-  assert.equal(sent.length, 0);
+  assert.equal(q.values.get("pending").status, "PENDING");
+  assert.equal(q.values.get("pending").recipientInstallationFingerprint, enrolledKey.colon);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0], {
+    callId, mode: "AUDIO", expiresAt, nonce,
+    fcmToken: "synthetic-fcm-token-value-longer-than-20"
+  });
 });
 console.log("EZERO_OFFLINE_CALL_QUEUE_REAL_DO_INTEGRATION_TEST_PASS");
