@@ -1,0 +1,26 @@
+name: E-ZERO Missed Call Single-flight Reconciliation Design QA
+
+on:
+  pull_request:
+    paths:
+      - "tests/ezero_missed_call_singleflight_reconciliation_design_v1.test.mjs"
+      - ".github/workflows/ezero-missed-call-singleflight-reconciliation-design-qa.yml"
+  push:
+    branches:
+      - ezero-missed-call-singleflight-reconcile-test-only-20261230
+
+permissions:
+  contents: read
+
+jobs:
+  singleflight-reconciliation-design:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Run isolated single-flight and bounded reconciliation models
+        run: node --test tests/ezero_missed_call_singleflight_reconciliation_design_v1.test.mjs
+      - name: State evidence boundary
+        run: echo "TEST_ONLY_MODEL_NO_ANDROID_RUNTIME_NO_QUEUE_DEPLOYMENT_NO_PHONE_RINGING_PROOF"
