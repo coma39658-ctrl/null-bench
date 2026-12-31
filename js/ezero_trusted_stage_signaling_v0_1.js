@@ -115,7 +115,10 @@
   // invitation() consumes the new fragment and strips it from the address.
   window.addEventListener("hashchange",()=>{
     if(!/^#room=[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(location.hash))return;
-    if(window.EZERO_PEER_PROFILE_TRANSPORT?.connected()){
+    // A signaling attempt is active from creation until closeRoom(), not
+    // only after the WebSocket reaches OPEN. Never reload over a pending
+    // invitation, CONNECTING socket, negotiation, or active WebRTC call.
+    if(session||incoming||window.EZERO_PEER_PROFILE_TRANSPORT?.connected()===true){
       const notice=$("ezeroAutoStatus");
       if(notice){notice.textContent="پہلی کال ختم کریں، پھر نئی دعوت کھولیں۔";notice.dataset.state="error";}
       return;
@@ -495,9 +498,16 @@
 
   async function start(){
     if(session){
+      const existing=session;
+      // Treat the whole attempt as active, including the interval before the
+      // WebSocket opens. A second tap must not replace a CONNECTING attempt.
+      if(!existing.ws||existing.ws.readyState===WebSocket.CONNECTING){
+        set("connecting");
+        return;
+      }
       // Never discard a still-valid invitation merely because Audio/Video was
       // tapped twice. Instead restore the QR for the same active room.
-      if(active()&&session.role==="host"&&localOffer){
+      if(active()&&existing.role==="host"&&localOffer){
         set("inviteReady","ready");
         document.dispatchEvent(new CustomEvent("ezero:auto-invite-ready",{detail:{link:shareLink()}}));
         return;
@@ -526,24 +536,31 @@
     session={role:"host",room,hostToken,guestToken,mode,callId:null,offerSignalId:"",
       signalIds:Object.create(null),signalStates:Object.create(null),incomingSignalStates:Object.create(null),
       offerForwarded:false,peerJoined:false};
+    const attempt=session;
     // Show a pending QR immediately; it is not shareable/usable until signaling
     // is ready and the signed SDP offer has been produced.
     document.dispatchEvent(new CustomEvent("ezero:auto-invite-preview",{detail:{link:shareLink()}}));
     set("connecting");
     try{
-      await connectSocket(session);
+      await connectSocket(attempt);
+      // An older attempt may settle after it was explicitly closed. It must
+      // never update or close a newer session.
+      if(session!==attempt)return;
       chooseStun();
       document.dispatchEvent(new CustomEvent("ezero:call-intent",{detail:{
-        direction:"outgoing",kind:session.mode
+        direction:"outgoing",kind:attempt.mode
       }}));
       // Make the room invitation shareable first. The signed WebRTC Offer
       // (and its 90-second challenge lifetime) begins only after guest joins.
-      session.stage="inviteReady";
+      attempt.stage="inviteReady";
       $("ezeroAutoShare").disabled=false;
       set("inviteReady","ready");
       document.dispatchEvent(new CustomEvent("ezero:auto-invite-ready",{detail:{link:shareLink()}}));
-      if(session.peerJoined)beginHostOffer(session);
-    }catch(error){signalError("server",error?.message);}
+      if(attempt.peerJoined)beginHostOffer(attempt);
+    }catch(error){
+      // Ignore stale completion from an attempt that no longer owns session.
+      if(session===attempt)signalError("server",error?.message);
+    }
   }
   function openedInvite(){
     if(!incoming)return;
@@ -554,17 +571,28 @@
   }
   async function accept(){
     if(session||!incoming)return;
-    const mode=incoming.mode||"audio";
+    // Consume the visible invitation synchronously before any async work.
+    // The local frozen snapshot is the only copy used by this acceptance.
+    const invite=Object.freeze({
+      room:incoming.room,guestToken:incoming.guestToken,mode:incoming.mode
+    });
+    incoming=null;
+    $("ezeroAutoIncoming").hidden=true;
+    const mode=invite.mode||"audio";
     if(mode!=="audio"&&mode!=="video")return signalError("bad");
     window.EZERO_ACTIVE_CALL_MODE=mode;window.EZERO_SELECTED_CALL_MODE=mode;
     const modeRadio=document.querySelector('input[name="mode"][value="'+mode+'"]');
     if(modeRadio){modeRadio.checked=true;modeRadio.dispatchEvent(new Event("change",{bubbles:true}));}
-    session={role:"guest",room:incoming.room,guestToken:incoming.guestToken,mode,callId:null,offerSignalId:"",
+    session={role:"guest",room:invite.room,guestToken:invite.guestToken,mode,callId:null,offerSignalId:"",
       signalIds:Object.create(null),signalStates:Object.create(null),incomingSignalStates:Object.create(null)};
-    $("ezeroAutoIncoming").hidden=true;
+    const attempt=session;
     set("connecting");
-    try{await connectSocket(session);}
-    catch(error){signalError("server",error?.message);}
+    try{await connectSocket(attempt);}
+    catch(error){
+      // A failed/obsolete acceptance never restores the consumed invitation
+      // and cannot close a later session.
+      if(session===attempt)signalError("server",error?.message);
+    }
   }
   document.addEventListener("ezero:signal-ready",event=>{
     if(!session)return;
@@ -629,7 +657,7 @@
   window.EZERO_AUTO_CALL=Object.freeze({
     // A visible incoming invitation is still a call attempt; do not reload
     // while it is waiting for the user. A live signaling session also blocks.
-    updateSafe:()=>session===null && $("ezeroAutoIncoming")?.hidden===true,
+    updateSafe:()=>session===null && incoming===null && $("ezeroAutoIncoming")?.hidden===true,
     openInvite(link){
       if(session||window.EZERO_PEER_PROFILE_TRANSPORT?.connected()===true)return false;
       const next=invitation(link,false);if(!next)return false;
