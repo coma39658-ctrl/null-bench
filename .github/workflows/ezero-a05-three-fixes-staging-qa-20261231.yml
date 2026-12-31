@@ -6,6 +6,7 @@ on:
     paths:
       - 'js/ezero_trusted_stage_signaling_v0_1.js'
       - 'tests/test_ezero_a05_three_fixes_staging_20261231.cjs'
+      - 'tests/ezero_safe_update_preservation_contract_20261130.cjs'
       - '.github/workflows/ezero-a05-three-fixes-staging-qa-20261231.yml'
   workflow_dispatch:
 permissions:
@@ -25,3 +26,5 @@ jobs:
         run: node --check js/ezero_trusted_stage_signaling_v0_1.js
       - name: Verify the three approved lifecycle corrections
         run: node tests/test_ezero_a05_three_fixes_staging_20261231.cjs
+      - name: Verify safe-update preservation contract
+        run: node tests/ezero_safe_update_preservation_contract_20261130.cjs
