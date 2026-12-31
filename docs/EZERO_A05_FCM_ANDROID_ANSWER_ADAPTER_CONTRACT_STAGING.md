@@ -6,12 +6,12 @@ Scope: define the safe boundary between the existing a05 foreground WebRTC call 
 ## 1. Existing components and verified boundaries
 
 - `js/ezero_connect_saved_calls_v1.js` creates a fresh signed saved-friend invite. Its payload binds caller/recipient fingerprints, relationshipId, callId, nonce, mode, origin, issue time and expiry.
-- `js/ezero_connect_media_v1.js` currently creates that invite, opens the saved-call inbox, and sends the invite through `sendCallInvite()`. Its active/pending call state is held in the browser runtime.
-- `js/ezero_call_delivery_client_v1.js` independently calls `createCallInvite()` and POSTs the signed envelope to `/v1/calls/pending`. Calling this independently beside the media manager would create a second invite/callId; it must not be wired as a second independent call creator.
+- The PR #352 a05 HTML currently loads `js/ezero_trusted_stage_signaling_v0_1.js`, `js/ezero_trusted_friend_foreground_client_candidate_v0_1.js`, and `js/ezero_trusted_friends_controls_candidate_v0_1.js`. The loaded foreground controls use the existing a05 caller flow and forward its already-created invite through the foreground client.
+- `js/ezero_connect_media_v1.js` and `js/ezero_call_delivery_client_v1.js` are candidate source modules present in the repository, but the PR #352 HTML does **not** load either one. Their source-level invite-creation behavior must not be described as active page behavior. If both are ever integrated independently, they could create competing invite/callId paths; do not wire either as a second independent call creator.
 - `call_pending_caller_gateway_v1.js` validates the exact signed envelope, authorizes the saved-friend relationship, resolves the recipient Android installation, and forwards the same signed invite to the private coordinator.
 - `CallActionReceiver.kt` claims/rejects the queued call. On Answer it passes the claimed invite to `MainActivity`.
 - `MainActivity.showPendingCall()` currently displays that the WebRTC handoff is not enabled. It does not pass the invite into a browser media runtime.
-- The a05 HTML currently loads `ezero_trusted_friend_foreground_client_candidate_v0_1.js`; it does not load `ezero_call_delivery_client_v1.js`.
+- The PR #352 a05 HTML loads the signaling script, foreground-friend client, and trusted-friends controls. It does not load `ezero_connect_media_v1.js` or `ezero_call_delivery_client_v1.js`; repository presence of those candidate modules is not evidence that either is active in this page.
 
 ## 2. Required single-call invariant
 
