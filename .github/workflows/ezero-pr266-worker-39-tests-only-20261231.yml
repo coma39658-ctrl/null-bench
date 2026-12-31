@@ -46,7 +46,7 @@ jobs:
           node --input-type=module --check < signaling/cloudflare/src/worker_pr261_signed_call_challenge_v2_20261130.js
           node --check tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs
           node --test --test-reporter=tap tests/ezero_pr262_worker_signal_lifecycle_runtime_simulation_20261130.cjs | tee signal-lifecycle.tap
-          grep -qx '1..25' <(tail -n 1 signal-lifecycle.tap)
+          grep -Fqx '1..25' signal-lifecycle.tap
           echo "SIGNAL_LIFECYCLE_25_OF_25_PASS"
 
       - name: Install isolated Workerd test dependencies
