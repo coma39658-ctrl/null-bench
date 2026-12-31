@@ -3,14 +3,31 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const [page, delivery, media, savedCalls, receiver, main] = await Promise.all([
+const [page, signaling, delivery, media, savedCalls, receiver, main] = await Promise.all([
   read("../ezero_trusted_friends_staging_20261106.html"),
+  read("../js/ezero_trusted_stage_signaling_v0_1.js"),
   read("../js/ezero_call_delivery_client_v1.js"),
   read("../js/ezero_connect_media_v1.js"),
   read("../js/ezero_connect_saved_calls_v1.js"),
   read("../android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"),
   read("../android/app/src/main/java/com/ezero/connect/MainActivity.kt")
 ]);
+
+test("PR branch uses its startup invite parser, not the preserved baseline public API", () => {
+  assert.match(signaling, /const incoming\\s*=\\s*invitation\\(\\)/);
+  assert.match(signaling, /location\\.hash/);
+  assert.match(signaling, /ezeroAutoAccept/);
+  assert.doesNotMatch(signaling, /window\\.EZERO_AUTO_CALL/);
+  assert.doesNotMatch(signaling, /openInvite\\s*\\(\\s*link\\s*\\)/);
+});
+
+test("a05 HTML loads signaling and controls but not candidate media or delivery modules", () => {
+  assert.match(page, /ezero_trusted_stage_signaling_v0_1\\.js/);
+  assert.match(page, /ezero_trusted_friend_foreground_client_candidate_v0_1\\.js/);
+  assert.match(page, /ezero_trusted_friends_controls_candidate_v0_1\\.js/);
+  assert.doesNotMatch(page, /ezero_connect_media_v1\\.js/);
+  assert.doesNotMatch(page, /ezero_call_delivery_client_v1\\.js/);
+});
 
 test("delivery client forwards the signed invite envelope without inventing a new invite format", () => {
   assert.match(delivery, /EZERO-CALL-PENDING-REQUEST-1/);
