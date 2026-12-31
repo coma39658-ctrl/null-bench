@@ -35,7 +35,7 @@ test("delivery client forwards the signed invite envelope without inventing a ne
   assert.match(delivery, /recipientRingingConfirmed:\s*false/);
 });
 
-test("existing media path owns invite creation and foreground inbox delivery", () => {
+test("candidate media module source defines invite creation and foreground inbox delivery", () => {
   assert.match(media, /createCallInvite\(\{\s*recipientFingerprint,\s*mode\s*\}\)/);
   assert.match(media, /sendCallInvite\(invite\.inviteCode\)/);
   assert.match(savedCalls, /createCallInvite/);
