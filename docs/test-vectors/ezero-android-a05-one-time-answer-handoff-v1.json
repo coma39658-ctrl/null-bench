@@ -1,26 +1,22 @@
 {
-  "protocol": "E-ZERO-ANDROID-A05-ONE-TIME-HANDOFF-TEST-VECTORS-1",
-  "status": "DESIGN_ONLY_NOT_EXECUTABLE",
+  "protocol": "E-ZERO-FROZEN-A05-LEGACY-INVITE-COMPATIBILITY-1",
+  "status": "EXECUTABLE_STATIC_GUARD_TESTS",
+  "baseline": "a05c500531893b5f1b1d94ba4a81d397d0a29742",
   "notes": [
-    "These are contract test cases, not proof that a runtime implementation exists.",
+    "These tests cover the frozen a05 page and legacy room-URL parser only.",
+    "They do not validate EZERO-CALL1 signatures, Queue claims, Android handoff, or real calls.",
     "Never use real call invites, tokens, keys, fingerprints, or production identifiers in fixtures."
   ],
   "cases": [
-    {"id":"H01","input":"valid wake + matching CLAIMED response + valid trusted-peer invite","expected":"ACCEPT_ONCE"},
-    {"id":"H02","input":"mode mismatch between wake, response, and signed invite","expected":"REJECT"},
-    {"id":"H03","input":"callId mismatch","expected":"REJECT"},
-    {"id":"H04","input":"nonce mismatch or replay","expected":"REJECT"},
-    {"id":"H05","input":"recipient identity or installation fingerprint mismatch","expected":"REJECT"},
-    {"id":"H06","input":"invite prefix is not EZERO-CALL1.","expected":"REJECT"},
-    {"id":"H07","input":"signature invalid or signed payload has extra/missing keys","expected":"REJECT"},
-    {"id":"H08","input":"wrong origin, wrong recipient, wrong relationship, or expired invite","expected":"REJECT"},
-    {"id":"H09","input":"attempt to route invite code into legacy URL openInvite API","expected":"REJECT_AND_DO_NOT_CALL_LEGACY_API"},
-    {"id":"H10","input":"WebMessage from non-allowlisted origin, subframe, opaque origin, or wrong port","expected":"REJECT"},
-    {"id":"H11","input":"second consume attempt for same handoff record","expected":"REPLAY_REJECTED"},
-    {"id":"H12","input":"Reject, cancel, expiry, page failure, or validation failure","expected":"DELETE_RECORD_AND_SYNC_MISSED_CALL"},
-    {"id":"H13","input":"fresh call after terminal cleanup with new callId and nonce","expected":"INDEPENDENT_NEW_HANDOFF"},
-    {"id":"H14","input":"microphone/camera permission absent","expected":"OS_PERMISSION_FLOW_NO_BYPASS"},
-    {"id":"H15","input":"external redirect, cleartext, mixed content, file/content navigation","expected":"BLOCK_NAVIGATION"},
-    {"id":"H16","input":"WebRTC signaling fails after successful invite verification","expected":"REPORT_FAILURE_AND_CLEAR_LOCAL_STATE"}
+    {"id":"A01","input":"frozen page canonical URL and exact page path","expected":"MATCH"},
+    {"id":"A02","input":"frozen page loads existing signaling script","expected":"MATCH"},
+    {"id":"A03","input":"valid same-origin room URL with 32-char room and 43-char token","expected":"ACCEPT_LEGACY_URL_FORMAT_ONLY"},
+    {"id":"A04","input":"same URL with mode=video","expected":"ACCEPT_LEGACY_URL_FORMAT_ONLY"},
+    {"id":"A05","input":"foreign origin or different page path","expected":"REJECT"},
+    {"id":"A06","input":"malformed room fragment or wrong token length","expected":"REJECT"},
+    {"id":"A07","input":"mode other than audio or video","expected":"REJECT"},
+    {"id":"A08","input":"EZERO-CALL1 authorization code passed to legacy URL parser","expected":"REJECT"},
+    {"id":"A09","input":"saved-call verifier module/API absent from frozen page","expected":"CONFIRM_ABSENT"},
+    {"id":"A10","input":"future signed-call verifier and accepted-call adapter","expected":"UNKNOWN_NOT_PROVEN"}
   ]
 }
