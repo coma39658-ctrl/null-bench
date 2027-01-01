@@ -62,11 +62,7 @@
     const start=$("ezeroOneScanInvite");if(start)start.disabled=false;
   }
   function safeInvite(value){
-    let url;
-    try{url=new URL(value);}catch(_){return false;}
-    const validOrigin=url.origin===location.origin;
-    const validPage=url.pathname.endsWith("/ezero_trusted_friends_staging_20261106.html");
-    return validOrigin&&validPage&&/^#room=[A-Za-z0-9_-]{32}\.[A-Za-z0-9_-]{43}$/.test(url.hash);
+    return window.EZERO_INVITE_URL_POLICY?.isSafeInviteUrl(value,location.origin)===true;
   }
   // A call button initiates a real connection attempt, not a sticky choice.
   // Legacy JS changes its presentation first; we clear the selected state
