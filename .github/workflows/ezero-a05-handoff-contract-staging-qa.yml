@@ -54,7 +54,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run frozen a05 and Android bridge static contract tests
-        run: npm run test:a05-handoff-contract
+      - name: Run frozen a05, Android bridge, and QR URL policy tests
+        run: npm run test:a05-handoff-contract && npm run test:qr-url-policy
       - name: State runtime evidence boundary
         run: echo "STATIC_SOURCE_CONTRACT_ONLY_NO_ANDROID_RUNTIME_NO_WEBVIEW_HANDOFF_NO_DEVICE_OR_CALL_PROOF"
