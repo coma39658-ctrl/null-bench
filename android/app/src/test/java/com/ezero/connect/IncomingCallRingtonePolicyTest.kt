@@ -23,6 +23,12 @@ class IncomingCallRingtonePolicyTest {
     }
 
     @Test
+    fun rejectedRingtoneServiceStartKeepsMissedCallSyncScheduled() {
+        assertTrue(IncomingCallRingtonePolicy.shouldScheduleMissedCallSync(false))
+        assertFalse(IncomingCallRingtonePolicy.shouldScheduleMissedCallSync(true))
+    }
+
+    @Test
     fun stopActionMustMatchTheCurrentlyRingingCall() {
         assertTrue(IncomingCallRingtonePolicy.matchesActiveCall("call-A", "call-A"))
         assertFalse(IncomingCallRingtonePolicy.matchesActiveCall("call-A", "call-B"))
