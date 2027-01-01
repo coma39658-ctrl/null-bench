@@ -35,7 +35,7 @@ function validRequest(body,now,expectedOrigin){
     body.callerFingerprint===body.recipientFingerprint||
     !ID.test(body.callId||"")||!ID.test(body.nonce||"")||
     !["audio","video"].includes(body.mode)||
-    !Number.isSafeInteger(body.expiresAt)||body.expiresAt<=now||body.expiresAt>now+30_000||
+    !Number.isSafeInteger(body.expiresAt)||body.expiresAt<=now||body.expiresAt>now+120_000||
     !exactKeys(body.signedInvite,["payload","signature"])||
     !exactKeys(body.signedInvite.payload,inviteKeys)||
     !/^[A-Za-z0-9_-]{86}$/.test(body.signedInvite.signature||"")||
@@ -49,7 +49,7 @@ function validRequest(body,now,expectedOrigin){
     invite.nonce===body.nonce&&invite.mode===body.mode&&invite.expiresAt===body.expiresAt&&
     invite.callerFingerprint===body.callerFingerprint&&invite.recipientFingerprint===body.recipientFingerprint&&
     Number.isSafeInteger(invite.issuedAt)&&invite.issuedAt<=now+5_000&&
-    invite.expiresAt>invite.issuedAt&&invite.expiresAt-invite.issuedAt<=30_000;
+    invite.expiresAt>invite.issuedAt&&invite.expiresAt-invite.issuedAt<=120_000;
 }
 function registryFingerprintFromHex(value){
   if(typeof value!=="string"||! /^[a-f0-9]{64}$/.test(value))throw new Error("INSTALLATION_FINGERPRINT_INVALID");

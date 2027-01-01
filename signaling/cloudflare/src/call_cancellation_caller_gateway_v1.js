@@ -69,7 +69,7 @@ function validInviteBinding(body, now, origin) {
     body.callerFingerprint !== body.recipientFingerprint &&
     ID.test(body.callId || "") && ID.test(body.nonce || "") &&
     MODES.has(body.mode) &&
-    Number.isSafeInteger(body.expiresAt) && body.expiresAt > now && body.expiresAt <= now + 30_000 &&
+    Number.isSafeInteger(body.expiresAt) && body.expiresAt > now && body.expiresAt <= now + 120_000 &&
     ID.test(body.installationId || "") &&
     exactKeys(body.signedInvite, ["payload", "signature"]) &&
     exactKeys(invite, inviteKeys) &&
@@ -82,7 +82,7 @@ function validInviteBinding(body, now, origin) {
     invite.callId === body.callId && invite.nonce === body.nonce &&
     invite.mode === body.mode && invite.expiresAt === body.expiresAt &&
     Number.isSafeInteger(invite.issuedAt) && invite.issuedAt <= now + 5_000 &&
-    invite.expiresAt > invite.issuedAt && invite.expiresAt - invite.issuedAt <= 30_000;
+    invite.expiresAt > invite.issuedAt && invite.expiresAt - invite.issuedAt <= 120_000;
 }
 
 async function verifyCallerCancelProof(body, now, origin) {

@@ -41,9 +41,9 @@
         !ID.test(invite.callId || "") || !ID.test(invite.nonce || "") ||
         !FP.test(invite.callerFingerprint || "") || !FP.test(invite.recipientFingerprint || "") ||
         !MODES.has(invite.mode) || !Number.isSafeInteger(invite.expiresAt) ||
-        invite.expiresAt <= Date.now() || invite.expiresAt > Date.now() + 30_000 ||
+        invite.expiresAt <= Date.now() || invite.expiresAt > Date.now() + 120_000 ||
         !Number.isSafeInteger(invite.issuedAt) || invite.expiresAt <= invite.issuedAt ||
-        invite.expiresAt - invite.issuedAt > 30_000 ||
+        invite.expiresAt - invite.issuedAt > 120_000 ||
         relationshipId !== invite.relationshipId ||
         recipientFingerprint !== invite.recipientFingerprint ||
         !/^[a-f0-9]{64}$/.test(relationshipId || "") ||

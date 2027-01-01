@@ -1,0 +1,56 @@
+name: E-ZERO 120-second locked-screen call lifecycle QA
+
+on:
+  pull_request:
+    paths:
+      - 'js/ezero_connect_saved_calls_v1.js'
+      - 'js/ezero_call_cancellation_client_v1.js'
+      - 'signaling/cloudflare/src/call_pending_caller_gateway_v1.js'
+      - 'signaling/cloudflare/src/call_cancellation_caller_gateway_v1.js'
+      - 'signaling/cloudflare/src/call_delivery_private_worker_v1.js'
+      - 'signaling/cloudflare/src/offline_call_queue_do_v1.mjs'
+      - 'signaling/cloudflare/src/fcm_call_wake_sender_v1.js'
+      - 'android/app/src/main/java/com/ezero/connect/IncomingCallPayload.kt'
+      - 'android/app/src/main/java/com/ezero/connect/IncomingCallRingtonePolicy.kt'
+      - 'android/app/src/main/java/com/ezero/connect/IncomingCallNotifications.kt'
+      - 'tests/ezero_call_120s_lifecycle_contract_v1.test.mjs'
+      - 'tests/ezero_call_pending_caller_gateway_v1.test.mjs'
+      - 'tests/ezero_call_cancellation_caller_gateway_v1.test.mjs'
+      - 'tests/ezero_private_call_delivery_coordinator_v1.test.mjs'
+      - 'tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs'
+      - '.github/workflows/ezero-call-120s-lifecycle-staging-qa.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  call-lifecycle-contracts:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check changed JavaScript syntax
+        run: |
+          set -euo pipefail
+          node --check js/ezero_connect_saved_calls_v1.js
+          node --check js/ezero_call_cancellation_client_v1.js
+          node --check signaling/cloudflare/src/call_pending_caller_gateway_v1.js
+          node --check signaling/cloudflare/src/call_cancellation_caller_gateway_v1.js
+          node --check signaling/cloudflare/src/call_delivery_private_worker_v1.js
+          node --check signaling/cloudflare/src/offline_call_queue_do_v1.mjs
+          node --check signaling/cloudflare/src/fcm_call_wake_sender_v1.js
+      - name: Run 120-second boundary and fail-closed lifecycle tests
+        run: |
+          node --test \
+            tests/ezero_call_120s_lifecycle_contract_v1.test.mjs \
+            tests/ezero_call_pending_caller_gateway_v1.test.mjs \
+            tests/ezero_call_cancellation_caller_gateway_v1.test.mjs \
+            tests/ezero_private_call_delivery_coordinator_v1.test.mjs \
+            tests/ezero_offline_call_queue_claim_missed_sync_v1.test.mjs
+      - name: State evidence boundary
+        run: echo 'SOURCE_AND_CI_ONLY_NO_FCM_DELIVERY_NO_ANDROID_RINGING_NO_PHYSICAL_PHONE_PROOF'
