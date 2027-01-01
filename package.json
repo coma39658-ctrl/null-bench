@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "build:ezero-qr": "esbuild scripts/ezero_connect_qr_entry_v1.js --bundle --format=iife --global-name=EZERO_QR_BUNDLE --outfile=js/ezero_qr_runtime_v1.js --minify",
-    "test:a05-handoff-contract": "node --test scripts/tests/ezero-a05-handoff-contract.test.mjs"
+    "test:a05-handoff-contract": "node --test scripts/tests/ezero-a05-handoff-contract.test.mjs scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
   },
   "dependencies": {
     "qr": "0.7.2"
