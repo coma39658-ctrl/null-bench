@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - ezero-a05-answer-handoff-bridge-tests-staging-20270101
+      - ezero-call-lifecycle-30s-120s-design-tests-staging-20270101
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_trusted_stage_signaling_v0_1.js"
@@ -15,6 +16,8 @@ on:
       - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
       - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
+      - "scripts/tests/ezero-incoming-call-lifecycle-reference-model.test.mjs"
+      - "docs/ezero-incoming-call-lifecycle-30s-120s-design-staging.md"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
   pull_request:
@@ -47,7 +50,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run frozen a05 and Android bridge static contract tests
+      - name: Run frozen a05, Android bridge and lifecycle reference model tests
         run: npm run test:a05-handoff-contract
       - name: State runtime evidence boundary
-        run: echo "STATIC_SOURCE_CONTRACT_ONLY_NO_ANDROID_RUNTIME_NO_WEBVIEW_HANDOFF_NO_DEVICE_OR_CALL_PROOF"
+        run: echo "DESIGN_AND_STATIC_REFERENCE_MODEL_ONLY_NO_ANDROID_RUNTIME_NO_QUEUE_DO_INTEGRATION_NO_WEBVIEW_HANDOFF_NO_DEVICE_OR_CALL_PROOF"
