@@ -15,6 +15,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.os.PowerManager
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 
@@ -70,7 +71,9 @@ class IncomingCallRingtoneService : Service() {
             } else {
                 startForeground(FOREGROUND_NOTIFICATION_ID, notification)
             }
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to enter foreground for verified incoming call", error)
+            scheduleMissedCallSync()
             stopSelf(startId)
             return START_NOT_STICKY
         }
@@ -92,7 +95,10 @@ class IncomingCallRingtoneService : Service() {
         stopPlayer()
         val ringtoneUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            ?: return
+        if (ringtoneUri == null) {
+            failRingtone("No system ringtone URI is available")
+            return
+        }
         val next = MediaPlayer()
         try {
             next.setAudioAttributes(
@@ -107,23 +113,42 @@ class IncomingCallRingtoneService : Service() {
                 if (activeCallId == currentCallId && activeCallNonce == currentCallNonce) {
                     try {
                         prepared.start()
-                    } catch (_: IllegalStateException) {
-                        stopSelf()
+                    } catch (error: Exception) {
+                        failRingtone("MediaPlayer could not start the selected ringtone", error)
                     }
                 } else {
                     prepared.release()
                 }
             }
-            next.setOnErrorListener { _, _, _ ->
-                stopSelf()
+            next.setOnErrorListener { _, what, extra ->
+                failRingtone("MediaPlayer error what=$what extra=$extra")
                 true
             }
             next.setDataSource(this, ringtoneUri)
             player = next
             next.prepareAsync()
-        } catch (_: Exception) {
+        } catch (error: Exception) {
             try { next.release() } catch (_: Exception) { }
             player = null
+            failRingtone("Unable to prepare the selected system ringtone", error)
+        }
+    }
+
+    private fun failRingtone(reason: String, error: Throwable? = null) {
+        if (error == null) Log.e(TAG, reason) else Log.e(TAG, reason, error)
+        scheduleMissedCallSync()
+        stopPlayer()
+        stopSelf()
+    }
+
+    private fun scheduleMissedCallSync() {
+        try {
+            if (currentCallId != null) {
+                MissedCallSyncScheduler.scheduleImmediate(this)
+                MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
+            }
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to schedule missed-call outcome sync after ringtone failure", error)
         }
     }
 
@@ -193,6 +218,7 @@ class IncomingCallRingtoneService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     companion object {
+        private const val TAG = "EzeroNativeRingtone"
         private const val SERVICE_CHANNEL_ID = "ezero_call_lifecycle_v1"
         private const val FOREGROUND_NOTIFICATION_ID = 0x455A4552
         private const val EXTRA_CALL_ID = "ezero_ringtone_call_id"

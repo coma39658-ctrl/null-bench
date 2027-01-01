@@ -1,9 +1,14 @@
 package com.ezero.connect
 
+import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class IncomingCallMessagingService : FirebaseMessagingService() {
+    companion object {
+        private const val TAG = "EzeroIncomingCall"
+    }
+
     override fun onNewToken(token: String) {
         AndroidPushTokenRegistrationV1.onNewToken(applicationContext, token)
     }
@@ -24,7 +29,10 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
         val payload = IncomingCallPayload.parse(message.data) ?: return
         val callNonce = message.data["nonce"] ?: return
         if (IncomingCallRingtoneService.isTerminalCall(this, payload.callId, callNonce)) return
-        IncomingCallNotifications.show(
+
+        // Never play an audio-only alert when the user cannot see Answer/Reject.
+        // Keep the server-side call outcome sync scheduled so expiry becomes a missed call.
+        val notificationPosted = IncomingCallNotifications.show(
             context = this,
             callId = payload.callId,
             mode = payload.mode,
@@ -32,7 +40,17 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             expiresAt = payload.expiresAt,
             wakeData = message.data
         )
-        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt, callNonce)
+        if (!notificationPosted) {
+            MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
+            return
+        }
+
+        val ringtoneStartAccepted = IncomingCallRingtoneService.start(
+            this, payload.callId, payload.expiresAt, callNonce
+        )
+        if (IncomingCallRingtonePolicy.shouldScheduleMissedCallSync(ringtoneStartAccepted)) {
+            Log.w(TAG, "Native ringtone service did not accept call wake; keeping outcome sync scheduled")
+        }
         MissedCallSyncScheduler.scheduleImmediate(this)
         MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }

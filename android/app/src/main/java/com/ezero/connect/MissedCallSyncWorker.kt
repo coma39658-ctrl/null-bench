@@ -84,8 +84,16 @@ internal class MissedCallSyncWorker(
                 if (!callId.matches(Regex("^[A-Za-z0-9_-]{8,128}$")) ||
                     (mode != "AUDIO" && mode != "VIDEO") || missedAt <= 0L ||
                     callId in notified) continue
-                IncomingCallNotifications.showMissedCall(applicationContext, callId, mode, missedAt)
-                notified.add(callId)
+                // Do not permanently mark a call as notified if Android rejects
+                // the notification between the permission check and notify().
+                if (IncomingCallNotifications.showMissedCall(
+                        applicationContext, callId, mode, missedAt
+                    )
+                ) {
+                    notified.add(callId)
+                } else {
+                    return Result.retry()
+                }
             }
             while (notified.size > 100) notified.remove(notified.first())
             prefs.edit().putStringSet("missed_call_notifications_v1", notified).apply()
