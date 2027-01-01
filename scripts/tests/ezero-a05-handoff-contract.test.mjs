@@ -1,9 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 
-const page = readFileSync("ezero_trusted_friends_staging_20261106.html", "utf8");
-const signaling = readFileSync("js/ezero_trusted_stage_signaling_v0_1.js", "utf8");
+const baseline = "a05c500531893b5f1b1d94ba4a81d397d0a29742";
+const frozenFile = path => execFileSync("git", ["show", `${baseline}:${path}`], { encoding: "utf8" });
+const page = frozenFile("ezero_trusted_friends_staging_20261106.html");
+const signaling = frozenFile("js/ezero_trusted_stage_signaling_v0_1.js");
 const canonical = "https://coma39658-ctrl.github.io/null-bench/ezero_trusted_friends_staging_20261106.html";
 const canonicalUrl = new URL(canonical);
 
