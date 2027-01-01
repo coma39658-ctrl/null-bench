@@ -3,18 +3,32 @@ name: E-ZERO Frozen a05 Handoff Contract Tests
 on:
   push:
     branches:
-      - ezero-a05-handoff-contract-tests-staging-20270101
+      - ezero-a05-answer-handoff-bridge-tests-staging-20270101
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "js/ezero_connect_saved_calls_v1.js"
+      - "js/ezero_connect_trust_v1.js"
+      - "js/ezero_connect_media_v1.js"
+      - "android/app/src/main/java/com/ezero/connect/AndroidCallQueueClientV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
+      - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
+      - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
   pull_request:
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "js/ezero_connect_saved_calls_v1.js"
+      - "js/ezero_connect_trust_v1.js"
+      - "js/ezero_connect_media_v1.js"
+      - "android/app/src/main/java/com/ezero/connect/AndroidCallQueueClientV1.kt"
+      - "android/app/src/main/java/com/ezero/connect/CallActionReceiver.kt"
+      - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
+      - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
 
@@ -33,7 +47,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Run frozen a05 compatibility guard tests
+      - name: Run frozen a05 and Android bridge static contract tests
         run: npm run test:a05-handoff-contract
       - name: State runtime evidence boundary
         run: echo "STATIC_SOURCE_CONTRACT_ONLY_NO_ANDROID_RUNTIME_NO_WEBVIEW_HANDOFF_NO_DEVICE_OR_CALL_PROOF"
