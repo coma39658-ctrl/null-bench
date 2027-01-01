@@ -1,9 +1,14 @@
 package com.ezero.connect
 
+import android.util.Log
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
 class IncomingCallMessagingService : FirebaseMessagingService() {
+    companion object {
+        private const val TAG = "EzeroIncomingCall"
+    }
+
     override fun onNewToken(token: String) {
         AndroidPushTokenRegistrationV1.onNewToken(applicationContext, token)
     }
@@ -40,7 +45,12 @@ class IncomingCallMessagingService : FirebaseMessagingService() {
             return
         }
 
-        IncomingCallRingtoneService.start(this, payload.callId, payload.expiresAt, callNonce)
+        val ringtoneStartAccepted = IncomingCallRingtoneService.start(
+            this, payload.callId, payload.expiresAt, callNonce
+        )
+        if (IncomingCallRingtonePolicy.shouldScheduleMissedCallSync(ringtoneStartAccepted)) {
+            Log.w(TAG, "Native ringtone service did not accept call wake; keeping outcome sync scheduled")
+        }
         MissedCallSyncScheduler.scheduleImmediate(this)
         MissedCallSyncScheduler.scheduleAfterCallExpiry(this)
     }
