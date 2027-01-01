@@ -9,6 +9,9 @@ internal object IncomingCallRingtonePolicy {
         return remaining.coerceAtMost(MAX_RING_WINDOW_MS)
     }
 
+    fun shouldScheduleMissedCallSync(ringtoneStartAccepted: Boolean): Boolean =
+        !ringtoneStartAccepted
+
     fun matchesActiveCall(activeCallId: String?, requestedCallId: String): Boolean =
         !activeCallId.isNullOrBlank() && activeCallId == requestedCallId
 }
