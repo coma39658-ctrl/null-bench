@@ -5,6 +5,7 @@ on:
     branches:
       - ezero-a05-answer-handoff-bridge-tests-staging-20270101
       - ezero-qr-url-validation-staging-20270101
+      - ezero-qr-preview-artifact-staging-20270101
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_trusted_stage_signaling_v0_1.js"
@@ -19,6 +20,7 @@ on:
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
       - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
       - "scripts/tests/ezero-qr-url-policy.test.mjs"
+      - "scripts/build_ezero_qr_preview_artifact.py"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
   pull_request:
@@ -54,7 +56,19 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - name: Run frozen a05, Android bridge, and QR URL policy tests
         run: npm run test:a05-handoff-contract && npm run test:qr-url-policy
+      - name: Validate and package isolated QR preview
+        run: python3 scripts/build_ezero_qr_preview_artifact.py --output dist/ezero-qr-validation-preview.zip
+      - name: Preserve isolated QR preview ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: ezero-qr-validation-preview
+          path: dist/ezero-qr-validation-preview.zip
+          if-no-files-found: error
+          retention-days: 7
       - name: State runtime evidence boundary
-        run: echo "STATIC_SOURCE_CONTRACT_ONLY_NO_ANDROID_RUNTIME_NO_WEBVIEW_HANDOFF_NO_DEVICE_OR_CALL_PROOF"
+        run: echo "STATIC_QR_PREVIEW_ARTIFACT_ONLY_NOT_HTTPS_HOSTED_NO_ANDROID_DEVICE_OR_WEBRTC_CALL_PROOF"
