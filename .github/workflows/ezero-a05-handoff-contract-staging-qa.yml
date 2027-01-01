@@ -21,6 +21,8 @@ on:
     paths:
       - "ezero_trusted_friends_staging_20261106.html"
       - "js/ezero_trusted_stage_signaling_v0_1.js"
+      - "js/ezero_trusted_stage_one_request_v0_1.js"
+      - "js/ezero_secure_invite_url_policy_v1.js"
       - "js/ezero_connect_saved_calls_v1.js"
       - "js/ezero_connect_trust_v1.js"
       - "js/ezero_connect_media_v1.js"
@@ -29,6 +31,7 @@ on:
       - "android/app/src/main/java/com/ezero/connect/MainActivity.kt"
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
       - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
+      - "scripts/tests/ezero-qr-url-policy.test.mjs"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
 
