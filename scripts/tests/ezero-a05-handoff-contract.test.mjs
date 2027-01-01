@@ -36,9 +36,9 @@ test("A03 legacy URL parser requires same origin/path and exact room/token lengt
 });
 
 test("A04 legacy parser preserves explicit audio/video mode", () => {
-  const base = canonical + "#room=" + "r".repeat(32) + "." + "t".repeat(43);
-  assert.equal(parseLegacyRoomInvite(base + "?mode=video")?.mode, "video");
-  assert.equal(parseLegacyRoomInvite(base + "?mode=audio")?.mode, "audio");
+  const fragment = "#room=" + "r".repeat(32) + "." + "t".repeat(43);
+  assert.equal(parseLegacyRoomInvite(canonical + "?mode=video" + fragment)?.mode, "video");
+  assert.equal(parseLegacyRoomInvite(canonical + "?mode=audio" + fragment)?.mode, "audio");
 });
 
 test("A05 legacy parser rejects foreign origin and different path", () => {
@@ -53,8 +53,8 @@ test("A06 legacy parser rejects malformed room/token fragments", () => {
 });
 
 test("A07 legacy parser rejects unsupported call modes", () => {
-  const base = canonical + "#room=" + "r".repeat(32) + "." + "t".repeat(43);
-  assert.equal(parseLegacyRoomInvite(base + "?mode=screen"), null);
+  const fragment = "#room=" + "r".repeat(32) + "." + "t".repeat(43);
+  assert.equal(parseLegacyRoomInvite(canonical + "?mode=screen" + fragment), null);
 });
 
 test("A08 EZERO-CALL1 authorization code is not a legacy room URL", () => {
