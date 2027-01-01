@@ -97,7 +97,7 @@ function fixture(now = 1_800_000_000_000) {
   const relationship = { id: context.relationshipId, active: true,
     callerFingerprint: fpA, recipientFingerprint: fpB };
   const records = new Map();
-  return { context, descriptor, trustedCaller, relationship, records, now };
+  return { context, descriptor, trustedCaller, relationship, records, now, privateKey };
 }
 
 test("one a05 call context supplies the identical callId to foreground and FCM", () => {
@@ -135,7 +135,7 @@ test("rejects wrong relationship, recipient and invite digest", () => {
     trustedCaller: f.trustedCaller, activeRelationship: { ...f.relationship, active: false },
     installationId: "install", now: f.now, records: f.records }), /RELATIONSHIP_NOT_ACTIVE/);
   const wrongRecipient = { ...f.descriptor, payload: { ...f.descriptor.payload, recipientFingerprint: "c".repeat(64) } };
-  const wrongRecipientSignature = descriptorFor({ ...f.context, recipientFingerprint: "c".repeat(64) }, f.trustedCaller.privateKey);
+  const wrongRecipientSignature = descriptorFor({ ...f.context, recipientFingerprint: "c".repeat(64) }, f.privateKey);
   assert.throws(() => verifyAndStore({ descriptor: wrongRecipientSignature, context: f.context,
     trustedCaller: f.trustedCaller, activeRelationship: f.relationship, installationId: "install",
     now: f.now, records: f.records }), /RELATIONSHIP_NOT_ACTIVE|CALL_BINDING_MISMATCH/);
