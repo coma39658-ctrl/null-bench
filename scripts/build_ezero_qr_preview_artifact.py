@@ -6,8 +6,8 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 PAGE = "ezero_trusted_friends_staging_20261106.html"
-URL_RE = re.compile(r"url\\(\\s*(['\\\"]?)(.*?)\\1\\s*\\)", re.I)
-IMPORT_RE = re.compile(r"@import\\s+(?:url\\()?\\s*(['\\\"])(.*?)\\1", re.I)
+URL_RE = re.compile(r"url\(\s*(['\"]?)(.*?)\1\s*\)", re.I)
+IMPORT_RE = re.compile(r"@import\s+(?:url\()?\s*(['\"])(.*?)\1", re.I)
 
 class Refs(html.parser.HTMLParser):
     def __init__(self):
@@ -68,7 +68,7 @@ def build(out):
                   "source_branch":os.environ.get("GITHUB_REF_NAME","local"),
                   "source_commit":os.environ.get("GITHUB_SHA","unknown"),
                   "limitations":["ZIP is not an HTTPS website","No live QR/device/WebRTC proof"]}
-        z.writestr("PREVIEW-MANIFEST.json",json.dumps(manifest,indent=2)+"\\n")
+        z.writestr("PREVIEW-MANIFEST.json",json.dumps(manifest,indent=2)+"\n")
     print(json.dumps({"archive":str(dest),"file_count":len(files),"files":files},indent=2))
 
 def self_test():
