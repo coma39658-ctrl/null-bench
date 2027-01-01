@@ -21,6 +21,7 @@ on:
       - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
       - "scripts/tests/ezero-qr-url-policy.test.mjs"
       - "scripts/build_ezero_qr_preview_artifact.py"
+      - "scripts/build_ezero_qr_preview_artifact.py"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
   pull_request:
@@ -38,6 +39,7 @@ on:
       - "scripts/tests/ezero-a05-handoff-contract.test.mjs"
       - "scripts/tests/ezero-a05-android-answer-bridge-static.test.mjs"
       - "scripts/tests/ezero-qr-url-policy.test.mjs"
+      - "scripts/build_ezero_qr_preview_artifact.py"
       - "package.json"
       - ".github/workflows/ezero-a05-handoff-contract-staging-qa.yml"
 
