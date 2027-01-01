@@ -6,7 +6,7 @@ global.crypto = webcrypto;
 global.window = {};
 require("../js/ezero_a05_call_wake_adapter_v1.js");
 const adapter = global.EZERO_A05_CALL_WAKE_ADAPTER_V1;
-const invite = "https://coma39658-ctrl.github.io/null-bench/ezero_trusted_friends_staging_20261106.html?mode=audio#room=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef.abcdefghijklmnopqrstuvwxyzABCDEFGH1234567890123456789012345";
+const invite = "https://coma39658-ctrl.github.io/null-bench/ezero_trusted_friends_staging_20261106.html?mode=audio#room=ABCDEFGHIJKLMNOPQRSTUVWXYZabcdef.abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQ";
 const now = Date.now();
 const base = {
   inviteLink: invite, callId: "0123456789abcdef0123456789abcdef",
