@@ -32,6 +32,9 @@ jobs:
         with:
           node-version: '22'
 
+      - name: Generate isolated Cloudflare-to-Android call-wake signature fixture
+        run: node tests/ezero_fcm_android_wake_cross_language_v1.test.mjs
+
       - name: Check isolated Root public identity page contract
         run: |
           node --check js/ezero_connect_identity_v1.js
