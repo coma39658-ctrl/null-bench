@@ -1,0 +1,228 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+
+const PROTOCOL = "E-ZERO-ORIGIN-SCOPED-RELATIONSHIP-1";
+const OLD_ID = "a".repeat(64);
+const PRIVATE_KEYS = [
+  `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgDnyvXaxwD4mNj5oo
+LMj8oAaUCg55w/fN2pvsdl7rnzChRANCAATfe38GAfGWEPW1JOpnLYlXOERBnyMF
+Lcp+9pA0qTgZtaIQgFIWP32YkKCDccohhenaLGXtJ5h+lr9ABsMylov+
+-----END PRIVATE KEY-----`,
+  `-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgOziEXqTD9hrPYI+P
+03lYhsdwQ15sj5xJBmAxsw0qzb6hRANCAAS15B+HtmARbEnLDF0PEhx/A3RDxRiL
+DmahR/+NXjXFScjOnuPTUixPdAziPdIYW8SxP1AcVmSOHtm0iygd4oFx
+-----END PRIVATE KEY-----`
+];
+
+function b64url(bytes) {
+  return Buffer.from(bytes).toString("base64url");
+}
+function canonical(value) {
+  if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
+  if (typeof value === "number" && Number.isSafeInteger(value)) return JSON.stringify(value);
+  if (Array.isArray(value)) return "[" + value.map(canonical).join(",") + "]";
+  if (value && typeof value === "object" && Object.getPrototypeOf(value) === Object.prototype) {
+    return "{" + Object.keys(value).sort().map(k => JSON.stringify(k) + ":" + canonical(value[k])).join(",") + "}";
+  }
+  throw new Error("CANONICAL_VALUE_INVALID");
+}
+function sha256(bytes) {
+  return crypto.createHash("sha256").update(bytes).digest();
+}
+function fingerprint(publicKey) {
+  const der = publicKey.export({type:"spki",format:"der"});
+  return sha256(der).toString("hex").toUpperCase().match(/../g).join(":");
+}
+function sign(bytes, privatePem) {
+  return crypto.sign("sha256", bytes, {
+    key: crypto.createPrivateKey(privatePem),
+    dsaEncoding: "ieee-p1363"
+  });
+}
+function verify(bytes, signature, publicKey) {
+  return crypto.verify("sha256", bytes, {
+    key: publicKey,
+    dsaEncoding: "ieee-p1363"
+  }, signature);
+}
+function decodeB64url(value) {
+  assert.match(value, /^[A-Za-z0-9_-]+$/);
+  const out = Buffer.from(value, "base64url");
+  assert.equal(out.toString("base64url"), value);
+  return out;
+}
+function makeFixture() {
+  const participants = PRIVATE_KEYS.map(pem => {
+    const privateKey = crypto.createPrivateKey(pem);
+    const publicKey = crypto.createPublicKey(privateKey);
+    return {
+      privateKeyPem: pem,
+      publicKey,
+      fingerprint: fingerprint(publicKey),
+      publicKeySpki: b64url(publicKey.export({type:"spki",format:"der"}))
+    };
+  }).sort((a,b) => a.fingerprint.localeCompare(b.fingerprint));
+
+  const statement = {
+    protocol: PROTOCOL,
+    version: 1,
+    enrollmentId: "00112233445566778899aabbccddeeff",
+    nonce: "ffeeddccbbaa99887766554433221100",
+    sourceOrigin: "https://old.example",
+    targetOrigin: "https://new.example",
+    oldRelationshipId: OLD_ID,
+    participants: participants.map(({fingerprint,publicKeySpki}) => ({fingerprint,publicKeySpki})),
+    issuedAt: 1700000000000,
+    expiresAt: 1700000120000,
+    signatureAlgorithm: "ECDSA-P256-SHA256",
+    purpose: "additive-origin-enrollment"
+  };
+  const bytes = Buffer.from(canonical(statement), "utf8");
+  const statementHash = sha256(bytes).toString("hex");
+  const proofs = participants.map(p => ({
+    protocol: "E-ZERO-ORIGIN-SCOPED-RELATIONSHIP-PROOF-1",
+    signerFingerprint: p.fingerprint,
+    statementHash,
+    signature: b64url(sign(bytes, p.privateKeyPem))
+  }));
+  return {participants,statement,bytes,statementHash,proofs};
+}
+function canonicalHttpsOrigin(input) {
+  if (typeof input !== "string" || input.length === 0 || input !== input.trim() ||
+      /[\u0000-\u0020\\\\]/.test(input) || /[?#]/.test(input)) throw new Error("ORIGIN_INVALID");
+  let url;
+  try { url = new URL(input); } catch { throw new Error("ORIGIN_INVALID"); }
+  if (url.protocol !== "https:" || !url.hostname || url.username || url.password ||
+      url.pathname !== "/" || url.search || url.hash || url.origin !== input ||
+      url.hostname.endsWith(".") || url.hostname.startsWith("[") || /^(?:\d{1,3}\.){3}\d{1,3}$/.test(url.hostname)) {
+    throw new Error("ORIGIN_INVALID");
+  }
+  return url.origin;
+}
+function validateProofSet(fixture, proofs, now) {
+  const {statement,bytes,statementHash,participants} = fixture;
+  const registryParticipants = participants.map(({fingerprint,publicKeySpki}) => ({fingerprint,publicKeySpki}));
+  if (canonical(statement.participants) !== canonical(registryParticipants)) throw new Error("PARTICIPANT_KEY_BINDING_INVALID");
+  if (statement.protocol !== PROTOCOL || statement.purpose !== "additive-origin-enrollment" ||
+      statement.version !== 1 || statement.expiresAt <= now ||
+      statement.expiresAt <= statement.issuedAt ||
+      statement.expiresAt - statement.issuedAt > 120000 ||
+      Math.abs(now - statement.issuedAt) > 30000) throw new Error("STATEMENT_INVALID");
+  if (canonicalHttpsOrigin(statement.sourceOrigin) !== statement.sourceOrigin ||
+      canonicalHttpsOrigin(statement.targetOrigin) !== statement.targetOrigin ||
+      statement.sourceOrigin === statement.targetOrigin) throw new Error("ORIGIN_INVALID");
+  if (!Array.isArray(proofs) || proofs.length !== 2) throw new Error("PROOFS_INVALID");
+  const seen = new Set();
+  for (const proof of proofs) {
+    if (proof.protocol !== "E-ZERO-ORIGIN-SCOPED-RELATIONSHIP-PROOF-1" ||
+        proof.statementHash !== statementHash || seen.has(proof.signerFingerprint)) throw new Error("PROOF_INVALID");
+    const index = participants.findIndex(p => p.fingerprint === proof.signerFingerprint);
+    if (index < 0) throw new Error("SIGNER_UNKNOWN");
+    const signature = decodeB64url(proof.signature);
+    if (signature.length !== 64 || !verify(bytes, signature, participants[index].publicKey)) throw new Error("SIGNATURE_INVALID");
+    seen.add(proof.signerFingerprint);
+  }
+  if (seen.size !== 2 || participants.some(p => !seen.has(p.fingerprint))) throw new Error("PARTICIPANTS_INCOMPLETE");
+  return true;
+}
+function deriveRelationshipId(statementHash) {
+  const rawHash = Buffer.from(statementHash, "hex");
+  if (rawHash.length !== 32 || rawHash.toString("hex") !== statementHash) throw new Error("HASH_INVALID");
+  return sha256(Buffer.concat([
+    Buffer.from("E-ZERO-ORIGIN-RELATIONSHIP-ID-1:", "utf8"),
+    Buffer.from([0]),
+    rawHash
+  ])).toString("hex");
+}
+
+test("fixed test-only P-256 keys reproduce the pinned participant fingerprints", () => {
+  const f = makeFixture();
+  assert.deepEqual(f.participants.map(p => p.fingerprint), [
+    "BD:B7:DA:08:FE:70:2D:7D:CE:0B:B0:D8:A6:95:D9:40:01:00:C8:8D:79:DF:B6:3C:2C:61:FA:F6:70:39:87:0A",
+    "EE:16:1C:E5:E5:ED:E0:83:55:A1:65:B5:F1:94:90:3A:60:B3:F3:26:69:4A:A2:F3:06:A3:35:6D:5B:F8:1C:22"
+  ]);
+});
+
+test("canonical UTF-8 transcript matches the pinned SHA-256 test vector", () => {
+  const f = makeFixture();
+  assert.equal(f.statementHash, "2f9af76106ef63ce2761ef39de2754bfc748532b87b0b5a24d2d482deafd5a10");
+  assert.equal(f.bytes.toString("utf8"), canonical(f.statement));
+  assert.equal(f.bytes.includes(Buffer.from("\n")), false);
+});
+
+test("both distinct participants sign and verify the same exact canonical transcript", () => {
+  const f = makeFixture();
+  assert.equal(validateProofSet(f, f.proofs, f.statement.issuedAt), true);
+  assert.notEqual(f.proofs[0].signerFingerprint, f.proofs[1].signerFingerprint);
+});
+
+test("a single valid signature is insufficient", () => {
+  const f = makeFixture();
+  assert.throws(() => validateProofSet(f, f.proofs.slice(0,1), f.statement.issuedAt), /PROOFS_INVALID/);
+});
+
+test("duplicate signer cannot simulate two-party consent", () => {
+  const f = makeFixture();
+  assert.throws(() => validateProofSet(f, [f.proofs[0],f.proofs[0]], f.statement.issuedAt), /PROOF_INVALID/);
+});
+
+test("altered transcript hash or signature is rejected", () => {
+  const f = makeFixture();
+  const alteredHash = f.proofs.map(x => ({...x}));
+  alteredHash[0].statementHash = "0".repeat(64);
+  assert.throws(() => validateProofSet(f, alteredHash, f.statement.issuedAt), /PROOF_INVALID/);
+  const alteredSig = f.proofs.map(x => ({...x}));
+  alteredSig[0].signature = b64url(Buffer.alloc(64, 7));
+  assert.throws(() => validateProofSet(f, alteredSig, f.statement.issuedAt), /SIGNATURE_INVALID/);
+});
+
+test("unlisted participant and Registry public-key substitution are rejected", () => {
+  const f = makeFixture();
+  const outsider = {...f.proofs[0],signerFingerprint:"11:".repeat(31)+"11"};
+  assert.throws(() => validateProofSet(f, [outsider,f.proofs[1]], f.statement.issuedAt), /SIGNER_UNKNOWN/);
+  const tampered = makeFixture();
+  tampered.statement.participants[0].publicKeySpki = "AA";
+  assert.throws(() => validateProofSet(tampered, tampered.proofs, tampered.statement.issuedAt), /PARTICIPANT_KEY_BINDING_INVALID/);
+});
+
+test("canonicalizer rejects unsafe numbers, undefined, and non-plain objects", () => {
+  assert.throws(() => canonical({n:Number.MAX_SAFE_INTEGER+1}), /CANONICAL_VALUE_INVALID/);
+  assert.throws(() => canonical({x:undefined}), /CANONICAL_VALUE_INVALID/);
+  assert.throws(() => canonical(new Date()), /CANONICAL_VALUE_INVALID/);
+});
+
+test("only exact canonical HTTPS Origins are accepted", () => {
+  assert.equal(canonicalHttpsOrigin("https://new.example"), "https://new.example");
+  for (const bad of [
+    "http://new.example","https://new.example/","https://new.example:443",
+    "https://user@new.example","https://new.example/path","https://new.example?x=1",
+    "https://new.example#fragment","https://new.example.","https://new.example\@evil.example",
+    "https://127.0.0.1","https://[::1]"," https://new.example"
+  ]) assert.throws(() => canonicalHttpsOrigin(bad), /ORIGIN_INVALID/, bad);
+});
+
+test("expired, future-skewed, overlong, and same-Origin enrollments fail closed", () => {
+  const f = makeFixture();
+  assert.throws(() => validateProofSet(f,f.proofs,f.statement.expiresAt), /STATEMENT_INVALID/);
+  assert.throws(() => validateProofSet(f,f.proofs,f.statement.issuedAt+30001), /STATEMENT_INVALID/);
+  const overlong = makeFixture();
+  overlong.statement.expiresAt = overlong.statement.issuedAt+120001;
+  assert.throws(() => validateProofSet(overlong,overlong.proofs,overlong.statement.issuedAt), /STATEMENT_INVALID/);
+  const sameOrigin = makeFixture();
+  sameOrigin.statement.targetOrigin = sameOrigin.statement.sourceOrigin;
+  assert.throws(() => validateProofSet(sameOrigin,sameOrigin.proofs,sameOrigin.statement.issuedAt), /ORIGIN_INVALID/);
+});
+
+test("derived relationship ID is stable, valid, and distinct from old relationship ID", () => {
+  const f = makeFixture();
+  const a = deriveRelationshipId(f.statementHash);
+  const b = deriveRelationshipId(f.statementHash);
+  assert.equal(a,b);
+  assert.match(a,/^[a-f0-9]{64}$/);
+  assert.notEqual(a,OLD_ID);
+});
