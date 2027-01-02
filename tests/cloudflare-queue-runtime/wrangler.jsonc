@@ -1,0 +1,18 @@
+{
+  "$schema": "https://unpkg.com/wrangler@4/config-schema.json",
+  "name": "ezero-queue-runtime-tests-only",
+  "main": "src/worker.mjs",
+  "compatibility_date": "2026-12-31",
+  "workers_dev": false,
+  "vars": {
+    "INTERNAL_QUEUE_SECRET": "local-test-only-secret-not-for-deployment-0001"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "QUEUE", "class_name": "QueueRuntimeTestObject" }
+    ]
+  },
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["QueueRuntimeTestObject"] }
+  ]
+}

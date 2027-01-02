@@ -1,0 +1,36 @@
+name: E-ZERO Queue workerd runtime tests
+
+on:
+  pull_request:
+    paths:
+      - "tests/cloudflare-queue-runtime/**"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - ".github/workflows/ezero-do-alarm-workerd-runtime-tests.yml"
+  push:
+    branches:
+      - "ezero-do-alarm-workerd-runtime-tests-staging-20270102"
+    paths:
+      - "tests/cloudflare-queue-runtime/**"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - ".github/workflows/ezero-do-alarm-workerd-runtime-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  workerd-queue-alarm-tests:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tests/cloudflare-queue-runtime
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install isolated test dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Run Cloudflare workerd Durable Object tests
+        run: npm test
