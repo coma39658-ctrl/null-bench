@@ -1,0 +1,30 @@
+name: E-ZERO a05 shared-call reference tests
+
+on:
+  push:
+    branches:
+      - ezero-a05-shared-call-context-contract-staging-20270102
+    paths:
+      - "tests/ezero_a05_call_context_contract_v1.test.js"
+      - ".github/workflows/ezero-a05-shared-call-context-reference-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  reference-tests:
+    name: Run isolated a05 call-context reference tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax check reference test
+        run: node --check tests/ezero_a05_call_context_contract_v1.test.js
+      - name: Run a05 shared-call reference tests
+        run: node --test tests/ezero_a05_call_context_contract_v1.test.js
