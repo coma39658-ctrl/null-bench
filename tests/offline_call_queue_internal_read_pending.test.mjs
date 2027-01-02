@@ -88,7 +88,7 @@ test("internal read-pending rejects unexpected fields and malformed call IDs", a
 
 test("internal read-pending fails closed for missing, mismatched, expired, or non-pending calls", async () => {
   const cases = [
-    [undefined, { callId }],
+    [null, { callId }],
     [pending, { callId: "D".repeat(32) }],
     [{ ...pending, expiresAt: Date.now() - 1 }, { callId }],
     [{ ...pending, status: "CLAIMED" }, { callId }],
