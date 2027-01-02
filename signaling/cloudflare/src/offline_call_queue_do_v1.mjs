@@ -84,7 +84,7 @@ export class EzeroOfflineCallQueue {
   async fetch(request) {
     if (request.method !== "POST") return json({ error: "METHOD_NOT_ALLOWED" }, 405);
     const url = new URL(request.url);
-    if (!["/internal/v1/create", "/v1/claim", "/v1/reject"].includes(url.pathname)) {
+    if (!["/internal/v1/create", "/internal/v1/read-pending", "/v1/claim", "/v1/reject"].includes(url.pathname)) {
       return json({ error: "NOT_FOUND" }, 404);
     }
     return this.ctx.blockConcurrencyWhile(async () => {
@@ -98,6 +98,30 @@ export class EzeroOfflineCallQueue {
               request.headers.get("X-EZERO-Queue-Internal") !== secret) {
             return json({ error: "INTERNAL_UNAUTHORIZED" }, 403);
           }
+        }
+
+        if (url.pathname === "/internal/v1/read-pending") {
+          if (!exactKeys(body, ["callId"]) || !CALL_ID.test(body.callId || "")) {
+            return json({ error: "QUEUE_READ_PENDING_INVALID" }, 400);
+          }
+          const pending = await this.ctx.storage.get("pending");
+          if (!pending || pending.expiresAt <= now || pending.status !== "PENDING" ||
+              pending.callId !== body.callId) {
+            return json({ error: "CALL_NOT_AVAILABLE" }, 404);
+          }
+          // Internal gateway receives authorization metadata only; never disclose invite,
+          // device public key, wake nonce, or other claim material through this read path.
+          return json({
+            status: "PENDING",
+            callId: pending.callId,
+            relationshipId: pending.relationshipId,
+            callerFingerprint: pending.callerFingerprint,
+            recipientIdentityFingerprint: pending.recipientIdentityFingerprint,
+            recipientInstallationFingerprint: pending.recipientInstallationFingerprint,
+            installationId: pending.installationId,
+            mode: pending.mode,
+            expiresAt: pending.expiresAt
+          });
         }
 
         if (url.pathname === "/internal/v1/create") {
