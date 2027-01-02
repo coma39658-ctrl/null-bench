@@ -1,8 +1,8 @@
 package com.ezero.connect
 
-import android.util.Base64
 import java.security.KeyFactory
 import java.security.spec.X509EncodedKeySpec
+import java.util.Base64
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -26,13 +26,14 @@ class IncomingCallWakeCrossLanguageContractTest {
         val data = values.filterKeys {
             it in setOf("wake_v", "call_id", "mode", "expires_at", "nonce", "server_sig")
         }.filterKeys { it != "server_sig" }
-        val publicKeyBytes = Base64.decode(values.getValue("public_key_spki_base64"), Base64.DEFAULT)
+        // Use the JDK Base64 implementation: android.util.Base64 is mocked in
+        // local JVM unit tests and throws "Method decode ... not mocked".
+        val publicKeyBytes = Base64.getDecoder()
+            .decode(values.getValue("public_key_spki_base64"))
         val publicKey = KeyFactory.getInstance("EC")
             .generatePublic(X509EncodedKeySpec(publicKeyBytes))
-        val signature = Base64.decode(
-            values.getValue("server_sig"),
-            Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
-        )
+        val signature = Base64.getUrlDecoder()
+            .decode(values.getValue("server_sig"))
         val now = values.getValue("now_millis").toLong()
 
         assertTrue(
