@@ -58,3 +58,18 @@ test("private push-token resolver rejects ciphertext tampering and wrong encrypt
   await assert.rejects(()=>resolveAndroidPushTokenV1(f),/PUSH_TOKEN_DECRYPT_FAILED|INTEGRITY_FAILED/);
 });
 console.log("EZERO_ANDROID_ENROLLMENT_PUSH_TOKEN_READ_V1_PASS");
+
+
+test("private push-token resolver fails closed when the push-token record is missing",async()=>{
+  const f=await fixture();
+  f.map.delete("push-token:"+f.device.fp);
+  await assert.rejects(()=>resolveAndroidPushTokenV1(f),/PUSH_TOKEN_NOT_ACTIVE/);
+});
+
+test("private push-token resolver fails closed for an explicitly revoked installation",async()=>{
+  const f=await fixture();
+  const devices=f.map.get("devices");
+  devices[f.device.fp]={...devices[f.device.fp],active:false,revoked:true};
+  f.map.set("devices",devices);
+  await assert.rejects(()=>resolveAndroidPushTokenV1(f),/INSTALLATION_NOT_ACTIVE/);
+});
