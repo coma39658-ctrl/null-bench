@@ -31,6 +31,6 @@ jobs:
         with:
           node-version: "22"
       - name: Install isolated test dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Run Cloudflare workerd Durable Object tests
         run: npm test
