@@ -93,13 +93,13 @@ async function createCall(ttlMs) {
 describe("E-ZERO queue on Cloudflare's local workerd runtime", () => {
   it("keeps Answer terminal when Answer and the scheduled alarm are submitted together before expiry", async () => {
     const call = await createCall(5000);
-    const [answerResponse, alarmRan] = await Promise.all([
+    // The alarm helper returns false when Answer wins and removes the alarm.
+    // Either helper result is valid; the durable terminal state is the assertion.
+    const [answerResponse] = await Promise.all([
       call.claim(),
       runDurableObjectAlarm(call.stub)
     ]);
     const state = await call.inspect();
-
-    expect(alarmRan).toBe(true);
     expect(answerResponse.status).toBe(200);
     expect(state.pending.status).toBe("CLAIMED");
     expect(state.history.find(x => x.callId === state.pending.callId).status).toBe("ANSWERED");
@@ -110,13 +110,13 @@ describe("E-ZERO queue on Cloudflare's local workerd runtime", () => {
     const call = await createCall(1200);
     await sleep(Math.max(0, call.expiresAt - Date.now() + 25));
 
-    const [answerResponse, alarmRan] = await Promise.all([
+    // The runtime may already have delivered the scheduled alarm after expiry.
+    // A false helper result is therefore not a queue failure; verify persisted state.
+    const [answerResponse] = await Promise.all([
       call.claim(),
       runDurableObjectAlarm(call.stub)
     ]);
     const state = await call.inspect();
-
-    expect(alarmRan).toBe(true);
     expect(answerResponse.status).toBe(404);
     expect(await answerResponse.json()).toMatchObject({ error: "CALL_NOT_AVAILABLE" });
     expect(state.pending.status).toBe("MISSED");
