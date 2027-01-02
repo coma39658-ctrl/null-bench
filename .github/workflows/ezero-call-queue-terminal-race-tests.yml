@@ -1,0 +1,31 @@
+name: E-ZERO call queue terminal race tests
+
+on:
+  push:
+    branches:
+      - ezero-call-queue-terminal-race-tests-staging-20270102
+    paths:
+      - "tests/ezero_call_queue_terminal_race_v1.test.mjs"
+      - "signaling/cloudflare/src/offline_call_queue_do_v1.mjs"
+      - ".github/workflows/ezero-call-queue-terminal-race-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  terminal-race-tests:
+    name: Run isolated call queue terminal race tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout staging branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax check race tests
+        run: node --check tests/ezero_call_queue_terminal_race_v1.test.mjs
+      - name: Run terminal race tests
+        run: node --test tests/ezero_call_queue_terminal_race_v1.test.mjs
